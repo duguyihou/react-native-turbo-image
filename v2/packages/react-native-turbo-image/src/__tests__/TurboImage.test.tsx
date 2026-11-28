@@ -147,6 +147,15 @@ describe('source', () => {
       .mockReturnValue(null as unknown as ReturnType<typeof Image.resolveAssetSource>);
     expect(nativeProps(render({ source: 999 })).source).toEqual({ uri: '' });
   });
+
+  // Untyped JS, or `source={item.image}` while the data is still loading.
+  it.each([undefined, null])(
+    'turns a %s source into an empty URI, which the core rejects',
+    (source) => {
+      const props = { source } as unknown as Partial<TurboImageProps>;
+      expect(nativeProps(render(props)).source).toEqual({ uri: '' });
+    }
+  );
 });
 
 function position(contentPosition: TurboImageProps['contentPosition']) {
@@ -237,6 +246,31 @@ describe('cachePolicy', () => {
     });
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn.mock.calls[0]?.[0]).toMatch(/'dataCache' is deprecated/);
+  });
+
+  // Codegen's generated props parser aborts the app on a value it does not
+  // know, so one must never reach native.
+  it('drops an unknown policy with a development warning, so the native default applies', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const cachePolicy = 'memory-disk' as unknown as TurboImageProps['cachePolicy'];
+    expect(nativeProps(render({ cachePolicy })).cachePolicy).toBeUndefined();
+    expect(warn.mock.calls[0]?.[0]).toMatch(/unknown cachePolicy 'memory-disk'/);
+  });
+});
+
+describe('resizeMode', () => {
+  it.each(['cover', 'contain', 'stretch', 'center', 'scale-down'] as const)(
+    'passes %s through',
+    (resizeMode) => {
+      expect(nativeProps(render({ resizeMode })).resizeMode).toBe(resizeMode);
+    }
+  );
+
+  it('drops an unknown mode with a development warning, so the native default applies', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const resizeMode = 'repeat' as unknown as TurboImageProps['resizeMode'];
+    expect(nativeProps(render({ resizeMode })).resizeMode).toBeUndefined();
+    expect(warn.mock.calls[0]?.[0]).toMatch(/unknown resizeMode 'repeat'/);
   });
 });
 
@@ -641,6 +675,15 @@ describe('cache statics', () => {
     await TurboImage.prefetch([AVATAR], 'dataCache');
     await TurboImage.prefetch([AVATAR], 'memoryOnly');
     expect(module.prefetch.mock.calls.map((call) => call[1])).toEqual(['default', 'memoryOnly']);
+  });
+
+  it('prefetch and getSize send the default for an unknown policy', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const cachePolicy = 'memory-disk' as unknown as TurboImageProps['cachePolicy'];
+    await TurboImage.prefetch([AVATAR], cachePolicy);
+    await TurboImage.getSize(AVATAR, cachePolicy);
+    expect(module.prefetch).toHaveBeenCalledWith([AVATAR], 'default');
+    expect(module.getSize).toHaveBeenCalledWith(AVATAR, 'default');
   });
 
   it('prefetch resolves with what native reports', async () => {

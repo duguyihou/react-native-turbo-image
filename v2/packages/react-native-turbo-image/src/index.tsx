@@ -96,6 +96,11 @@ function toNativePlaceholder(placeholder: PlaceholderSource | undefined) {
 }
 
 function toNativeSource(source: Source): NativeSource {
+  // Untyped JS, or a source whose data has not loaded yet. Like an unknown
+  // asset id, it fails as `invalidRequest` instead of throwing in render.
+  if (source == null) {
+    return { uri: '' };
+  }
   if (typeof source === 'number') {
     // On Android release this is a bare resource name, resolved natively.
     // An unknown asset id gives an empty URI, which the core rejects.
@@ -263,10 +268,49 @@ function warnDeprecated(name: string, advice: string) {
   }
 }
 
+// The spec's enum values. Codegen's generated props parser aborts the app on
+// a string it does not know (untyped JS, another library's names such as
+// expo-image's 'memory-disk'), so anything else is dropped here and native
+// keeps its default. A `Record` so the compiler flags a value added to or
+// removed from the spec.
+const CACHE_POLICIES: Record<CachePolicy, true> = {
+  default: true,
+  memoryOnly: true,
+  noCache: true,
+  cacheOnly: true,
+  urlCache: true,
+};
+const RESIZE_MODES: Record<ResizeMode, true> = {
+  cover: true,
+  contain: true,
+  stretch: true,
+  center: true,
+  'scale-down': true,
+};
+
+function knownValue<Value extends string>(
+  prop: string,
+  // Codegen's `WithDefault` also allows null, which means unset.
+  value: string | null | undefined,
+  values: Record<Value, true>
+): Value | undefined {
+  if (value == null) {
+    return undefined;
+  }
+  // Own keys only: `in` would also accept 'toString'.
+  if (Object.prototype.hasOwnProperty.call(values, value)) {
+    return value as Value;
+  }
+  if (__DEV__) {
+    console.warn(`TurboImage: unknown ${prop} '${value}', using the default`);
+  }
+  return undefined;
+}
+
 // 1.x's 'dataCache' is 2.0's 'default' (RFC §4.2).
 function resolveCachePolicy(policy: TurboImageProps['cachePolicy']): CachePolicy | undefined {
   if (policy !== 'dataCache') {
-    return policy;
+    return knownValue('cachePolicy', policy, CACHE_POLICIES);
   }
   warnDeprecated("cachePolicy 'dataCache'", "use 'default' (same behaviour)");
   return 'default';
@@ -379,6 +423,7 @@ function TurboImageComponent({
       {...toContentPosition(contentPosition)}
       style={needsContainer ? StyleSheet.absoluteFill : imageStyle}
       cachePolicy={resolveCachePolicy(cachePolicy)}
+      resizeMode={knownValue('resizeMode', props.resizeMode, RESIZE_MODES)}
       progressEnabled={props.onProgress != null}
       loadEventMask={loadEventMask(
         wantsIndicator || onStart != null,
