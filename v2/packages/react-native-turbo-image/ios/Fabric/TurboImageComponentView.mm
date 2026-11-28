@@ -846,13 +846,7 @@ struct TIStepEffects {
       NSLog(@"TurboImage: placeholder decode failed with a C++ exception");
     }
     dispatch_async(dispatch_get_main_queue(), ^{
-      __typeof(self) strongSelf = weakSelf;
-      if (strongSelf == nil || placeholder == nil ||
-          !strongSelf->_lifecycle.placeholderDecoded(generation, [strongSelf lifecycleProps])) {
-        return;
-      }
-      strongSelf->_imageView.image = placeholder;
-      [strongSelf placeImage];
+      [weakSelf showPlaceholder:placeholder generation:generation];
     });
   });
 }
@@ -877,7 +871,9 @@ struct TIStepEffects {
   request.allowDownscaling = true;
   TIRequestResult built = [self makeRequest:request];
   if (built.request == nil) {
-    return;  // an unusable placeholder URI shows no placeholder
+    // An unusable placeholder URI shows no placeholder.
+    [self showPlaceholder:nil generation:generation];
+    return;
   }
   __weak __typeof(self) weakSelf = self;
   __block BOOL finished = NO;
@@ -890,17 +886,25 @@ struct TIStepEffects {
           return;
         }
         strongSelf->_placeholderTask = nil;
-        if (image != nil &&
-            strongSelf->_lifecycle.placeholderDecoded(generation, [strongSelf lifecycleProps])) {
-          // A still, even if animated.
-          strongSelf->_imageView.image = image;
-          [strongSelf placeImage];
-        }
+        // A still, even if animated.
+        [strongSelf showPlaceholder:image generation:generation];
       }];
   // Keep the task only if it didn't complete synchronously.
   if (!finished) {
     _placeholderTask = task;
   }
+}
+
+// Shows a decoded or loaded placeholder, or none for one that failed, unless
+// the image (or a newer placeholder) got there first. A failure still clears:
+// what is on screen is an older placeholder, which the new one replaced (as a
+// `memoryCacheKey` miss clears).
+- (void)showPlaceholder:(nullable UIImage *)placeholder generation:(int64_t)generation {
+  if (!_lifecycle.placeholderDecoded(generation, [self lifecycleProps])) {
+    return;
+  }
+  _imageView.image = placeholder;
+  [self placeImage];
 }
 
 - (void)cancelPlaceholderLoad {

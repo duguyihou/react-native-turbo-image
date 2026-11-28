@@ -233,6 +233,29 @@ class TurboImageViewTest {
     assertEquals(300, view.drawable.intrinsicWidth)
   }
 
+  @Test
+  fun aNewPlaceholderThatFailsToLoadTakesTheOldOneOff() = onMain {
+    setSourceWithThumbnail()
+    loader.placeholderLoads.single().deliver(SizedDrawable(30, 20))
+
+    view.placeholderUri = "https://images.example.com/photos/missing-thumb.jpg"
+    view.onTransactionEnd()
+    loader.placeholderLoads.last().deliver(null)
+
+    assertNull("the old placeholder is not the new one", view.drawable)
+  }
+
+  @Test
+  fun aNewPlaceholderWithAnUnusableUriTakesTheOldOneOff() = onMain {
+    setSourceWithThumbnail()
+    loader.placeholderLoads.single().deliver(SizedDrawable(30, 20))
+
+    view.placeholderUri = "ftp://images.example.com/thumb.jpg"
+    view.onTransactionEnd()
+
+    assertNull(view.drawable)
+  }
+
   // Only `showPlaceholderOnFailure` changes, after the failure: no reload runs.
   @Test
   fun turningOffShowPlaceholderOnFailureClearsTheKeptPlaceholder() = onMain {

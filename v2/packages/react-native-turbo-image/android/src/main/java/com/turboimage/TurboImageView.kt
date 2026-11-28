@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Matrix
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.util.Log
 import android.widget.ImageView
@@ -571,18 +572,15 @@ class TurboImageView internal constructor(
     val blur = blurhash.orEmpty()
     val thumb = thumbhash.orEmpty()
     placeholderExecutor.execute {
-      val pixels = TurboImageCore.decodePlaceholder(blur, thumb) ?: return@execute
+      val pixels = TurboImageCore.decodePlaceholder(blur, thumb)
       val bitmap =
-        Bitmap.createBitmap(pixels.width, pixels.height, Bitmap.Config.ARGB_8888).apply {
-          // The core returns premultiplied RGBA, ARGB_8888's in-memory layout.
-          copyPixelsFromBuffer(ByteBuffer.wrap(pixels.rgba))
+        pixels?.let {
+          Bitmap.createBitmap(it.width, it.height, Bitmap.Config.ARGB_8888).apply {
+            // The core returns premultiplied RGBA, ARGB_8888's in-memory layout.
+            copyPixelsFromBuffer(ByteBuffer.wrap(it.rgba))
+          }
         }
-      post {
-        // The image (or a newer placeholder) may have got there first.
-        if (lifecycle.placeholderDecoded(generation, placeholderKind(), showPlaceholderOnFailure)) {
-          setImageBitmap(bitmap)
-        }
-      }
+      post { showPlaceholder(generation, bitmap?.let { BitmapDrawable(resources, it) }) }
     }
   }
 
@@ -600,18 +598,33 @@ class TurboImageView internal constructor(
         request.copy(
           uri = uri, headers = headers, cacheKey = null, cachePolicy = CachePolicy.DEFAULT,
           processing = Processing(), allowDownscaling = true))
-        as? ResolvedRequest ?: return // an unusable URI shows no placeholder
+        as? ResolvedRequest
+    if (placeholder == null) {
+      // An unusable URI shows no placeholder.
+      showPlaceholder(generation, null)
+      return
+    }
     var finished = false
     val handle =
       loader.loadPlaceholder(this, placeholder) { drawable ->
         finished = true
         placeholderHandle = null
-        if (drawable != null && lifecycle.placeholderDecoded(generation, placeholderKind(), showPlaceholderOnFailure)) {
-          setImageDrawable(drawable)
-        }
+        showPlaceholder(generation, drawable)
       }
     // Already finished if the callback ran inside the call (a memory hit).
     if (!finished) placeholderHandle = handle
+  }
+
+  /**
+   * Shows a decoded or loaded placeholder, or none for one that failed,
+   * unless the image (or a newer placeholder) got there first. A failure
+   * still clears: what is on screen is an older placeholder, which the new
+   * one replaced (as a `memoryCacheKey` miss clears).
+   */
+  private fun showPlaceholder(generation: Long, drawable: Drawable?) {
+    if (lifecycle.placeholderDecoded(generation, placeholderKind(), showPlaceholderOnFailure)) {
+      setImageDrawable(drawable)
+    }
   }
 
   private fun cancelPlaceholderLoad() {

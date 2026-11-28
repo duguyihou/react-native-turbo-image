@@ -394,6 +394,30 @@ static NSString *const kThumbURL = @"https://images.example.com/photos/harbour-t
   XCTAssertTrue(CGSizeEqualToSize([self imageOnScreen].size, CGSizeMake(12, 12)));
 }
 
+- (void)testANewPlaceholderThatFailsToLoadTakesTheOldOneOff {
+  static NSString *const kMissingThumbURL = @"https://images.example.com/photos/missing-thumb.jpg";
+  [self setSourceWithThumbnail];
+  [[self loadOf:kThumbURL] succeedWithPixels:CGSizeMake(10, 10)];
+
+  [self setProps:^(TurboImageViewProps &props) {
+    props.placeholder.uri = std::string(kMissingThumbURL.UTF8String);
+  }];
+  [[self loadOf:kMissingThumbURL] fail];
+
+  XCTAssertNil([self imageOnScreen], @"the old placeholder is not the new one");
+}
+
+- (void)testANewPlaceholderWithAnUnusableUriTakesTheOldOneOff {
+  [self setSourceWithThumbnail];
+  [[self loadOf:kThumbURL] succeedWithPixels:CGSizeMake(10, 10)];
+
+  [self setProps:^(TurboImageViewProps &props) {
+    props.placeholder.uri = "ftp://images.example.com/thumb.jpg";
+  }];
+
+  XCTAssertNil([self imageOnScreen]);
+}
+
 // Only `showPlaceholderOnFailure` changes, after the failure: no reload runs.
 - (void)testTurningOffShowPlaceholderOnFailureClearsTheKeptPlaceholder {
   [self resize:CGSizeMake(100, 100)];
