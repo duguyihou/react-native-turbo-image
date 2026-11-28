@@ -102,7 +102,9 @@ std::string canonicalCacheKey(std::string_view uri) {
   }
 
   const auto authorityStart = schemeEnd + 3;
-  auto authorityEnd = uri.find_first_of("/?", authorityStart);
+  // Ends where `originOf` ends it (the fragment is already gone): text after
+  // a backslash is the path, which is case-sensitive.
+  auto authorityEnd = uri.find_first_of("/?\\", authorityStart);
   if (authorityEnd == std::string_view::npos) {
     authorityEnd = uri.size();
   }

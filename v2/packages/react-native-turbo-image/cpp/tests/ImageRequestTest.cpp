@@ -54,6 +54,13 @@ TEST(CanonicalCacheKey, HandlesQueryDirectlyAfterHost) {
             "https://cdn.example.com?id=7");
 }
 
+TEST(CanonicalCacheKey, EndsTheHostWhereOkHttpDoes) {
+  // A backslash starts the path, so what follows keeps its case: these are
+  // two different files on a case-sensitive server.
+  EXPECT_EQ(canonicalCacheKey("https://CDN.example.com\\Photos/a.png"),
+            "https://cdn.example.com\\Photos/a.png");
+}
+
 TEST(CanonicalCacheKey, LeavesSchemelessInputUntouched) {
   EXPECT_EQ(canonicalCacheKey("Avatars/Ada.png"), "Avatars/Ada.png");
 }
