@@ -2,6 +2,7 @@ package com.turboimage.loader
 
 import android.app.Activity
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.os.Debug
 import android.os.Handler
 import android.os.Looper
@@ -10,9 +11,11 @@ import android.view.PixelCopy
 import android.view.View
 import android.widget.ImageView
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.turboimage.core.Processing
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -35,6 +38,28 @@ internal class ApngTest : AdapterTest() {
     // Frames last 100 ms, so captures 130 ms apart land on different ones.
     val reds = List(6) { red(capture(view), view).also { settle(130) } }.toSet()
     assertTrue("frames shown: $reds", reds.size >= 3)
+  }
+
+  /**
+   * The core processes one bitmap, so a processed APNG is a still of its
+   * first frame, as on iOS. Coil drew the not-yet-started animated drawable
+   * for the processor, which had rendered no frame: a blank image.
+   */
+  @Test
+  fun aProcessedApngIsAStillOfItsFirstFrame() {
+    val outcome = load(resolve(fixture("anim-large.png"), processing = Processing(blur = 2.0)))
+
+    assertTrue(outcome.succeeded)
+    assertFalse("a still", outcome.animated)
+    val centre = onMain {
+      val drawable = outcome.view.drawable
+      val bitmap = Bitmap.createBitmap(drawable.intrinsicWidth, drawable.intrinsicHeight, Bitmap.Config.ARGB_8888)
+      drawable.setBounds(0, 0, bitmap.width, bitmap.height)
+      drawable.draw(Canvas(bitmap))
+      bitmap.getPixel(bitmap.width / 2, bitmap.height / 2)
+    }
+    assertEquals("opaque", 0xff, centre ushr 24)
+    assertEquals("frame 0's red", 20f, ((centre shr 16) and 0xff).toFloat(), 2f)
   }
 
   @Test

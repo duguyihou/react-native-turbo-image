@@ -72,6 +72,8 @@ internal fun ResolvedRequest.toCoilRequest(context: Context, view: View?): Image
       }
       if (processorKey.isNotEmpty()) {
         transformations(CoreProcessingTransformation(processorKey))
+        // The processor takes one bitmap, the first frame (as on iOS).
+        extras[ApngDecoder.STILL] = true
       }
     }
 

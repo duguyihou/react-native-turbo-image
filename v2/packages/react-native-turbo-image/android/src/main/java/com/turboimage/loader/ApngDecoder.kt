@@ -1,12 +1,14 @@
 package com.turboimage.loader
 
 import android.graphics.Bitmap
+import coil3.Extras
 import coil3.ImageLoader
 import coil3.asImage
 import coil3.decode.DecodeResult
 import coil3.decode.DecodeUtils
 import coil3.decode.Decoder
 import coil3.fetch.SourceFetchResult
+import coil3.getExtra
 import coil3.request.Options
 import coil3.size.Scale
 import coil3.size.isOriginal
@@ -136,10 +138,18 @@ internal class ApngDecoder private constructor(
 
   class Factory : Decoder.Factory {
     override fun create(result: SourceFetchResult, options: Options, imageLoader: ImageLoader): Decoder? =
-      if (isApng(result.source.source())) ApngDecoder(result, options) else null
+      if (!options.getExtra(STILL) && isApng(result.source.source())) ApngDecoder(result, options) else null
   }
 
   companion object {
+    /**
+     * Set for a processed request: Coil hands a transformation the drawable
+     * drawn into a bitmap, and this drawable draws nothing until it has
+     * started and rendered a frame. Coil's bitmap decoder decodes the first
+     * frame instead.
+     */
+    val STILL = Extras.Key(default = false)
+
     private val PNG_SIGNATURE = byteArrayOf(-119, 80, 78, 71, 13, 10, 26, 10).toByteString()
     private val ACTL = "acTL".encodeUtf8()
     private val IDAT = "IDAT".encodeUtf8()
