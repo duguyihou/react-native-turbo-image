@@ -271,6 +271,18 @@ Nothing here needs a code change to compile, but each can change what your app d
 - On iOS an animation shows its first frame while Reduce Motion is on or Auto-Play Animated Images is off (Settings › Accessibility › Motion). Animations loop for as long as they are shown, on both platforms.
 - On iOS, images are no longer inverted by Smart Invert.
 
+### Jest
+
+The package ships its TypeScript source, which React Native's Jest preset does not compile for packages under `node_modules` (`transformIgnorePatterns`). Add it to the exception in your Jest config:
+
+```js
+transformIgnorePatterns: [
+  'node_modules/(?!((jest-)?react-native|@react-native(-community)?|react-native-turbo-image)/)',
+],
+```
+
+`<TurboImage>` then renders in tests without a mock, as in 1.x. The statics (`prefetch`, `getSize` and the rest) need the native module, so mock `react-native-turbo-image` in tests that call them.
+
 ## 5. SVG on iOS and App Review
 
 2.0 renders SVG on iOS the way 1.x did: through Apple's CoreSVG framework, which is private. The functions are looked up at run time (`dlsym`), so if a future iOS removes them, an SVG fails to load (`onFailure` with `code: 'decode'`) instead of crashing the app.
@@ -291,4 +303,5 @@ Android uses `coil-svg` and has no such concern.
 - [ ] Zoomable or growing images set `allowDownscaling={false}`
 - [ ] `format` and `isProgressiveImageRenderingEnabled` removed
 - [ ] No development warnings about deprecated props (`rounded`, `indicator`, `placeholder.memoryCacheKey`)
+- [ ] Jest's `transformIgnorePatterns` lets `react-native-turbo-image` through, if your app has Jest tests
 - [ ] You have decided whether SVG through CoreSVG is acceptable on iOS

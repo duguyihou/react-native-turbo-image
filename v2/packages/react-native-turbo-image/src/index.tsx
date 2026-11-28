@@ -3,7 +3,7 @@ import type { ComponentRef, Ref } from 'react';
 import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
 import type { CodegenTypes, ColorValue } from 'react-native';
 
-import NativeTurboImageModule from './NativeTurboImageModule';
+import type { Spec as NativeTurboImageModuleSpec } from './NativeTurboImageModule';
 import TurboImageView from './TurboImageViewNativeComponent';
 import type {
   FailureEvent as NativeFailureEvent,
@@ -497,6 +497,14 @@ function cacheBytes(bytes: number | undefined): number {
 /** What `TurboImage.getSize` resolves with, in pixels. */
 export type ImageSize = { width: number; height: number };
 
+// Looked up on first use, not at import: `getEnforcing` throws where no
+// native module is registered, and an app's Jest tests render screens that
+// hold <TurboImage> without one (1.x read `NativeModules` lazily too). The
+// spec file must keep its top-level call, which Codegen reads.
+function nativeModule(): NativeTurboImageModuleSpec {
+  return (require('./NativeTurboImageModule') as { default: NativeTurboImageModuleSpec }).default;
+}
+
 // Statics on the component, as in 1.x.
 export const TurboImage = Object.assign(TurboImageComponent, {
   // A string second argument is 1.x's cache policy.
@@ -508,7 +516,7 @@ export const TurboImage = Object.assign(TurboImageComponent, {
       typeof optionsOrCachePolicy === 'object'
         ? optionsOrCachePolicy
         : { cachePolicy: optionsOrCachePolicy };
-    return NativeTurboImageModule.prefetch(
+    return nativeModule().prefetch(
       sources.map(toNativeSource),
       resolveCachePolicy(options.cachePolicy ?? 'default') ?? 'default'
     );
@@ -516,9 +524,9 @@ export const TurboImage = Object.assign(TurboImageComponent, {
   // `dispose` and `clearDiskCache` reject with 'disk' on a disk write error
   // (Android only).
   dispose: (sources: CacheSource[]): Promise<void> =>
-    NativeTurboImageModule.dispose(sources.map(toNativeSource)),
-  clearMemoryCache: (): Promise<void> => NativeTurboImageModule.clearMemoryCache(),
-  clearDiskCache: (): Promise<void> => NativeTurboImageModule.clearDiskCache(),
+    nativeModule().dispose(sources.map(toNativeSource)),
+  clearMemoryCache: (): Promise<void> => nativeModule().clearMemoryCache(),
+  clearDiskCache: (): Promise<void> => nativeModule().clearDiskCache(),
   /**
    * Sizes the caches in bytes: `maxDiskSize` (default 150 MB) and
    * `maxMemoryCost` (default scales with the device; set only when measured).
@@ -527,7 +535,7 @@ export const TurboImage = Object.assign(TurboImageComponent, {
    * `urlCache` policy keeps its own 150 MB store.
    */
   configureCache: (sizes: CacheSizes): boolean => {
-    const applied = NativeTurboImageModule.configureCache(
+    const applied = nativeModule().configureCache(
       cacheBytes(sizes.maxDiskSize),
       cacheBytes(sizes.maxMemoryCost)
     );
@@ -547,7 +555,7 @@ export const TurboImage = Object.assign(TurboImageComponent, {
     source: CacheSource,
     cachePolicy: TurboImageProps['cachePolicy'] = 'default'
   ): Promise<ImageSize> =>
-    NativeTurboImageModule.getSize(
+    nativeModule().getSize(
       toNativeSource(source),
       resolveCachePolicy(cachePolicy) ?? 'default'
     ) as Promise<ImageSize>,
