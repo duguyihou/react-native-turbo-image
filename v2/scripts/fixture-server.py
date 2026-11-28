@@ -15,6 +15,7 @@ Routes (<name> is free, so each scenario gets its own URL and cache entry):
   /text.png /logo.svg          Live Text image; SVG
   /anim.gif /anim.png /anim.webp   animated GIF, APNG, WebP
   /anim-large.gif              1500x1000 animated GIF (two frames)
+  /anim-large.png              1000x1000 APNG (ten flat frames, ~160 MB decoded)
   /accept/png                  200 only if `Accept` allows image/png, else 406
   /not-an-image/<name>         200 with HTML; the load fails as `decode`
   /ua/<name>.jpg               403 for OkHttp's default User-Agent (as some CDNs)
@@ -67,6 +68,7 @@ EXACT = {
     "/anim.gif": (fixture("anim-120x120.gif"), "image/gif"),
     "/anim-large.gif": (fixture("anim-1500x1000.gif"), "image/gif"),
     "/anim.png": (fixture("anim-100x100.png"), "image/png"),
+    "/anim-large.png": (fixture("anim-1000x1000.png"), "image/png"),
     "/anim.webp": (fixture("anim-160x120.webp"), "image/webp"),
 }
 CACHE_HEADERS = {

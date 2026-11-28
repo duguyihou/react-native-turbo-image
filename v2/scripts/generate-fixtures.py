@@ -222,6 +222,11 @@ def main() -> None:
         gif(1500, 1000, PALETTE, [ball_frame(1500, 1000, s, 2) for s in range(2)], delay_cs=50))
     (OUT / "anim-100x100.png").write_bytes(
         apng(100, 100, [rgb_rows(100, ball_frame(100, 100, s, steps)) for s in range(steps)], delay_ms=100))
+    # Large, for the APNG memory test: decoded, its frames fill ~160 MB.
+    # One flat red per frame (20, 40, ... 200) keeps the file tiny and lets
+    # a test read the frame shown from one pixel.
+    (OUT / "anim-1000x1000.png").write_bytes(
+        apng(1000, 1000, [[bytes((20 * (f + 1), 0, 0)) * 1000] * 1000 for f in range(10)], delay_ms=100))
 
     with tempfile.TemporaryDirectory() as frames_dir:
         frames = []
