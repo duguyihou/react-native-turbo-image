@@ -915,6 +915,16 @@ struct TIStepEffects {
   _placeholderTask = nil;
 }
 
+// RN calls this instead of `prepareForRecycle` for a view it will not reuse
+// (its recycle pool is full, or the surface stopped). Releasing the tasks
+// would not stop them: a load runs until it is cancelled. The view keeps
+// its image; it is about to leave the screen.
+- (void)invalidate {
+  [super invalidate];
+  [self cancelPlaceholderLoad];
+  [self perform:_lifecycle.drop() step:TIStepEffects{}];
+}
+
 - (void)prepareForRecycle {
   [super prepareForRecycle];
   [self cancelPlaceholderLoad];

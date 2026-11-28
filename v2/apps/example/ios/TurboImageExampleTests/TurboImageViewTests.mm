@@ -589,6 +589,33 @@ static NSString *const kThumbURL = @"https://images.example.com/photos/harbour-t
                                   CGRectMake((200 - side) / 2, (100 - side) / 2, side, side)));
 }
 
+#pragma mark Invalidation
+
+// RN invalidates instead of recycling when its pool is full (1024 views),
+// and when a surface stops: the view must stop its work, not let it run on.
+- (void)testInvalidatingTheViewCancelsItsLoads {
+  [self setSourceWithThumbnail];
+  TIFakeLoad *image = [self loadOf:kURL];
+  TIFakeLoad *thumb = [self loadOf:kThumbURL];
+
+  [_view invalidate];
+
+  XCTAssertTrue(image.cancelled);
+  XCTAssertTrue(thumb.cancelled);
+}
+
+- (void)testAnInvalidatedViewNeverRetries {
+  [self resize:CGSizeMake(100, 100)];
+  [self setSource:kURL];
+  [_loader.loads[0] fail];
+
+  [_view invalidate];
+  [self enterBackground];
+  [self enterForeground];
+
+  XCTAssertEqual(_loader.loads.count, 1u);
+}
+
 #pragma mark Retry after a network failure
 
 - (void)testANetworkFailureRetriesWhenTheAppReturns {
