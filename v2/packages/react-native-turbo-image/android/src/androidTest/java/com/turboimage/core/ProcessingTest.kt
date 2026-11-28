@@ -2,6 +2,7 @@ package com.turboimage.core
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.ColorSpace
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -77,6 +78,17 @@ class ProcessingTest {
 
     assertEquals(150 to 100, output!!.width to output.height)
     assertEquals(Color.RED, output.getPixel(149, 99))
+  }
+
+  /** Coil keeps a Display P3 photo in a P3 bitmap; the core copies its bytes as they are. */
+  @Test
+  fun theOutputKeepsTheInputsColorSpace() {
+    val p3 = ColorSpace.get(ColorSpace.Named.DISPLAY_P3)
+    val input = Bitmap.createBitmap(300, 200, Bitmap.Config.ARGB_8888, true, p3)
+
+    val output = TurboImageCore.process(input, processorKey(Processing(resize = 150.0)))
+
+    assertEquals(p3, output!!.colorSpace)
   }
 
   @Test

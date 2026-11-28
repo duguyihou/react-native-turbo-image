@@ -237,16 +237,26 @@ class LockedPixels {
   void* pixels_ = nullptr;
 };
 
-// `Bitmap.createBitmap(width, height, ARGB_8888)`; null with an OOM pending.
-jobject createArgb8888Bitmap(JNIEnv* env, int width, int height) {
+// `Bitmap.createBitmap(width, height, ARGB_8888)`, in `colorSpace` when it is
+// non-null (API 26+; sRGB otherwise); null with an OOM pending.
+jobject createArgb8888Bitmap(JNIEnv* env, int width, int height, jobject colorSpace) {
   jclass bitmapClass = env->FindClass("android/graphics/Bitmap");
   jclass configClass = env->FindClass("android/graphics/Bitmap$Config");
   jfieldID argb8888 =
       env->GetStaticFieldID(configClass, "ARGB_8888", "Landroid/graphics/Bitmap$Config;");
   jobject config = env->GetStaticObjectField(configClass, argb8888);
-  jmethodID createBitmap = env->GetStaticMethodID(
-      bitmapClass, "createBitmap", "(IILandroid/graphics/Bitmap$Config;)Landroid/graphics/Bitmap;");
-  jobject bitmap = env->CallStaticObjectMethod(bitmapClass, createBitmap, width, height, config);
+  jobject bitmap = nullptr;
+  if (colorSpace != nullptr) {
+    jmethodID createBitmap = env->GetStaticMethodID(
+        bitmapClass, "createBitmap",
+        "(IILandroid/graphics/Bitmap$Config;ZLandroid/graphics/ColorSpace;)Landroid/graphics/Bitmap;");
+    bitmap = env->CallStaticObjectMethod(bitmapClass, createBitmap, width, height, config,
+                                         JNI_TRUE, colorSpace);
+  } else {
+    jmethodID createBitmap = env->GetStaticMethodID(
+        bitmapClass, "createBitmap", "(IILandroid/graphics/Bitmap$Config;)Landroid/graphics/Bitmap;");
+    bitmap = env->CallStaticObjectMethod(bitmapClass, createBitmap, width, height, config);
+  }
   return env->ExceptionCheck() ? nullptr : bitmap;
 }
 
@@ -257,7 +267,8 @@ jobject createArgb8888Bitmap(JNIEnv* env, int width, int height) {
 // width × 4.
 extern "C" JNIEXPORT jobject JNICALL
 Java_com_turboimage_core_TurboImageCore_nativeProcess(JNIEnv* env, jobject /* this */,
-                                                       jobject input, jstring processorKey) {
+                                                       jobject input, jstring processorKey,
+                                                       jobject colorSpace) {
   return guarded(env, static_cast<jobject>(nullptr), [&]() -> jobject {
     AndroidBitmapInfo info{};
     if (AndroidBitmap_getInfo(env, input, &info) != ANDROID_BITMAP_RESULT_SUCCESS ||
@@ -283,7 +294,7 @@ Java_com_turboimage_core_TurboImageCore_nativeProcess(JNIEnv* env, jobject /* th
       return nullptr;
     }
 
-    jobject output = createArgb8888Bitmap(env, processed->width, processed->height);
+    jobject output = createArgb8888Bitmap(env, processed->width, processed->height, colorSpace);
     if (output == nullptr) {
       throw JavaExceptionPending{};
     }

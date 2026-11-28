@@ -1,6 +1,7 @@
 package com.turboimage.core
 
 import android.graphics.Bitmap
+import android.os.Build
 import android.util.Log
 
 /**
@@ -88,7 +89,11 @@ object TurboImageCore {
     val source =
       if (input.config == Bitmap.Config.ARGB_8888) input
       else input.copy(Bitmap.Config.ARGB_8888, false) ?: return null
-    return nativeProcess(source, processorKey)
+    // The core copies the bytes as they are, so the output must be read in
+    // the input's colour space (Coil keeps a Display P3 photo in P3); in
+    // sRGB a wide-gamut photo would look washed out. API 26 added both.
+    val colorSpace = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) source.colorSpace else null
+    return nativeProcess(source, processorKey, colorSpace)
   }
 
   val coreVersion: String
@@ -135,7 +140,9 @@ object TurboImageCore {
     purpose: Int,
   ): ResolveResult
 
-  private external fun nativeProcess(input: Bitmap, processorKey: String): Bitmap?
+  // `colorSpace` is an `android.graphics.ColorSpace`, typed `Any?` so the
+  // signature names no class API 24 lacks.
+  private external fun nativeProcess(input: Bitmap, processorKey: String, colorSpace: Any?): Bitmap?
 
   private external fun nativeDecodePlaceholder(blurhash: String, thumbhash: String): PlaceholderPixels?
 
