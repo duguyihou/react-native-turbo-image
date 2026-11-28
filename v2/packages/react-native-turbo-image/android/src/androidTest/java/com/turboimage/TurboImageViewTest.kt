@@ -405,6 +405,31 @@ class TurboImageViewTest {
     assertEquals(2, loader.loads.size)
   }
 
+  /**
+   * The usual case: the app is on screen when the view mounts. The view's
+   * `ThemedReactContext` never resumes (only the app context does), and RN
+   * posts the listener's `onHostResume` after the first load has started, so
+   * reading the view's own context took the app for backgrounded and retried
+   * the first offline failure at once, as if a trip had cut it off.
+   */
+  @Test
+  fun aViewMountedOnScreenWaitsForTheNetworkBeforeRetrying() = onMain {
+    host.onHostResume(null)
+    view.drop()
+    view = TurboImageView(ThemedReactContext(host, instrumentation.targetContext, null, -1), loader)
+    view.eventSink = { _, _ -> }
+    resize(300, 200)
+    setSource(URL)
+    // RN's posted `onHostResume` for a listener added while resumed.
+    host.onHostResume(null)
+
+    loader.loads[0].fail()
+    assertEquals("no trip to the background cut it off", 1, loader.loads.size)
+    NetworkReturns.networkReturned()
+
+    assertEquals(2, loader.loads.size)
+  }
+
   @Test
   fun theNetworkReturningInTheBackgroundLeavesTheRetryToTheForeground() = onMain {
     resize(300, 200)

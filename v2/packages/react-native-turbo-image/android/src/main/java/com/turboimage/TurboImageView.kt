@@ -129,7 +129,10 @@ class TurboImageView internal constructor(
   // (see `ViewLifecycle::retry`); any other network failure waits for the
   // next return to the foreground.
   private var backgroundTrips = 0L
-  private var inForeground = reactContext.lifecycleState == LifecycleState.RESUMED
+  // The app context's state: a `ThemedReactContext` forwards listeners to it
+  // but never resumes itself, so its own state is always `BEFORE_CREATE`.
+  private var inForeground =
+    reactContext.reactApplicationContext.lifecycleState == LifecycleState.RESUMED
   // RN calls `onHostResume` at once if the host is already resumed: harmless,
   // since nothing has failed yet.
   private val hostListener =
