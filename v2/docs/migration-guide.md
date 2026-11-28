@@ -80,7 +80,9 @@ Only three things need an edit in a typical app.
 + <TurboImage source={{ uri }} cachePolicy="default" />
 ```
 
-`dataCache` still works throughout 2.x as a prop value and logs a warning in development. It will be removed in 3.0. The exported `CachePolicy` type now names 2.0's five policies and no longer includes `'dataCache'`, so a 1.x variable typed `CachePolicy` that holds it needs `CachePolicy | LegacyCachePolicy` (or `TurboImageProps['cachePolicy']`). `default` is also what you get with no `cachePolicy` at all.
+`dataCache` still works throughout 2.x as a prop value and logs a warning in development. It will be removed in 3.0. The exported `CachePolicy` type now names 2.0's five policies and no longer includes `'dataCache'`, so a 1.x variable typed `CachePolicy` that holds it needs `CachePolicy | LegacyCachePolicy` (or `TurboImageProps['cachePolicy']`).
+
+**The default changed.** With no `cachePolicy`, a view, `prefetch` and `getSize` now use `default`, which is 1.x's `dataCache`. In 1.x they used `urlCache`. The difference: `default` keeps an image until it is evicted or disposed, whatever the server's `Cache-Control` says. An app that relied on `Cache-Control` to refresh an image at a fixed URL needs `cachePolicy="urlCache"`, on the views and on any `prefetch` or `getSize` for them. The two policies use separate disk stores, so a view under one cannot see what a prefetch under the other stored.
 
 2.0 has five policies, the same on both platforms:
 
@@ -238,7 +240,9 @@ Nothing here needs a code change to compile, but each can change what your app d
 
 ### Caching and the network
 
+- With no `cachePolicy`, views, `prefetch` and `getSize` use `default` (1.x's `dataCache`), not `urlCache`; see [above](#cachepolicydatacache--default).
 - `Cache-Control` headers are ignored except under `cachePolicy="urlCache"`.
+- An unknown `cachePolicy` or `resizeMode` string is ignored, with a warning in development, and the default applies.
 - `TurboImage.prefetch` resolves `false` when any source fails. 1.x always resolved `true`.
 - `TurboImage.prefetch` only downloads, into the disk cache; see [Prefetching](#prefetching-to-the-disk-only).
 - `TurboImage.dispose` now removes the image from memory and disk. It did nothing in 1.x.
@@ -280,6 +284,7 @@ Android uses `coil-svg` and has no such concern.
 - [ ] App is on the New Architecture, React Native 0.88+, Kotlin 2.3+, iOS 16.0+ (deployment target raised in the `Podfile` and in Xcode)
 - [ ] `Podfile` and scripts no longer name the `react-native-turbo-image` pod
 - [ ] `cachePolicy="dataCache"` replaced with `"default"`
+- [ ] Images that relied on `Cache-Control` with no `cachePolicy` (1.x's `urlCache` default), and their `prefetch` calls, set `cachePolicy="urlCache"`
 - [ ] Images in recycled lists have a `recyclingKey`
 - [ ] Code that reads `source.uri` handles a numeric source
 - [ ] `onFailure` handlers branch on `code`
