@@ -9,7 +9,10 @@ import android.content.Context
  */
 @android.annotation.SuppressLint("DiscouragedApi") // name lookup is the point
 internal fun resolveSourceUri(context: Context, uri: String): String {
-  if (uri.isEmpty() || uri.contains("://")) return uri
+  // Resource names are letters, digits, `_` and `-`. Anything else (a
+  // `data:` URI, a URL, a path) is never one, and caching it would keep
+  // every such string, `data:` payloads included, for the process's life.
+  if (uri.isEmpty() || !uri.all { it.isLetterOrDigit() || it == '_' || it == '-' }) return uri
   // `getIdentifier` is slow and ids never change, so cache each name
   // (unknown ones as 0).
   val id =
