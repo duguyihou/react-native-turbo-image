@@ -73,7 +73,7 @@ Two ratios matter for the rest of this audit:
 | Disk cache (original bytes) | Nuke `DataCache` and Coil `DiskCache` | 150 MB on both |
 | HTTP-freshness cache (`urlCache`) | Second Nuke pipeline + private `URLCache`; Coil `CacheControlCacheStrategy` | **TurboImage-added**: `PolicyCacheStrategy` picks one per request |
 | Downsampling while decoding | Nuke thumbnails (ImageIO) and Coil sizing (`inSampleSize`) | TurboImage decides only the target |
-| Decoding of stills and animated formats | ImageIO/Nuke, NukeUI player; Coil `AnimatedImageDecoder`/`GifDecoder`, LINE APNG | **TurboImage-added**: `ContentDecoder`, `AnimationSources` (iOS), `ApngDecoder` (Android) |
+| Decoding of stills and animated formats | ImageIO/Nuke, NukeUI player; Coil `AnimatedImageDecoder`/`GifDecoder`, APNG4Android | **TurboImage-added**: `ContentDecoder`, `AnimationSources` (iOS), `ApngDecoder` (Android) |
 | SVG | iOS: private CoreSVG via `dlsym` (**TurboImage-owned**). Android: `coil-svg` | ADR 0008 |
 | Processors | **TurboImage C++ core** | Coil 3 has no transformations library (ADR 0007) |
 | Placeholder decoding | **TurboImage C++ core** | Byte-exact against the JS references |
@@ -263,7 +263,7 @@ Classification key: **E** essential, **U** useful but optional, **D** duplicated
 | Downsampling | Engines | Target decided by the core; `LaidOutSizeResolver` | E |
 | Transformations | **Core C++** | 578 lines + JNI bitmap path | U: justified by cross-platform identity |
 | Progressive rendering | Not implemented | `isProgressiveImageRenderingEnabled` ignored | Correctly deferred |
-| Animated formats | NukeUI player; Coil decoders + LINE APNG | `AnimationSources`, `ApngDecoder` | U |
+| Animated formats | NukeUI player; Coil decoders + APNG4Android | `AnimationSources`, `ApngDecoder` | U |
 | SVG | CoreSVG (private) / coil-svg | `CoreSVG` dlsym wrapper, `VectorTarget`, `VectorSizeDecoderFactory` | U, with accepted review risk |
 | Prefetch | Engines | Disk-only path via header decoding; memory targeting | Disk prefetch E; memory targeting **X** |
 | Lifecycle (attach/detach) | Coil target / Fabric recycle | Dispose-after-complete | E |
@@ -356,7 +356,7 @@ engines already provide.
 | tvOS slices and support | **Optional.** Never run on a device, and no smoke suite [F] | Adds slices and a CI build |
 | React Native 0.89 pre-release evaluation in CI | **Optional.** Non-blocking | About 140 lines of workflow + `eval-rn-version.sh` |
 | `coil-network-cache-control` | Only for `urlCache` | Experimental API |
-| LINE `apng` | Only for APNG on Android | Native `.so`, 16 KB-aligned [F] |
+| APNG4Android `apng` | Only for APNG on Android | Pure Java, no `.so`; needs `androidx.appcompat`, which `react-android` already brings [F] |
 | Bun + oxlint/oxfmt monorepo | Fine | Hoisted linker is required by React Native tooling (ADR 0005) |
 
 **[H] Duplicate `Nuke` module.** An app that already links Nuke itself (through

@@ -1,72 +1,142 @@
 package com.turboimage.loader
 
+import android.graphics.Bitmap
 import coil3.ImageLoader
 import coil3.asImage
-import coil3.decode.DataSource
 import coil3.decode.DecodeResult
+import coil3.decode.DecodeUtils
 import coil3.decode.Decoder
 import coil3.fetch.SourceFetchResult
 import coil3.request.Options
-import com.linecorp.apng.ApngDrawable
-import java.lang.ref.WeakReference
+import coil3.size.Scale
+import coil3.size.isOriginal
+import coil3.size.pxOrElse
+import com.github.penfeizhou.animation.apng.APNGDrawable
+import com.github.penfeizhou.animation.apng.decode.APNGDecoder
+import com.github.penfeizhou.animation.loader.ByteBufferLoader
+import com.github.penfeizhou.animation.loader.Loader
+import java.nio.ByteBuffer
+import kotlin.math.roundToInt
 import kotlinx.coroutines.runInterruptible
 import okio.BufferedSource
 import okio.ByteString.Companion.encodeUtf8
 import okio.ByteString.Companion.toByteString
 
 /**
- * APNG via LINE's `com.linecorp:apng`; Android's ImageDecoder shows only the
- * first frame. Static PNGs fall through to Coil's decoder.
+ * APNG via APNG4Android; Android's ImageDecoder shows only the first frame.
+ * Static PNGs fall through to Coil's decoder.
+ *
+ * Each load gets its own drawable, which decodes one frame at a time while
+ * it plays, at a power-of-two sample of the image no smaller than the size
+ * the view needs. So a view costs a few frame bitmaps at about its own size,
+ * whatever the image's size and frame count, and nothing is shared between
+ * views (Coil never memory-caches a drawable anyway).
  */
 internal class ApngDecoder private constructor(
   private val result: SourceFetchResult,
   private val options: Options,
-  private val live: LiveDecodes,
 ) : Decoder {
 
   override suspend fun decode(): DecodeResult = runInterruptible {
-    val key = options.diskCacheKey
-    // Coil never memory-caches a drawable, so without this every view
-    // decodes all frames again (164 MB at 1000×1000, 10 frames). A copy
-    // shares the native frames and adds one frame bitmap, with its own
-    // playback. Reused only for bytes read from the cache entry under `key`
-    // (or a local file): a network fetch, e.g. after `dispose`, may carry
-    // new bytes, so it decodes and replaces the entry.
-    val shown =
-      if (key != null && result.dataSource == DataSource.DISK && options.memoryCachePolicy.readEnabled) live[key]
-      else null
-    val drawable =
-      shown?.constantState?.newDrawable() as ApngDrawable?
-        ?: result.source.source().inputStream().use { ApngDrawable.decode(it) }
-    // The newest one handed out, so the entry outlives the first view.
-    if (key != null && options.memoryCachePolicy.writeEnabled) live[key] = drawable
+    // The bytes, not the file, even when Coil hands over a disk-cache file.
+    // The library re-opens its source by path every time playback starts
+    // (a view re-attached, or shown again), and the cache entry may be gone
+    // by then: evicted, `dispose`d or cleared. A copy costs the file's
+    // compressed size per view and can't go stale.
+    val bytes = result.source.source().readByteArray()
+    val decoder = SampledApngDecoder(BytesLoader(bytes))
+    // Reads the header on the decoder's worker, so the main thread never
+    // waits for it when the view first asks for the size.
+    val image = decoder.bounds
+    if (image.isEmpty) throw IllegalStateException("Not a decodable APNG")
+    val (width, height) = fitted(image.width(), image.height())
+    // Picks the frame sample now, so playback never starts at full size.
+    // The view sets the drawable's bounds to this same size (or to its
+    // own, under `stretch`), which keeps or re-picks the sample.
+    decoder.setDesiredSize(width, height)
     // Coil's ImageViewTarget starts Animatable drawables when shown.
-    DecodeResult(image = drawable.asImage(), isSampled = false)
+    DecodeResult(
+      image = FittedApngDrawable(decoder, width, height).asImage(),
+      isSampled = width < image.width(),
+    )
   }
 
   /**
-   * APNGs some view may still show, by disk-cache key. Weak, so the views
-   * alone keep them alive and there is no budget to tune; each `Apng`
-   * frees its native frames in `finalize`. Coil decodes on several threads.
+   * The image's size fitted into Coil's target, as its bitmap decoder does
+   * (`options.size` under `options.scale`), keeping the aspect ratio and
+   * never larger than the image: the frames are never sharper than that.
    */
-  private class LiveDecodes {
-    private val drawables = HashMap<String, WeakReference<ApngDrawable>>()
+  private fun fitted(width: Int, height: Int): Pair<Int, Int> {
+    if (options.size.isOriginal) return width to height
+    // A side the target leaves open (a width-only decode) must not decide
+    // the scale; Coil's decoders treat it the same way.
+    val open = if (options.scale == Scale.FIT) Int.MAX_VALUE else Int.MIN_VALUE
+    val multiplier =
+      DecodeUtils.computeSizeMultiplier(
+          width, height,
+          options.size.width.pxOrElse { open }, options.size.height.pxOrElse { open },
+          options.scale,
+        )
+        .coerceAtMost(1.0)
+    return (width * multiplier).roundToInt().coerceAtLeast(1) to
+      (height * multiplier).roundToInt().coerceAtLeast(1)
+  }
 
-    operator fun get(key: String): ApngDrawable? = synchronized(this) { drawables[key]?.get() }
+  /**
+   * Reports the fitted size as its own. The library reports the image's,
+   * and ImageView sets a drawable's bounds to its intrinsic size, which the
+   * library then takes as the size to decode for: every view would play
+   * full-size frames (five 100×100 views of a 1000×1000 APNG: +60 MB
+   * native, +40 MB Java). The view still places it by this size, so
+   * `contentFit` sees the image's aspect ratio.
+   */
+  private class FittedApngDrawable(decoder: SampledApngDecoder, private val width: Int, private val height: Int) :
+    APNGDrawable(decoder) {
+    override fun getIntrinsicWidth() = width
 
-    operator fun set(key: String, drawable: ApngDrawable) = synchronized(this) {
-      // Pruned here so keys of drawables already collected don't pile up.
-      drawables.values.removeAll { it.get() == null }
-      drawables[key] = WeakReference(drawable)
+    override fun getIntrinsicHeight() = height
+
+    // Coil starts it just after ImageView's visibility change has. The
+    // library restarts a running animation as stop, then start, each
+    // posted to its worker; if the worker starts in between, the second
+    // start sees it running and returns, and the stop wins: frame 0 only.
+    // Like the platform's animated drawables, a start while running does
+    // nothing.
+    override fun start() {
+      if (!isRunning) super.start()
     }
   }
 
-  /** One per `ImageLoader`, so it owns that loader's [LiveDecodes]. */
-  class Factory : Decoder.Factory {
-    private val live = LiveDecodes()
+  /**
+   * Decodes each frame into a buffer of the sampled size. 3.0.5's
+   * `renderFrame` asks the pool for the canvas at the sampled size, but for
+   * the frame's decode buffer (BitmapFactory's `inBitmap`) at the frame's
+   * full size. BitmapFactory then decodes the sampled frame into a corner of
+   * it, and the pool keeps it for the drawable's life: one or two 4 MB
+   * buffers per view of a 1000×1000 APNG, whatever the view's size.
+   * TODO: drop once APNG4Android samples that request itself.
+   */
+  private class SampledApngDecoder(loader: Loader) : APNGDecoder(loader, null) {
+    override fun obtainBitmap(width: Int, height: Int): Bitmap? {
+      val canvas = fullRect
+      val sample = sampleSize
+      // The canvas request is already sampled; any other is a frame's
+      // size in image pixels. Rounded up, as BitmapFactory rounds down.
+      val sampled = canvas == null || sample <= 1 ||
+        (width == canvas.width() / sample && height == canvas.height() / sample)
+      return if (sampled) super.obtainBitmap(width, height)
+      else super.obtainBitmap((width + sample - 1) / sample, (height + sample - 1) / sample)
+    }
+  }
 
+  /** A fresh buffer per read, so no two readers share a position. */
+  private class BytesLoader(private val bytes: ByteArray) : ByteBufferLoader() {
+    override fun getByteBuffer(): ByteBuffer = ByteBuffer.wrap(bytes)
+  }
+
+  class Factory : Decoder.Factory {
     override fun create(result: SourceFetchResult, options: Options, imageLoader: ImageLoader): Decoder? =
-      if (isApng(result.source.source())) ApngDecoder(result, options, live) else null
+      if (isApng(result.source.source())) ApngDecoder(result, options) else null
   }
 
   companion object {

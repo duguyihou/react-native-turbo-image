@@ -29,7 +29,7 @@ expect() {
 
 expect "${pkg}/Package.swift" "?? \"${NUKE_VERSION}\"" "Package.swift Nuke ${NUKE_VERSION}"
 expect "${pkg}/android/build.gradle" "def coilVersion = \"${COIL_VERSION}\"" "build.gradle Coil ${COIL_VERSION}"
-expect "${pkg}/android/build.gradle" "def apngDrawableVersion = \"${APNG_DRAWABLE_VERSION}\"" "build.gradle apng-drawable ${APNG_DRAWABLE_VERSION}"
+expect "${pkg}/android/build.gradle" "def apng4AndroidVersion = \"${APNG4ANDROID_VERSION}\"" "build.gradle APNG4Android ${APNG4ANDROID_VERSION}"
 expect "${pkg}/android/build.gradle" "def androidxTestVersion = \"${ANDROIDX_TEST_VERSION}\"" "build.gradle androidx.test ${ANDROIDX_TEST_VERSION}"
 expect "${pkg}/android/build.gradle" "def androidxTestJunitVersion = \"${ANDROIDX_TEST_JUNIT_VERSION}\"" "build.gradle androidx.test.ext:junit ${ANDROIDX_TEST_JUNIT_VERSION}"
 expect "${pkg}/android/build.gradle" "def junitVersion = \"${JUNIT_VERSION}\"" "build.gradle JUnit ${JUNIT_VERSION}"

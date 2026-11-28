@@ -2,121 +2,104 @@ package com.turboimage.loader
 
 import android.app.Activity
 import android.graphics.Bitmap
-import android.graphics.drawable.Drawable
 import android.os.Debug
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.PixelCopy
-import android.view.ViewGroup
+import android.view.View
 import android.widget.ImageView
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.linecorp.apng.ApngDrawable
-import com.turboimage.core.ResolvedRequest
-import java.lang.ref.WeakReference
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Views showing the same APNG share its decoded frames: each later view
- * costs one frame bitmap, not a decode, and still plays on its own.
- * Uses `/anim-large.png`: 1000×1000, ten frames of one flat red each.
+ * APNGs play, each view on its own, and a view costs memory for its own
+ * size, not the image's. Uses `/anim-large.png`: 1000×1000, ten frames of
+ * 100 ms, each one flat red (20, 40, … 200).
  */
 @RunWith(AndroidJUnit4::class)
 internal class ApngTest : AdapterTest() {
   @Test
-  fun moreViewsOfAnApngCostAFrameEachNotADecode() {
-    val request = resolve(fixture("anim-large.png"))
-    val start = nativeHeap()
-    val first = load(request)
-    val oneDecode = nativeHeap() - start
-    val more = List(4) { load(request) }
-    val growth = nativeHeap() - start - oneDecode
-    Log.i(TAG, "one decode: +${mb(oneDecode)}; 4 more views: +${mb(growth)}")
+  fun anApngPlaysOnScreen() {
+    val outcome = load(resolve(fixture("anim-large.png")))
+    val view = outcome.view
+    onMain { view.translationY = BELOW_ACTION_BAR }
 
-    assertTrue("a decode holds every frame (+${mb(oneDecode)})", oneDecode > FRAMES * FRAME_BYTES)
-    // A copy adds one frame bitmap; twice that is slack, a decode is ten.
-    assertTrue("4 more views: +${mb(growth)}", growth < more.size * 2 * FRAME_BYTES)
-    val drawables = onMain { (more + first).map { it.view.drawable } }
-    assertTrue((more + first).all { it.succeeded && it.animated })
-    assertTrue(drawables.all { it is ApngDrawable })
-    assertEquals("a drawable per view", drawables.size, drawables.map(System::identityHashCode).toSet().size)
+    assertTrue(outcome.succeeded && outcome.animated)
+    // Frames last 100 ms, so captures 130 ms apart land on different ones.
+    val reds = List(6) { red(capture(view), view).also { settle(130) } }.toSet()
+    assertTrue("frames shown: $reds", reds.size >= 3)
   }
 
   @Test
-  fun viewsSharingAnApngShowTheirOwnFrames() {
+  fun aViewCostsMemoryForItsSizeNotTheImages() {
     val request = resolve(fixture("anim-large.png"))
-    val left = load(request).view
-    val right = load(request).view
-    onMain {
-      right.translationX = VIEW_WIDTH.toFloat()
-      // Below the action bar, which edge-to-edge (API 35+) draws over the
-      // top of the content.
-      left.translationY = 600f
-      right.translationY = 600f
-    }
-    val (leftApng, rightApng) = onMain { left.drawable as ApngDrawable to right.drawable as ApngDrawable }
+    val views = List(VIEWS) { addView(SMALL_VIEW, SMALL_VIEW) }
+    onMain { views.forEachIndexed { index, view -> view.translationX = index * 150f } }
+    val start = heap()
+    val outcomes = views.map { loadInto(it, request) }
+    // Long enough for every frame to have been decoded, so each view holds
+    // all the buffers it will ever use.
+    settle(1500)
+    val (native, java) = heap().let { it.first - start.first to it.second - start.second }
+    Log.i(TAG, "$VIEWS views of ${SMALL_VIEW}x$SMALL_VIEW: native +${mb(native)}, Java +${mb(java)}")
 
-    // Frames last 100 ms. Seek the right one first: the left's seek must
-    // not move it.
-    onMain {
-      leftApng.stop()
-      rightApng.stop()
-      rightApng.seekTo(550)
-      leftApng.seekTo(150)
-      left.invalidate()
-      right.invalidate()
-    }
-    settle(300)
-
-    assertEquals(5, onMain { rightApng.currentFrameIndex })
-    // On screen, since a frame is drawn through a bitmap the hardware
-    // renderer reads later: shared, both would show the last one drawn.
-    val screen = capture(left)
-    assertEquals("frame 1", 40, red(screen, left))
-    assertEquals("frame 5", 120, red(screen, right))
+    assertTrue(outcomes.all { it.succeeded && it.animated })
+    // One frame of the image is 4 MB. A view holds about three frame
+    // buffers, sampled by a power of two, so each is at most twice the
+    // view's side: 160 KB here. Java also holds the file (44 KB).
+    assertTrue("native per view: +${mb(native / VIEWS)}", native / VIEWS < 4 * VIEW_FRAME_BYTES)
+    assertTrue("Java per view: +${mb(java / VIEWS)}", java / VIEWS < 4 * VIEW_FRAME_BYTES)
   }
 
   @Test
-  fun anApngStillLoadsAfterTheViewThatDecodedItIsGone() {
+  fun eachViewGetsItsOwnDrawableForItsOwnSize() {
     val request = resolve(fixture("anim-large.png"))
-    val decoded = loadAndRemove(request)
-    // A copy of the first; now the only one left.
-    val second = load(request)
-    val start = nativeHeap()
-    assertNull("the first view's drawable was collected", decoded.get())
+    val small = load(request, SMALL_VIEW, SMALL_VIEW)
+    // 300×200 under `contain`: the square image fits at 200×200.
+    val large = load(request)
 
-    val third = load(request)
-    val growth = nativeHeap() - start
-    Log.i(TAG, "a copy of a copy: +${mb(growth)}")
-
-    assertTrue(second.succeeded && third.succeeded && third.animated)
-    assertTrue("a copy, not a decode: +${mb(growth)}", growth < 2 * FRAME_BYTES)
-  }
-
-  /** Loads [request] into a view, then drops the view; returns its drawable. */
-  private fun loadAndRemove(request: ResolvedRequest): WeakReference<Drawable> {
-    val view = load(request).view
-    return onMain {
-      val drawable = WeakReference(view.drawable)
-      (view.parent as ViewGroup).removeView(view)
-      view.setImageDrawable(null)
-      drawable
+    assertTrue(small.succeeded && large.succeeded)
+    assertEquals(SMALL_VIEW to SMALL_VIEW, small.width to small.height)
+    assertEquals(VIEW_HEIGHT to VIEW_HEIGHT, large.width to large.height)
+    onMain {
+      assertNotSame(small.view.drawable, large.view.drawable)
+      assertEquals(SMALL_VIEW, small.view.drawable.intrinsicWidth)
+      assertEquals(VIEW_HEIGHT, large.view.drawable.intrinsicWidth)
     }
   }
 
-  /** Native heap in use, after collecting garbage and running finalizers (`Apng` frees there). */
-  private fun nativeHeap(): Long {
+  @Test
+  fun hidingOneViewLeavesAnotherPlaying() {
+    val request = resolve(fixture("anim-large.png"))
+    val hidden = load(request).view
+    val shown = load(request).view
+    onMain {
+      shown.translationY = BELOW_ACTION_BAR
+      // ImageView tells its drawable it is no longer visible, which stops
+      // it: as for a view scrolled away or under `display: none`.
+      hidden.visibility = View.INVISIBLE
+    }
+    settle(200)
+
+    val reds = List(6) { red(capture(shown), shown).also { settle(130) } }.toSet()
+    assertTrue("frames shown: $reds", reds.size >= 3)
+  }
+
+  /** Native and Java heap in use, after collecting garbage (bitmaps free their pixels then). */
+  private fun heap(): Pair<Long, Long> {
     repeat(3) {
       Runtime.getRuntime().gc()
       System.runFinalization()
     }
-    return Debug.getNativeHeapAllocatedSize()
+    val runtime = Runtime.getRuntime()
+    return Debug.getNativeHeapAllocatedSize() to runtime.totalMemory() - runtime.freeMemory()
   }
 
   private fun capture(view: ImageView): Bitmap {
@@ -134,16 +117,22 @@ internal class ApngTest : AdapterTest() {
   /** The red channel at [view]'s centre, where the fitted image draws. */
   private fun red(screen: Bitmap, view: ImageView): Int {
     val location = IntArray(2)
-    onMain { view.getLocationInWindow(location) }
-    return (screen.getPixel(location[0] + VIEW_WIDTH / 2, location[1] + VIEW_HEIGHT / 2) shr 16) and 0xff
+    val size = onMain {
+      view.getLocationInWindow(location)
+      view.width to view.height
+    }
+    return (screen.getPixel(location[0] + size.first / 2, location[1] + size.second / 2) shr 16) and 0xff
   }
 
-  private fun mb(bytes: Long) = "%.1f MB".format(bytes / 1e6)
+  private fun mb(bytes: Long) = "%.2f MB".format(bytes / 1e6)
 
   private companion object {
     const val TAG = "ApngTest"
-    const val FRAMES = 10
-    /** One decoded 1000×1000 ARGB frame. */
-    const val FRAME_BYTES = 1000L * 1000 * 4
+    const val VIEWS = 5
+    const val SMALL_VIEW = 100
+    /** A decoded ARGB frame at twice [SMALL_VIEW]'s side. */
+    const val VIEW_FRAME_BYTES = 2L * SMALL_VIEW * 2 * SMALL_VIEW * 4
+    /** Edge-to-edge (API 35+) draws the action bar over the top of the content. */
+    const val BELOW_ACTION_BAR = 600f
   }
 }

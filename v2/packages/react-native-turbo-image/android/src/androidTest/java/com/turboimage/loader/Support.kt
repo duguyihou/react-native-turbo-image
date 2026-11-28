@@ -1,10 +1,10 @@
 package com.turboimage.loader
 
-import android.app.Activity
 import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.widget.FrameLayout
 import android.widget.ImageView
+import androidx.activity.ComponentActivity
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.turboimage.core.CachePolicy
@@ -30,8 +30,12 @@ import org.junit.Before
 // request counts tell a cache hit from a fetch. Run via
 // scripts/test-android-adapter.sh.
 
-/** An empty window for the image views under test. */
-class TestActivity : Activity() {
+/**
+ * An empty window for the image views under test. A `LifecycleOwner`, as
+ * React Native's activity is: Coil starts an animated drawable only once
+ * the view's lifecycle has started, and stops it when it has none.
+ */
+class TestActivity : ComponentActivity() {
   lateinit var root: FrameLayout
     private set
 
