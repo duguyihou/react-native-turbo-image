@@ -486,6 +486,9 @@ struct TIStepEffects {
         _task = nil;
         break;
       case Kind::ClearImage:
+        // A fade still running would keep dissolving from its snapshot (the
+        // previous row's image or placeholder) over the cleared view.
+        [_imageView.layer removeAllAnimations];
         _imageView.image = nil;
         [self placeImage];
         break;
@@ -915,10 +918,7 @@ struct TIStepEffects {
 - (void)prepareForRecycle {
   [super prepareForRecycle];
   [self cancelPlaceholderLoad];
-  // A fade still running would dissolve from this row's snapshot over the
-  // next row's image.
-  [_imageView.layer removeAllAnimations];
-  // Stops everything and clears the image, without events.
+  // Stops everything and clears the image (and any fade), without events.
   [self perform:_lifecycle.recycle() step:TIStepEffects{}];
   _upgradable = nil;
   _propsChanged = NO;

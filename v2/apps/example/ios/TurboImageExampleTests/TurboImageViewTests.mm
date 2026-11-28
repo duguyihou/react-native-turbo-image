@@ -295,6 +295,25 @@ static NSString *const kURL = @"https://images.example.com/photos/harbour.jpg";
   XCTAssertEqual([self imageView].layer.animationKeys.count, 0u);
 }
 
+// FlashList reusing a row without recycling the native view: a new source
+// and `recyclingKey` clear the view, and the fade must not keep dissolving
+// the previous row's placeholder over it.
+- (void)testANewRecyclingKeyStopsAFadeInProgress {
+  static NSString *const kNextRowURL = @"https://images.example.com/photos/lighthouse.jpg";
+  [self resize:CGSizeMake(100, 100)];
+  [self setSource:kURL];
+  [_loader.loads[0] succeedWithPixels:[self pixels:CGSizeMake(100, 100)]];
+  XCTAssertGreaterThan([self imageView].layer.animationKeys.count, 0u, @"the image fades in");
+
+  [self setProps:^(TurboImageViewProps &props) {
+    props.source.uri = std::string(kNextRowURL.UTF8String);
+    props.recyclingKey = "row-2";
+  }];
+
+  XCTAssertNil([self imageOnScreen], @"the view cleared");
+  XCTAssertEqual([self imageView].layer.animationKeys.count, 0u);
+}
+
 - (void)testRecyclingTheViewCancelsAnUpgrade {
   [self showLoadedImage];
   [self resize:CGSizeMake(200, 200)];
