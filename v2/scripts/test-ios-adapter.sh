@@ -19,6 +19,5 @@ if [[ -z "${udid}" ]]; then
 fi
 
 cd "${pkg}"
-# Built standalone: an app build dir nearby would switch Package.swift to its
-# in-app form, which has no tests.
+# The package's own scheme, which holds the adapter tests.
 xcodebuild test -scheme TurboImage -destination "id=${udid}"
