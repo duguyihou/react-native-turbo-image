@@ -91,9 +91,13 @@ private fun vectorKey(vector: ResolvedRequest.DecodeSize, view: View?): String? 
   when (vector) {
     ResolvedRequest.DecodeSize.Original -> ""
     is ResolvedRequest.DecodeSize.Width -> "w=${vector.pixels}"
+    // The area inside the padding, which `LaidOutSizeResolver` draws for:
+    // two views of one size, one with a border, need different drawings.
     is ResolvedRequest.DecodeSize.View ->
-      view?.takeIf { it.width > 0 && it.height > 0 }?.let {
-        "${it.width}x${it.height}" + if (vector.fill) ",fill" else ""
+      view?.let {
+        val width = it.width - it.paddingLeft - it.paddingRight
+        val height = it.height - it.paddingTop - it.paddingBottom
+        if (width > 0 && height > 0) "${width}x${height}" + if (vector.fill) ",fill" else "" else null
       }
   }
 
