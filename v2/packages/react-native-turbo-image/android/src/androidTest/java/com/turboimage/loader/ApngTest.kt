@@ -45,7 +45,7 @@ internal class ApngTest : AdapterTest() {
   fun anApngPlaysOnScreen() {
     val outcome = load(resolve(fixture("anim-large.png")))
     val view = outcome.view
-    onMain { view.translationY = BELOW_ACTION_BAR }
+    onMain { centreInWindow(view) }
 
     assertTrue(outcome.succeeded && outcome.animated)
     // Frames last 100 ms, so captures 130 ms apart land on different ones.
@@ -119,7 +119,7 @@ internal class ApngTest : AdapterTest() {
     val hidden = load(request).view
     val shown = load(request).view
     onMain {
-      shown.translationY = BELOW_ACTION_BAR
+      centreInWindow(shown)
       // ImageView tells its drawable it is no longer visible, which stops
       // it: as for a view scrolled away or under `display: none`.
       hidden.visibility = View.INVISIBLE
@@ -197,6 +197,18 @@ internal class ApngTest : AdapterTest() {
     return bitmap
   }
 
+  /**
+   * Moves [view] to the middle of the window, clear of the action bar,
+   * which edge-to-edge (API 35+) draws over the top of the content where
+   * PixelCopy would read it. A fixed shift ran off the bottom of a short
+   * screen, such as CI's default emulator device. Main thread.
+   */
+  private fun centreInWindow(view: View) {
+    val location = IntArray(2)
+    view.getLocationInWindow(location)
+    view.translationY += (view.rootView.height - view.height) / 2f - location[1]
+  }
+
   /** The red channel at [view]'s centre, where the fitted image draws. */
   private fun red(screen: Bitmap, view: ImageView): Int {
     val location = IntArray(2)
@@ -215,7 +227,5 @@ internal class ApngTest : AdapterTest() {
     const val SMALL_VIEW = 100
     /** A decoded ARGB frame at twice [SMALL_VIEW]'s side. */
     const val VIEW_FRAME_BYTES = 2L * SMALL_VIEW * 2 * SMALL_VIEW * 4
-    /** Edge-to-edge (API 35+) draws the action bar over the top of the content. */
-    const val BELOW_ACTION_BAR = 600f
   }
 }
