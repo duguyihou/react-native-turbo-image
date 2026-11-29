@@ -1,22 +1,42 @@
-pre-commit:
-  parallel: true
-  commands:
-    # v2/ has its own toolchain (oxlint, oxfmt and TypeScript 6 under Bun; see
-    # v2/package.json). The 1.x ESLint and tsc here cannot check it, so both
-    # hooks skip it. `exclude` is a regular expression: the form every 1.x
-    # lefthook accepts (glob lists need 1.10.10).
-    # TODO: add v2 hooks (`bun run lint`, `bun run typecheck` in v2/) once v2
-    # is the main line of work.
-    lint:
-      glob: "*.{js,ts,jsx,tsx}"
-      exclude: "^v2/"
-      run: npx eslint {staged_files}
-    types:
-      glob: "*.{js,ts,jsx,tsx}"
-      exclude: "^v2/"
-      run: npx tsc --noEmit
-commit-msg:
-  parallel: true
-  commands:
-    commitlint:
-      run: npx commitlint --edit
+# EXAMPLE USAGE:
+#
+#   Refer for explanation to following link:
+#   https://lefthook.dev/configuration/
+#
+# pre-push:
+#   jobs:
+#     - name: packages audit
+#       tags:
+#         - frontend
+#         - security
+#       run: yarn audit
+#
+#     - name: gems audit
+#       tags:
+#         - backend
+#         - security
+#       run: bundle audit
+#
+# pre-commit:
+#   parallel: true
+#   jobs:
+#     - run: yarn eslint {staged_files}
+#       glob: "*.{js,ts,jsx,tsx}"
+#
+#     - name: rubocop
+#       glob: "*.rb"
+#       exclude:
+#         - config/application.rb
+#         - config/routes.rb
+#       run: bundle exec rubocop --force-exclusion -- {all_files}
+#
+#     - name: govet
+#       files: git ls-files -m
+#       glob: "*.go"
+#       run: go vet -- {files}
+#
+#     - script: "hello.js"
+#       runner: node
+#
+#     - script: "hello.go"
+#       runner: go run

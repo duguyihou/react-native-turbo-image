@@ -34,7 +34,6 @@ concurrency:
 defaults:
   run:
     shell: bash
-    working-directory: v2
 
 env:
   # Keep in sync with v2-ci.yml.
@@ -110,15 +109,15 @@ jobs:
         id: nuke-cache
         uses: actions/cache@v6
         with:
-          path: v2/packages/react-native-turbo-image/ios/vendor
-          key: nuke-xcframeworks-xcode-${{ env.XCODE_VERSION }}-${{ hashFiles('v2/scripts/native-versions.env', 'v2/scripts/build-nuke-xcframework.sh') }}
+          path: packages/react-native-turbo-image/ios/vendor
+          key: nuke-xcframeworks-xcode-${{ env.XCODE_VERSION }}-${{ hashFiles('scripts/native-versions.env', 'scripts/build-nuke-xcframework.sh') }}
       - name: Build pinned Nuke and NukeUI xcframeworks
         if: steps.nuke-cache.outputs.cache-hit != 'true'
         run: bash scripts/build-nuke-xcframework.sh
 
       # `npm publish` runs `prepack` (types, then check-pack.sh).
       - name: Publish
-        working-directory: v2/packages/react-native-turbo-image
+        working-directory: packages/react-native-turbo-image
         run: |
           args=(--access public --tag next)
           if [[ "${{ steps.version.outputs.dry_run }}" == "true" ]]; then
