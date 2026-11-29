@@ -30,6 +30,11 @@ done
 if [[ ! -f "${vendor}/Nuke.version" ]]; then
   fail "ios/vendor/Nuke.version is missing, so the xcframework's version is unknown."
 fi
+# Nuke is MIT: its copyright notice must travel with the binaries. The
+# build copies it from the tag it built, so it always matches them.
+if [[ ! -s "${vendor}/LICENSE-Nuke" ]]; then
+  fail "ios/vendor/LICENSE-Nuke is missing, so the tarball would ship Nuke without its notice."
+fi
 vendored_version="$(tr -d '[:space:]' < "${vendor}/Nuke.version")"
 if [[ "${vendored_version}" != "${NUKE_VERSION}" ]]; then
   fail "vendored Nuke is ${vendored_version}, but native-versions.env pins ${NUKE_VERSION}."

@@ -6,6 +6,7 @@
 #
 # Usage: scripts/build-nuke-xcframework.sh [nuke-tag]
 # Output: packages/react-native-turbo-image/ios/vendor/{TINuke,TINukeUI}.xcframework
+# and LICENSE-Nuke
 # (gitignored; built in CI and before publish).
 
 set -euo pipefail
@@ -107,5 +108,8 @@ for binary in "${out_dir}"/TINuke*.xcframework/*/TINuke*.framework/TINuke*; do
   fi
 done
 
+# Nuke is MIT, so its notice ships beside the binaries; taken from the tag
+# just built so it can never describe another version.
+cp "${work_dir}/src/LICENSE" "${out_dir}/LICENSE-Nuke"
 echo "${nuke_tag}" > "${out_dir}/Nuke.version"
 echo "Built TINuke and TINukeUI (Nuke ${nuke_tag}) → ${out_dir}"
