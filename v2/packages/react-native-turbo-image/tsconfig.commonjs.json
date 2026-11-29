@@ -1,0 +1,20 @@
+{
+  // CommonJS for Jest and other Node tools (`main`), built by `prepack`.
+  // Metro reads `src` through the `react-native` field, so the app's Babel
+  // still sees the spec's types and Codegen inlines the view config; this
+  // build would lose it ("Codegen didn't run"), which Jest does not need.
+  // React Native's Jest preset compiles nothing under `node_modules`, so
+  // this must be plain CommonJS with JSX compiled.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    // `node16` emits CommonJS here: the package has no `"type": "module"`.
+    "module": "node16",
+    "moduleResolution": "node16",
+    "jsx": "react-jsx",
+    "allowImportingTsExtensions": false,
+    "rootDir": "src",
+    "outDir": "lib/commonjs"
+  },
+  "exclude": ["src/__tests__"]
+}

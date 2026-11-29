@@ -1,0 +1,14 @@
+{
+  "extends": "@react-native/typescript-config",
+  "include": ["**/*.ts", "**/*.tsx"],
+  "exclude": ["**/node_modules", "**/Pods"],
+  "compilerOptions": {
+    "types": [],
+    // The workspace's react-native-turbo-image as its TypeScript, so the
+    // bench is checked against the library as it is now, not against
+    // declarations that exist only after `build:types`.
+    "paths": {
+      "react-native-turbo-image": ["../../packages/react-native-turbo-image/src/index.tsx"]
+    }
+  }
+}
