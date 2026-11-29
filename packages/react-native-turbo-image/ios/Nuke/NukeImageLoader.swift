@@ -318,10 +318,23 @@ public final class NukeImageLoader: NSObject, TIImageLoading, @unchecked Sendabl
     // Disk-only prefetch: fetch bytes, decode nothing.
     guard request.memoryCacheWrite else {
       let pipeline = pipeline(for: request)
+      // The keyed tier, under the key `getCachePath` and `dispose` use; not
+      // for `urlCache` (its HTTP cache) or a policy that writes no disk.
+      let dataCache =
+        request.httpCache || !request.diskCacheWrite ? nil : pipeline.configuration.dataCache
+      let key = pipeline.cache.makeDataCacheKey(for: Self.keyOnlyRequest(request.cacheKey))
       let task = Task { @MainActor in
-        let succeeded = (try? await pipeline.data(for: nukeRequest)) != nil
+        let data = try? await pipeline.data(for: nukeRequest).0
+        // With a pipeline delegate set (ours skips decompressing SVGs), Nuke
+        // stores the bytes from a task of its own, which can run after
+        // `data(for:)` returns. Stage them now, so a prefetch that reports
+        // success is in the disk cache for `getCachePath`. The same bytes
+        // staged twice are written once.
+        if let data, let dataCache, !dataCache.containsData(for: key) {
+          dataCache.storeData(data, for: key)
+        }
         guard !Task.isCancelled else { return }
-        completionBox.value(succeeded)
+        completionBox.value(data != nil)
       }
       return AsyncTask(task: task)
     }
