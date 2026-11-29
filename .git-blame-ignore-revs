@@ -3,3 +3,6 @@
 
 # chore: format the native sources and check it in CI (#458)
 368bbe49a7fb1fb1015a762d355e4e2e12bd79e5
+
+# chore: format Kotlin with ktlint and check it in CI (#461)
+f6c590ae8f219274234dc8fb74fb1c0e727aad32
