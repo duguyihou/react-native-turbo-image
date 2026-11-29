@@ -19,7 +19,8 @@ struct AnimatedImageTests {
   // MARK: What a load delivers
 
   @Test func animatedImageArrivesAsAStillWithAnAnimation() async throws {
-    let loaded = await adapter.load(adapter.request(for: try Fixture.gif(), decodeSize: CGSize(width: 20, height: 15)))
+    let loaded = await adapter.load(
+      adapter.request(for: try Fixture.gif(), decodeSize: CGSize(width: 20, height: 15)))
 
     let image = try #require(loaded.image)
     // The still is one frame, decoded for the view.
@@ -147,7 +148,8 @@ struct AnimatedImageTests {
   /// Frames are downsampled only when the still was.
   @Test func framesAreSizedLikeTheStill() async throws {
     let gif = try Fixture.gif()
-    let fitted = await adapter.load(adapter.request(for: gif, decodeSize: CGSize(width: 20, height: 15)))
+    let fitted = await adapter.load(
+      adapter.request(for: gif, decodeSize: CGSize(width: 20, height: 15)))
     let original = await adapter.load(adapter.request(for: gif, decodeSize: .zero))
     let view = try adapter.animatedView()
 
@@ -171,8 +173,10 @@ struct AnimatedImageTests {
     let (loadedLarge, loadedSmall) = (loaded[0], loaded[1])
     let (largeView, smallView) = (try adapter.animatedView(), try adapter.animatedView())
 
-    adapter.loader.display(try #require(loadedLarge.image), animation: loadedLarge.animation, in: largeView)
-    adapter.loader.display(try #require(loadedSmall.image), animation: loadedSmall.animation, in: smallView)
+    adapter.loader.display(
+      try #require(loadedLarge.image), animation: loadedLarge.animation, in: largeView)
+    adapter.loader.display(
+      try #require(loadedSmall.image), animation: loadedSmall.animation, in: smallView)
 
     let animation = try #require(largeView.animation)
     #expect(animation === smallView.animation)
@@ -181,8 +185,10 @@ struct AnimatedImageTests {
   /// New bytes under the same key get a new animation.
   @Test func aKeyWhoseBytesChangedGetsANewAnimation() async throws {
     let key = UUID().uuidString
-    let first = await adapter.load(adapter.request(for: try Fixture.gif(frames: 2), cacheKey: key, memoryCacheRead: false))
-    let second = await adapter.load(adapter.request(for: try Fixture.gif(frames: 3), cacheKey: key, memoryCacheRead: false))
+    let first = await adapter.load(
+      adapter.request(for: try Fixture.gif(frames: 2), cacheKey: key, memoryCacheRead: false))
+    let second = await adapter.load(
+      adapter.request(for: try Fixture.gif(frames: 3), cacheKey: key, memoryCacheRead: false))
     let (firstView, secondView) = (try adapter.animatedView(), try adapter.animatedView())
 
     adapter.loader.display(try #require(first.image), animation: first.animation, in: firstView)

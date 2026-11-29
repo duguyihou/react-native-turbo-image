@@ -63,7 +63,9 @@ targets += [
   .binaryTarget(name: "TINukeUI", path: "ios/vendor/TINukeUI.xcframework"),
 ]
 
-let productTargets = ["TurboImageCore", "TurboImageLoaderAPI", "TurboImageNuke", "TurboImageLiveText"]
+let productTargets = [
+  "TurboImageCore", "TurboImageLoaderAPI", "TurboImageNuke", "TurboImageLiveText",
+]
 
 // Covers what the smoke suite can't see, e.g. animation.
 targets.append(
@@ -83,7 +85,7 @@ let package = Package(
   name: "TurboImage",
   platforms: [.iOS(iosDeploymentTarget), .tvOS(tvosDeploymentTarget)],
   products: [
-    .library(name: "TurboImage", targets: productTargets),
+    .library(name: "TurboImage", targets: productTargets)
   ],
   targets: targets,
   cxxLanguageStandard: .cxx20

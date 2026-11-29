@@ -23,9 +23,7 @@ constexpr auto kNetwork = LoadErrorCode::Network;
 // The failed load's source is fetched over the network (`isRemoteSource`).
 constexpr bool kRemote = true;
 
-LifecycleEffects effects(std::initializer_list<LifecycleEffect> list) {
-  return list;
-}
+LifecycleEffects effects(std::initializer_list<LifecycleEffect> list) { return list; }
 
 // Starts a load and lets it succeed; returns the lifecycle showing its image.
 ViewLifecycle loaded() {
@@ -237,8 +235,7 @@ TEST(ViewLifecycle, RecycleResetsEverythingAndTellsJsNothing) {
   auto lifecycle = loaded();
   (void)lifecycle.reload(false, true, true, kHash);
   const auto generation = lifecycle.placeholderGeneration;
-  EXPECT_EQ(lifecycle.recycle(),
-            effects({{.kind = Kind::CancelLoad}, {.kind = Kind::ClearImage}}));
+  EXPECT_EQ(lifecycle.recycle(), effects({{.kind = Kind::CancelLoad}, {.kind = Kind::ClearImage}}));
   EXPECT_EQ(lifecycle.inFlight, 0);
   EXPECT_EQ(lifecycle.showingState(), Showing::NoImage);
   EXPECT_GT(lifecycle.placeholderGeneration, generation);
@@ -274,7 +271,7 @@ TEST(ViewLifecycle, AnUpgradeStartsOnlyOverALoadedImage) {
   EXPECT_NE(token, 0);
   EXPECT_TRUE(lifecycle.isUpgrading(token));
   EXPECT_FALSE(lifecycle.isInFlight(token));  // so its progress reaches nobody
-  EXPECT_EQ(lifecycle.startUpgrade(), 0);  // one at a time
+  EXPECT_EQ(lifecycle.startUpgrade(), 0);     // one at a time
 }
 
 TEST(ViewLifecycle, AnUpgradeIsSilentWhicheverWayItEnds) {
@@ -287,7 +284,7 @@ TEST(ViewLifecycle, AnUpgradeIsSilentWhicheverWayItEnds) {
   const auto failing = lifecycle.startUpgrade();
   lifecycle.upgradeFailed(failing);
   EXPECT_EQ(lifecycle.showingState(), Showing::LoadedImage);  // the image stays
-  EXPECT_NE(lifecycle.startUpgrade(), 0);  // and a later growth may try again
+  EXPECT_NE(lifecycle.startUpgrade(), 0);                     // and a later growth may try again
 }
 
 TEST(ViewLifecycle, AReloadCancelsAnUpgradeWithoutAnEvent) {
@@ -375,8 +372,7 @@ TEST(ViewLifecycleRetry, ARetryBringsBackTheRemovedPlaceholder) {
 
 TEST(ViewLifecycleRetry, AKeptPlaceholderStaysUpWhileRetrying) {
   auto lifecycle = failedWith(kNetwork, kHashKeptOnFailure);
-  EXPECT_EQ(lifecycle.retry(kHashKeptOnFailure),
-            effects({{.kind = Kind::StartLoad, .value = 2}}));
+  EXPECT_EQ(lifecycle.retry(kHashKeptOnFailure), effects({{.kind = Kind::StartLoad, .value = 2}}));
 }
 
 TEST(ViewLifecycleRetry, AReloadRecycleOrDropForgetsTheFailure) {

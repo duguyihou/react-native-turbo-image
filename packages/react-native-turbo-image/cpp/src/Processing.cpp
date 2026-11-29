@@ -27,8 +27,8 @@ bool isUsable(double value) { return std::isfinite(value) && value > 0; }
 
 bool hasValidBuffer(const RgbaImage& image) {
   return image.width > 0 && image.height > 0 &&
-         image.pixels.size() == static_cast<std::size_t>(image.width) *
-                                    static_cast<std::size_t>(image.height) * 4;
+         image.pixels.size() ==
+             static_cast<std::size_t>(image.width) * static_cast<std::size_t>(image.height) * 4;
 }
 
 // ---------------------------------------------------------------------------
@@ -39,9 +39,9 @@ bool hasValidBuffer(const RgbaImage& image) {
 
 // Resamples `count` lines from `src` to `dst` samples. Byte strides let one
 // routine serve rows and columns.
-void resampleLines(const std::uint8_t* in, std::uint8_t* out, int src, int dst,
-                   int count, std::size_t inStep, std::size_t inLineStride,
-                   std::size_t outStep, std::size_t outLineStride) {
+void resampleLines(const std::uint8_t* in, std::uint8_t* out, int src, int dst, int count,
+                   std::size_t inStep, std::size_t inLineStride, std::size_t outStep,
+                   std::size_t outLineStride) {
   const auto srcSize = static_cast<std::uint64_t>(src);
   const auto dstSize = static_cast<std::uint64_t>(dst);
   for (int line = 0; line < count; ++line) {
@@ -83,8 +83,7 @@ std::array<int, 3> boxRadiiForSigma(int sigma) {
   const int upper = lower + 2;
   // How many boxes use the lower width so the variances add up.
   const double idealLowerCount =
-      (variance12 - n * lower * lower - 4.0 * n * lower - 3.0 * n) /
-      (-4.0 * lower - 4.0);
+      (variance12 - n * lower * lower - 4.0 * n * lower - 3.0 * n) / (-4.0 * lower - 4.0);
   const long lowerCount = std::lround(idealLowerCount);
 
   std::array<int, 3> radii{};
@@ -165,8 +164,7 @@ void boxBlurColumns(std::uint8_t* pixels, int width, int height, int radius,
   std::array<std::uint32_t, kColumnBlock * 4> sums{};
 
   for (int x0 = 0; x0 < width; x0 += kColumnBlock) {
-    const auto stripBytes =
-        static_cast<std::size_t>(std::min(kColumnBlock, width - x0)) * 4;
+    const auto stripBytes = static_cast<std::size_t>(std::min(kColumnBlock, width - x0)) * 4;
     std::uint8_t* strip = pixels + static_cast<std::size_t>(x0) * 4;
     // Copy the strip, since the window reads rows already overwritten.
     scratch.resize(stripBytes * static_cast<std::size_t>(height));
@@ -175,8 +173,7 @@ void boxBlurColumns(std::uint8_t* pixels, int width, int height, int radius,
                   scratch.begin() + static_cast<std::ptrdiff_t>(y * stripBytes));
     }
     auto row = [&](int y) {
-      return scratch.data() +
-             static_cast<std::size_t>(std::clamp(y, 0, last)) * stripBytes;
+      return scratch.data() + static_cast<std::size_t>(std::clamp(y, 0, last)) * stripBytes;
     };
 
     // Window [y - radius, y + radius] for y = 0, edges clamped.
@@ -205,38 +202,34 @@ struct Argb {
 };
 
 Argb unpack(std::uint32_t argb) {
-  return {(argb >> 24) & 0xff, (argb >> 16) & 0xff, (argb >> 8) & 0xff,
-          argb & 0xff};
+  return {(argb >> 24) & 0xff, (argb >> 16) & 0xff, (argb >> 8) & 0xff, argb & 0xff};
 }
 
 // Rounded x / 255 for x in [0, 255 * 255].
-std::uint8_t div255(std::uint32_t x) {
-  return static_cast<std::uint8_t>((x + 127) / 255);
-}
+std::uint8_t div255(std::uint32_t x) { return static_cast<std::uint8_t>((x + 127) / 255); }
 
 void appendField(std::string& key, char name, std::uint32_t value, bool hex) {
   std::array<char, 16> buffer{};
-  const int length = std::snprintf(buffer.data(), buffer.size(),
-                                   hex ? ";%c=%08x" : ";%c=%u", name, value);
+  const int length =
+      std::snprintf(buffer.data(), buffer.size(), hex ? ";%c=%08x" : ";%c=%u", name, value);
   key.append(buffer.data(), static_cast<std::size_t>(length));
 }
 
 }  // namespace
 
-ProcessingSpec resolveProcessing(const ProcessingOptions& options,
-                                 double pixelRatio) {
+ProcessingSpec resolveProcessing(const ProcessingOptions& options, double pixelRatio) {
   const double ratio = isUsable(pixelRatio) ? pixelRatio : 1.0;
   ProcessingSpec spec;
   if (isUsable(options.resize)) {
     // A positive request never collapses to "no resize".
     const double pixels = std::round(options.resize * ratio);
-    spec.resizeWidth = static_cast<int>(
-        std::clamp(pixels, 1.0, static_cast<double>(kMaxResizeWidth)));
+    spec.resizeWidth =
+        static_cast<int>(std::clamp(pixels, 1.0, static_cast<double>(kMaxResizeWidth)));
   }
   if (isUsable(options.blur)) {
     // Whole pixels; below 0.5 rounds to "no blur" (invisible anyway).
-    spec.blurRadius = static_cast<int>(std::clamp(
-        std::round(options.blur), 0.0, static_cast<double>(kMaxBlurRadius)));
+    spec.blurRadius = static_cast<int>(
+        std::clamp(std::round(options.blur), 0.0, static_cast<double>(kMaxBlurRadius)));
   }
   // A fully transparent colour changes no pixel; dropping it keeps
   // "same pixels, same spec", so it gets no variant or cache entry.
@@ -287,19 +280,16 @@ std::optional<ProcessingSpec> parseProcessorKey(std::string_view key) {
 
     const int base = (name == 'm' || name == 't') ? 16 : 10;
     std::uint32_t value = 0;
-    const auto [ptr, error] =
-        std::from_chars(text.data(), text.data() + text.size(), value, base);
+    const auto [ptr, error] = std::from_chars(text.data(), text.data() + text.size(), value, base);
     if (error != std::errc{} || ptr != text.data() + text.size()) {
       return std::nullopt;
     }
     switch (name) {
       case 'w':
-        spec.resizeWidth = static_cast<int>(
-            std::min<std::uint32_t>(value, kMaxResizeWidth + 1));
+        spec.resizeWidth = static_cast<int>(std::min<std::uint32_t>(value, kMaxResizeWidth + 1));
         break;
       case 'b':
-        spec.blurRadius = static_cast<int>(
-            std::min<std::uint32_t>(value, kMaxBlurRadius + 1));
+        spec.blurRadius = static_cast<int>(std::min<std::uint32_t>(value, kMaxBlurRadius + 1));
         break;
       case 'm':
         spec.monochrome = value;
@@ -327,24 +317,21 @@ RgbaImage resizeToWidth(const RgbaImage& image, int width) {
   // Preserve the aspect ratio, rounding to the nearest row.
   const auto srcW = static_cast<std::int64_t>(image.width);
   const auto srcH = static_cast<std::int64_t>(image.height);
-  const int height = static_cast<int>(
-      std::max<std::int64_t>(1, (srcH * width + srcW / 2) / srcW));
+  const int height = static_cast<int>(std::max<std::int64_t>(1, (srcH * width + srcW / 2) / srcW));
 
   // Rows, then columns; separable area averaging is exact.
   std::vector<std::uint8_t> rows(static_cast<std::size_t>(width) *
                                  static_cast<std::size_t>(image.height) * 4);
-  resampleLines(image.pixels.data(), rows.data(), image.width, width,
-                image.height, 4, static_cast<std::size_t>(image.width) * 4, 4,
-                static_cast<std::size_t>(width) * 4);
+  resampleLines(image.pixels.data(), rows.data(), image.width, width, image.height, 4,
+                static_cast<std::size_t>(image.width) * 4, 4, static_cast<std::size_t>(width) * 4);
 
   RgbaImage out{.width = width,
                 .height = height,
-                .pixels = std::vector<std::uint8_t>(
-                    static_cast<std::size_t>(width) *
-                    static_cast<std::size_t>(height) * 4)};
+                .pixels = std::vector<std::uint8_t>(static_cast<std::size_t>(width) *
+                                                    static_cast<std::size_t>(height) * 4)};
   const auto rowStride = static_cast<std::size_t>(width) * 4;
-  resampleLines(rows.data(), out.pixels.data(), image.height, height, width,
-                rowStride, 4, rowStride, 4);
+  resampleLines(rows.data(), out.pixels.data(), image.height, height, width, rowStride, 4,
+                rowStride, 4);
   return out;
 }
 
@@ -356,8 +343,7 @@ void gaussianBlur(RgbaImage& image, int radius) {
   std::vector<std::uint8_t> scratch;
   for (const int box : boxRadiiForSigma(radius)) {
     boxBlurRows(image.pixels.data(), image.width, image.height, box, scratch);
-    boxBlurColumns(image.pixels.data(), image.width, image.height, box,
-                   scratch);
+    boxBlurColumns(image.pixels.data(), image.width, image.height, box, scratch);
   }
 }
 

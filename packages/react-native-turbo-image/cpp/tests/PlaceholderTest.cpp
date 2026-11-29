@@ -45,8 +45,8 @@ std::uint32_t fnv1a(const std::vector<std::uint8_t>& bytes) {
 }
 
 // Spot pixels first, so a mismatch reports where the output diverged.
-void expectMatches(const RgbaImage& image, int width, int height,
-                   std::uint32_t expectedHash, const std::array<Spot, 3>& spots) {
+void expectMatches(const RgbaImage& image, int width, int height, std::uint32_t expectedHash,
+                   const std::array<Spot, 3>& spots) {
   ASSERT_EQ(image.width, width);
   ASSERT_EQ(image.height, height);
   ASSERT_EQ(image.pixels.size(), static_cast<std::size_t>(width * height * 4));
@@ -69,8 +69,7 @@ TEST_P(BlurhashGoldenTest, MatchesReference) {
   expectMatches(*image, g.width, g.height, g.fnv1a, g.spots);
 }
 
-INSTANTIATE_TEST_SUITE_P(Reference, BlurhashGoldenTest,
-                         ::testing::ValuesIn(kBlurhashGoldens),
+INSTANTIATE_TEST_SUITE_P(Reference, BlurhashGoldenTest, ::testing::ValuesIn(kBlurhashGoldens),
                          [](const auto& info) { return std::string(info.param.name); });
 
 class ThumbhashGoldenTest : public ::testing::TestWithParam<ThumbhashGolden> {};
@@ -82,8 +81,7 @@ TEST_P(ThumbhashGoldenTest, MatchesReference) {
   expectMatches(*image, g.width, g.height, g.fnv1a, g.spots);
 }
 
-INSTANTIATE_TEST_SUITE_P(Reference, ThumbhashGoldenTest,
-                         ::testing::ValuesIn(kThumbhashGoldens),
+INSTANTIATE_TEST_SUITE_P(Reference, ThumbhashGoldenTest, ::testing::ValuesIn(kThumbhashGoldens),
                          [](const auto& info) { return std::string(info.param.name); });
 
 // --- untrusted input --------------------------------------------------------
@@ -91,7 +89,7 @@ INSTANTIATE_TEST_SUITE_P(Reference, ThumbhashGoldenTest,
 TEST(Blurhash, RejectsMalformedInput) {
   constexpr std::string_view valid = "LEHV6nWB2yk8pyo0adR*.7kCMdnj";
   EXPECT_FALSE(decodeBlurhash("", 32, 32));
-  EXPECT_FALSE(decodeBlurhash("LEHV6", 32, 32));                    // < 6 chars
+  EXPECT_FALSE(decodeBlurhash("LEHV6", 32, 32));                            // < 6 chars
   EXPECT_FALSE(decodeBlurhash(valid.substr(0, valid.size() - 1), 32, 32));  // length vs components
   EXPECT_FALSE(decodeBlurhash("LEHV6nWB2yk8pyo0adR*.7kCMdn\"", 32, 32));    // non-base83 char
   EXPECT_FALSE(decodeBlurhash(valid, 0, 32));
@@ -123,7 +121,8 @@ TEST(PremultiplyAlpha, ScalesColourByAlphaAndKeepsOpaquePixels) {
 }
 
 TEST(DecodePlaceholder, PrefersBlurhashAndPremultiplies) {
-  const auto both = decodePlaceholder("LEHV6nWB2yk8pyo0adR*.7kCMdnj", "oxiGG44ooYewiImhsBn6Z3B3c3h3eHc=");
+  const auto both =
+      decodePlaceholder("LEHV6nWB2yk8pyo0adR*.7kCMdnj", "oxiGG44ooYewiImhsBn6Z3B3c3h3eHc=");
   const auto blurhashOnly = decodeBlurhash("LEHV6nWB2yk8pyo0adR*.7kCMdnj", 32, 32);
   ASSERT_TRUE(both && blurhashOnly);
   EXPECT_EQ(both->pixels, blurhashOnly->pixels);  // opaque: premultiply is a no-op

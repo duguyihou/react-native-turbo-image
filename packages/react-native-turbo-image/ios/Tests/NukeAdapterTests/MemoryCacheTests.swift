@@ -55,7 +55,8 @@ struct MemoryCacheTests {
     let key = UUID().uuidString
     _ = await adapter.load(adapter.request(for: file, cacheKey: key))
 
-    let second = await adapter.load(adapter.request(for: file, cacheKey: key, memoryCacheRead: false))
+    let second = await adapter.load(
+      adapter.request(for: file, cacheKey: key, memoryCacheRead: false))
 
     #expect(second.image != nil)
     #expect(second.fromMemoryCache == false)
@@ -87,7 +88,8 @@ struct MemoryCacheTests {
 
     let plain = await adapter.load(adapter.request(for: file, cacheKey: key))
     let tinted = await adapter.load(
-      adapter.request(for: file, cacheKey: key, processorKey: "tint", processor: { _ in tintedImage.image }))
+      adapter.request(
+        for: file, cacheKey: key, processorKey: "tint", processor: { _ in tintedImage.image }))
     let blurredAgain = await adapter.load(blurred)
 
     #expect(plain.pixelSize == Fixture.size)
@@ -107,9 +109,11 @@ struct MemoryCacheTests {
         adapter.request(for: file, cacheKey: key, allowNetwork: !memoryOnly),
         adapter.request(for: file, cacheKey: key, decodeSize: bound, allowNetwork: !memoryOnly),
         adapter.request(
-          for: file, cacheKey: key, allowNetwork: !memoryOnly, processorKey: "blur", processor: { $0 }),
+          for: file, cacheKey: key, allowNetwork: !memoryOnly, processorKey: "blur",
+          processor: { $0 }),
         adapter.request(
-          for: file, cacheKey: key, decodeSize: bound, allowNetwork: !memoryOnly, processorKey: "blur",
+          for: file, cacheKey: key, decodeSize: bound, allowNetwork: !memoryOnly,
+          processorKey: "blur",
           processor: { $0 }),
       ]
     }
@@ -182,7 +186,8 @@ struct MemoryCacheTests {
 
   /// Sizes reach a new adapter, and are refused once a loader exists.
   @Test func configuredSizesReachTheAdapterOnlyBeforeALoaderExists() throws {
-    #expect(TIImageLoaderRegistry.configureCache(withMaxDiskSize: 50_000_000, maxMemoryCost: 4_000_000))
+    #expect(
+      TIImageLoaderRegistry.configureCache(withMaxDiskSize: 50_000_000, maxMemoryCost: 4_000_000))
     let configured = NukeImageLoader()
     #expect(TIImageLoaderRegistry.configureCache(withMaxDiskSize: 0, maxMemoryCost: 0))
 

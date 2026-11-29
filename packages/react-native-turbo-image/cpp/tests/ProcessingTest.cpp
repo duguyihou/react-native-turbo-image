@@ -13,8 +13,8 @@ namespace {
 
 // --- helpers ----------------------------------------------------------------
 
-RgbaImage solid(int width, int height, std::uint8_t r, std::uint8_t g,
-                std::uint8_t b, std::uint8_t a) {
+RgbaImage solid(int width, int height, std::uint8_t r, std::uint8_t g, std::uint8_t b,
+                std::uint8_t a) {
   RgbaImage image{.width = width, .height = height, .pixels = {}};
   for (int i = 0; i < width * height; ++i) {
     image.pixels.insert(image.pixels.end(), {r, g, b, a});
@@ -45,8 +45,7 @@ RgbaImage randomPremultiplied(int width, int height, unsigned seed) {
   for (std::size_t i = 0; i < image.pixels.size(); i += 4) {
     for (std::size_t c = 0; c < 3; ++c) {
       if (image.pixels[i + c] > image.pixels[i + 3]) {
-        return ::testing::AssertionFailure()
-               << "channel " << c << " exceeds alpha at byte " << i;
+        return ::testing::AssertionFailure() << "channel " << c << " exceeds alpha at byte " << i;
       }
     }
   }
@@ -55,9 +54,7 @@ RgbaImage randomPremultiplied(int width, int height, unsigned seed) {
 
 // --- resolveProcessing ------------------------------------------------------
 
-TEST(ResolveProcessing, DefaultsAreEmpty) {
-  EXPECT_TRUE(resolveProcessing({}, 3).empty());
-}
+TEST(ResolveProcessing, DefaultsAreEmpty) { EXPECT_TRUE(resolveProcessing({}, 3).empty()); }
 
 TEST(ResolveProcessing, ResizeIsInPointsTimesPixelRatio) {
   EXPECT_EQ(resolveProcessing({.resize = 100}, 3).resizeWidth, 300);
@@ -74,8 +71,7 @@ TEST(ResolveProcessing, NonPositiveOrNanValuesAreAbsent) {
   const double nan = std::nan("");
   const double inf = std::numeric_limits<double>::infinity();
   for (const double value : {0.0, -1.0, nan, inf}) {
-    EXPECT_TRUE(resolveProcessing({.resize = value, .blur = value}, 2).empty())
-        << value;
+    EXPECT_TRUE(resolveProcessing({.resize = value, .blur = value}, 2).empty()) << value;
   }
 }
 
@@ -85,7 +81,8 @@ TEST(ResolveProcessing, AFullyTransparentColourIsAbsent) {
   for (const std::uint32_t color : {0x00000000u, 0x00ff0000u}) {
     EXPECT_TRUE(resolveProcessing({.monochrome = color, .tint = color}, 1).empty()) << color;
   }
-  EXPECT_TRUE(resolveProcessing({.tint = 0x01000000u}, 1).tint.has_value()) << "alpha 1 still tints";
+  EXPECT_TRUE(resolveProcessing({.tint = 0x01000000u}, 1).tint.has_value())
+      << "alpha 1 still tints";
 }
 
 TEST(ResolveProcessing, TinyPositiveResizeStillResizes) {
@@ -101,24 +98,20 @@ TEST(ResolveProcessing, BlurRoundsToWholePixelsAndClamps) {
 }
 
 TEST(ResolveProcessing, ColorsPassThrough) {
-  const auto spec =
-      resolveProcessing({.monochrome = 0xffff0000u, .tint = 0x80112233u}, 1);
+  const auto spec = resolveProcessing({.monochrome = 0xffff0000u, .tint = 0x80112233u}, 1);
   EXPECT_EQ(spec.monochrome, 0xffff0000u);
   EXPECT_EQ(spec.tint, 0x80112233u);
 }
 
 // --- processorKey / parseProcessorKey ---------------------------------------
 
-TEST(ProcessorKey, EmptySpecHasEmptyKey) {
-  EXPECT_EQ(processorKey({}), "");
-}
+TEST(ProcessorKey, EmptySpecHasEmptyKey) { EXPECT_EQ(processorKey({}), ""); }
 
 TEST(ProcessorKey, FixedOrderAndFormat) {
-  EXPECT_EQ(processorKey({.resizeWidth = 300,
-                          .blurRadius = 8,
-                          .monochrome = 0xffff0000u,
-                          .tint = 0x80abcdefu}),
-            "ti1;w=300;b=8;m=ffff0000;t=80abcdef");
+  EXPECT_EQ(
+      processorKey(
+          {.resizeWidth = 300, .blurRadius = 8, .monochrome = 0xffff0000u, .tint = 0x80abcdefu}),
+      "ti1;w=300;b=8;m=ffff0000;t=80abcdef");
   EXPECT_EQ(processorKey({.blurRadius = 2}), "ti1;b=2");
   EXPECT_EQ(processorKey({.tint = 0x1u}), "ti1;t=00000001");
 }
@@ -140,22 +133,22 @@ TEST(ProcessorKey, RoundTrips) {
 TEST(ParseProcessorKey, RejectsAnythingProcessorKeyCannotWrite) {
   for (const char* key : {
            "",
-           "ti1",                     // empty spec
-           "ti0;w=3",                 // unknown version
-           "ti1;b=2;w=3",             // wrong order
-           "ti1;w=3;w=4",             // duplicate
-           "ti1;w=03",                // leading zero
-           "ti1;w=0",                 // zero is "absent"
-           "ti1;w=-3",                // sign
-           "ti1;w=65536",             // above the resize cap
-           "ti1;b=251",               // above the blur cap
-           "ti1;m=FFFF0000",          // upper-case hex
-           "ti1;m=ff0000",            // short colour
-           "ti1;x=1",                 // unknown field
-           "ti1;w=",                  // no value
-           "ti1;w=3;",                // trailing separator
-           "ti1w=3",                  // missing separator
-           "ti1;w=99999999999999999", // overflow
+           "ti1",                      // empty spec
+           "ti0;w=3",                  // unknown version
+           "ti1;b=2;w=3",              // wrong order
+           "ti1;w=3;w=4",              // duplicate
+           "ti1;w=03",                 // leading zero
+           "ti1;w=0",                  // zero is "absent"
+           "ti1;w=-3",                 // sign
+           "ti1;w=65536",              // above the resize cap
+           "ti1;b=251",                // above the blur cap
+           "ti1;m=FFFF0000",           // upper-case hex
+           "ti1;m=ff0000",             // short colour
+           "ti1;x=1",                  // unknown field
+           "ti1;w=",                   // no value
+           "ti1;w=3;",                 // trailing separator
+           "ti1w=3",                   // missing separator
+           "ti1;w=99999999999999999",  // overflow
        }) {
     EXPECT_EQ(parseProcessorKey(key), std::nullopt) << key;
   }
@@ -312,20 +305,15 @@ TEST(GaussianBlur, OutputIsPinned) {
     std::uint64_t hash;
   };
   const Case cases[] = {
-      {301, 203, 1, 11, 0xee12cb3c180489e5ull},
-      {301, 203, 6, 12, 0xe9c641629144f8e6ull},
-      {301, 203, 40, 13, 0x08f9d94182d2e280ull},
-      {301, 203, 250, 14, 0x8f3b29ae90ef25c0ull},
-      {15, 40, 3, 15, 0xb1a0aef961765131ull},
-      {17, 40, 3, 16, 0x39e40155001f03b8ull},
-      {1, 64, 4, 17, 0x32cdd4c563fffe59ull},
-      {64, 1, 4, 18, 0x8042b65bce527039ull},
+      {301, 203, 1, 11, 0xee12cb3c180489e5ull},  {301, 203, 6, 12, 0xe9c641629144f8e6ull},
+      {301, 203, 40, 13, 0x08f9d94182d2e280ull}, {301, 203, 250, 14, 0x8f3b29ae90ef25c0ull},
+      {15, 40, 3, 15, 0xb1a0aef961765131ull},    {17, 40, 3, 16, 0x39e40155001f03b8ull},
+      {1, 64, 4, 17, 0x32cdd4c563fffe59ull},     {64, 1, 4, 18, 0x8042b65bce527039ull},
   };
   for (const auto& c : cases) {
     RgbaImage image = portableNoise(c.width, c.height, c.seed);
     gaussianBlur(image, c.radius);
-    EXPECT_EQ(fnv1a(image), c.hash)
-        << c.width << "x" << c.height << " radius " << c.radius;
+    EXPECT_EQ(fnv1a(image), c.hash) << c.width << "x" << c.height << " radius " << c.radius;
   }
 }
 
@@ -378,9 +366,9 @@ TEST(Monochrome, KeepsAlphaAndPremultipliedInvariant) {
 TEST(Tint, OpaqueColourFillsCoverageKeepingAlpha) {
   RgbaImage image{.width = 3,
                   .height = 1,
-                  .pixels = {10, 20, 30, 255,   //
-                             50, 50, 50, 128,   // half-covered
-                             0, 0, 0, 0}};      // transparent
+                  .pixels = {10, 20, 30, 255,  //
+                             50, 50, 50, 128,  // half-covered
+                             0, 0, 0, 0}};     // transparent
   tint(image, 0xff00ff80u);
   EXPECT_EQ(image.pixels, (std::vector<std::uint8_t>{0, 255, 128, 255,  //
                                                      0, 128, 64, 128,   //
@@ -402,11 +390,10 @@ TEST(Tint, TranslucentColourMixes) {
 TEST(ProcessImage, AppliesStagesInOrder) {
   // Resize first: the blur radius applies to the resized image. A solid
   // image hides blur, so check dimensions and the tint that ends the chain.
-  const auto out = processImage(solid(8, 4, 1, 2, 3, 255),
-                                processorKey({.resizeWidth = 4,
-                                              .blurRadius = 1,
-                                              .monochrome = 0xffffffffu,
-                                              .tint = 0xff102030u}));
+  const auto out = processImage(
+      solid(8, 4, 1, 2, 3, 255),
+      processorKey(
+          {.resizeWidth = 4, .blurRadius = 1, .monochrome = 0xffffffffu, .tint = 0xff102030u}));
   ASSERT_TRUE(out.has_value());
   EXPECT_EQ(out->width, 4);
   EXPECT_EQ(out->height, 2);

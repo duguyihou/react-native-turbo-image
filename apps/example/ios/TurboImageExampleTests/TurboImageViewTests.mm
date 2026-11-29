@@ -34,7 +34,8 @@ using namespace facebook::react;
   TIImageLoadCompletion _completion;
 }
 
-- (instancetype)initWithRequest:(TIImageRequest *)request completion:(TIImageLoadCompletion)completion {
+- (instancetype)initWithRequest:(TIImageRequest *)request
+                     completion:(TIImageLoadCompletion)completion {
   if ((self = [super init])) {
     _request = request;
     _completion = [completion copy];
@@ -76,7 +77,8 @@ using namespace facebook::react;
 
 - (void)failWithCode:(TIImageLoadErrorCode)code {
   NSAssert(!_cancelled, @"a cancelled load cannot fail");
-  _completion(nil, nil, NO, [NSError errorWithDomain:TIImageLoadErrorDomain code:code userInfo:nil]);
+  _completion(nil, nil, NO,
+              [NSError errorWithDomain:TIImageLoadErrorDomain code:code userInfo:nil]);
 }
 
 @end
@@ -124,17 +126,25 @@ static NSString *const kTestHost = @"images.example.com";
   imageView.image = image;
 }
 
-- (id<TIImageLoadTask>)prefetchRequest:(TIImageRequest *)request completion:(void (^)(BOOL))completion {
+- (id<TIImageLoadTask>)prefetchRequest:(TIImageRequest *)request
+                            completion:(void (^)(BOOL))completion {
   [_prefetches addObject:request];
-  return [[TIFakeLoad alloc] initWithRequest:request completion:^(UIImage *, id, BOOL, NSError *) {}];
+  return [[TIFakeLoad alloc] initWithRequest:request
+                                  completion:^(UIImage *, id, BOOL, NSError *){
+                                  }];
 }
 - (id<TIImageLoadTask>)imageSizeForRequest:(TIImageRequest *)request
                                 completion:(void (^)(CGSize, NSError *))completion {
-  return [[TIFakeLoad alloc] initWithRequest:request completion:^(UIImage *, id, BOOL, NSError *) {}];
+  return [[TIFakeLoad alloc] initWithRequest:request
+                                  completion:^(UIImage *, id, BOOL, NSError *){
+                                  }];
 }
-- (void)removeCachedImageForRequest:(TIImageRequest *)request {}
-- (void)clearMemoryCache {}
-- (void)clearDiskCache {}
+- (void)removeCachedImageForRequest:(TIImageRequest *)request {
+}
+- (void)clearMemoryCache {
+}
+- (void)clearDiskCache {
+}
 - (UIImage *)memoryCachedImageForKey:(NSString *)cacheKey {
   return nil;
 }
@@ -334,7 +344,8 @@ static NSString *const kURL = @"https://images.example.com/photos/harbour.jpg";
   [self resize:CGSizeMake(100, 100) contentInset:0];
 
   XCTAssertEqual(_loader.loads.count, 2u, @"an upgrade starts");
-  XCTAssertTrue(CGSizeEqualToSize(_loader.loads[1].request.decodeSize, [self pixels:CGSizeMake(100, 100)]));
+  XCTAssertTrue(
+      CGSizeEqualToSize(_loader.loads[1].request.decodeSize, [self pixels:CGSizeMake(100, 100)]));
 }
 
 - (void)testABorderedViewIsDecodedForItsContentBox {
@@ -342,8 +353,9 @@ static NSString *const kURL = @"https://images.example.com/photos/harbour.jpg";
   [self resize:CGSizeMake(100, 100) contentInset:10];
   [self setSource:kURL];
 
-  XCTAssertTrue(CGSizeEqualToSize(_loader.loads[0].request.decodeSize, [self pixels:CGSizeMake(80, 80)]),
-                @"%@", NSStringFromCGSize(_loader.loads[0].request.decodeSize));
+  XCTAssertTrue(
+      CGSizeEqualToSize(_loader.loads[0].request.decodeSize, [self pixels:CGSizeMake(80, 80)]),
+      @"%@", NSStringFromCGSize(_loader.loads[0].request.decodeSize));
 }
 
 #pragma mark Image placeholders
@@ -490,7 +502,8 @@ static NSString *const kThumbURL = @"https://images.example.com/photos/harbour-t
 - (void)testAnImagePlaceholderOnAnotherOriginGetsNoHeaders {
   // The source's credentials must not reach another origin. A port makes
   // one here, since the fake loader records only `kTestHost`'s loads.
-  static NSString *const kOtherOriginThumbURL = @"https://images.example.com:8443/photos/harbour-thumb.jpg";
+  static NSString *const kOtherOriginThumbURL =
+      @"https://images.example.com:8443/photos/harbour-thumb.jpg";
   [self resize:CGSizeMake(100, 100)];
   [self setProps:^(TurboImageViewProps &props) {
     props.source.uri = std::string(kURL.UTF8String);
@@ -526,8 +539,10 @@ static NSString *const kThumbURL = @"https://images.example.com/photos/harbour-t
   id module = [NSClassFromString(@"TurboImageModule") new];
   [module prefetch:@[ @{@"uri" : kURL} ]
        cachePolicy:@"default"
-           resolve:^(id) {}
-            reject:^(NSString *, NSString *, NSError *) {}];
+           resolve:^(id) {
+           }
+            reject:^(NSString *, NSString *, NSError *){
+            }];
   XCTAssertEqual(_loader.prefetches.count, 1u);
   TIImageRequest *prefetched = _loader.prefetches[0];
 
@@ -754,18 +769,21 @@ static NSString *const kThumbURL = @"https://images.example.com/photos/harbour-t
 #pragma mark Helpers
 
 - (void)enterBackground {
-  [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationDidEnterBackgroundNotification
-                                                    object:nil];
+  [NSNotificationCenter.defaultCenter
+      postNotificationName:UIApplicationDidEnterBackgroundNotification
+                    object:nil];
 }
 
 /// What the view's network monitor posts when a lost path comes back.
 - (void)networkReturns {
-  [NSNotificationCenter.defaultCenter postNotificationName:@"TurboImageNetworkDidReturn" object:nil];
+  [NSNotificationCenter.defaultCenter postNotificationName:@"TurboImageNetworkDidReturn"
+                                                    object:nil];
 }
 
 - (void)enterForeground {
-  [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationWillEnterForegroundNotification
-                                                    object:nil];
+  [NSNotificationCenter.defaultCenter
+      postNotificationName:UIApplicationWillEnterForegroundNotification
+                    object:nil];
 }
 
 /// A 100×100 pt view showing its image, decoded for that size.

@@ -27,8 +27,7 @@ bool ProgressThrottle::shouldReport(std::int64_t completed, std::int64_t total) 
   }
 
   // Unknown total: report the first update, then every step.
-  if (lastReportedBytes < 0 ||
-      completed - lastReportedBytes >= kUnknownTotalStepBytes) {
+  if (lastReportedBytes < 0 || completed - lastReportedBytes >= kUnknownTotalStepBytes) {
     lastReportedBytes = completed;
     return true;
   }

@@ -18,22 +18,16 @@ NS_ASSUME_NONNULL_BEGIN
 FOUNDATION_EXPORT NSErrorDomain const TIImageLoadErrorDomain;
 
 typedef NS_ERROR_ENUM(TIImageLoadErrorDomain, TIImageLoadErrorCode){
-    TIImageLoadErrorUnknown = 0,
-    TIImageLoadErrorInvalidRequest = 1,
-    TIImageLoadErrorNotCached = 2,
-    TIImageLoadErrorNetwork = 3,
-    TIImageLoadErrorDecode = 4,
-    TIImageLoadErrorHttp = 5,
+    TIImageLoadErrorUnknown = 0, TIImageLoadErrorInvalidRequest = 1, TIImageLoadErrorNotCached = 2,
+    TIImageLoadErrorNetwork = 3, TIImageLoadErrorDecode = 4,         TIImageLoadErrorHttp = 5,
 };
 
 /// Called once on the main thread, or maybe never after cancel. Errors are in
 /// `TIImageLoadErrorDomain`. `fromMemoryCache` skips the fade (like Coil).
 /// `image` is a still (first frame if animated); `animation` is opaque and
 /// only goes back to this loader's `displayImage:animation:inImageView:`.
-typedef void (^TIImageLoadCompletion)(UIImage *_Nullable image,
-                                      id _Nullable animation,
-                                      BOOL fromMemoryCache,
-                                      NSError *_Nullable error);
+typedef void (^TIImageLoadCompletion)(UIImage *_Nullable image, id _Nullable animation,
+                                      BOOL fromMemoryCache, NSError *_Nullable error);
 
 /// Bytes received / expected (`total` <= 0 if unknown). Main thread, only
 /// before completion, never after cancel. Unthrottled; the view throttles.
@@ -81,7 +75,8 @@ typedef void (^TIImageLoadProgress)(int64_t completed, int64_t total);
 /// oriented pixel size (from the header, not a decode) or the error.
 /// `completion` once on main, never after cancel.
 - (id<TIImageLoadTask>)imageSizeForRequest:(TIImageRequest *)request
-                                completion:(void (^)(CGSize size, NSError *_Nullable error))completion;
+                                completion:
+                                    (void (^)(CGSize size, NSError *_Nullable error))completion;
 @end
 
 /// Process-wide loader selection. Thread-safe.

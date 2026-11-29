@@ -151,30 +151,27 @@ jobjectArray fromHeaders(JNIEnv* env, const std::vector<turboimage::Header>& hea
 }  // namespace
 
 // Returns `ResolvedRequest` or `ResolveFailure` (kept in consumer-rules.pro).
-extern "C" JNIEXPORT jobject JNICALL
-Java_com_turboimage_core_TurboImageCore_nativeResolve(JNIEnv* env, jobject /* this */,
-                                                       jstring uri, jstring cacheKey,
-                                                       jint cachePolicy, jdouble resize,
-                                                       jdouble blur, jlong monochrome,
-                                                       jlong tint, jdouble pixelRatio,
-                                                       jobjectArray headers,
-                                                       jboolean allowDownscaling,
-                                                       jint resizeMode, jint purpose) {
+extern "C" JNIEXPORT jobject JNICALL Java_com_turboimage_core_TurboImageCore_nativeResolve(
+    JNIEnv* env, jobject /* this */, jstring uri, jstring cacheKey, jint cachePolicy,
+    jdouble resize, jdouble blur, jlong monochrome, jlong tint, jdouble pixelRatio,
+    jobjectArray headers, jboolean allowDownscaling, jint resizeMode, jint purpose) {
   return guarded(env, static_cast<jobject>(nullptr), [&]() -> jobject {
     const auto key = toStdString(env, cacheKey);
-    const auto result = turboimage::resolveRequest({
-        .uri = toStdString(env, uri),
-        .cacheKey = key.empty() ? std::nullopt : std::optional<std::string>(key),
-        .cachePolicy = static_cast<turboimage::CachePolicy>(cachePolicy),
-        .processing = {.resize = resize,
-                       .blur = blur,
-                       .monochrome = toArgb(monochrome),
-                       .tint = toArgb(tint)},
-        .pixelRatio = pixelRatio,
-        .headers = toHeaders(env, headers),
-        .allowDownscaling = allowDownscaling == JNI_TRUE,
-        .resizeMode = static_cast<turboimage::ResizeMode>(resizeMode),
-    }, static_cast<turboimage::RequestPurpose>(purpose));
+    const auto result = turboimage::resolveRequest(
+        {
+            .uri = toStdString(env, uri),
+            .cacheKey = key.empty() ? std::nullopt : std::optional<std::string>(key),
+            .cachePolicy = static_cast<turboimage::CachePolicy>(cachePolicy),
+            .processing = {.resize = resize,
+                           .blur = blur,
+                           .monochrome = toArgb(monochrome),
+                           .tint = toArgb(tint)},
+            .pixelRatio = pixelRatio,
+            .headers = toHeaders(env, headers),
+            .allowDownscaling = allowDownscaling == JNI_TRUE,
+            .resizeMode = static_cast<turboimage::ResizeMode>(resizeMode),
+        },
+        static_cast<turboimage::RequestPurpose>(purpose));
 
     if (!result.ok()) {
       jclass failureClass = env->FindClass("com/turboimage/core/ResolveFailure");
@@ -184,17 +181,16 @@ Java_com_turboimage_core_TurboImageCore_nativeResolve(JNIEnv* env, jobject /* th
 
     const auto& r = *result.request;
     jclass resolvedClass = env->FindClass("com/turboimage/core/ResolvedRequest");
-    jmethodID ctor =
-        env->GetMethodID(resolvedClass, "<init>",
-                         "(Ljava/lang/String;Ljava/lang/String;ZZZZZLjava/lang/String;[Ljava/lang/String;ZIIZIIZ)V");
-    return env->NewObject(resolvedClass, ctor, env->NewStringUTF(r.url.c_str()),
-                          env->NewStringUTF(r.cacheKey.c_str()), r.memory.read, r.memory.write,
-                          r.disk.read, r.disk.write, r.allowNetwork,
-                          env->NewStringUTF(r.processorKey.c_str()), fromHeaders(env, r.headers),
-                          r.httpCache, static_cast<jint>(r.decode.kind),
-                          static_cast<jint>(r.decode.width), r.decode.fill,
-                          static_cast<jint>(r.vectorDecode.kind),
-                          static_cast<jint>(r.vectorDecode.width), r.vectorDecode.fill);
+    jmethodID ctor = env->GetMethodID(
+        resolvedClass, "<init>",
+        "(Ljava/lang/String;Ljava/lang/String;ZZZZZLjava/lang/String;[Ljava/lang/String;ZIIZIIZ)V");
+    return env->NewObject(
+        resolvedClass, ctor, env->NewStringUTF(r.url.c_str()),
+        env->NewStringUTF(r.cacheKey.c_str()), r.memory.read, r.memory.write, r.disk.read,
+        r.disk.write, r.allowNetwork, env->NewStringUTF(r.processorKey.c_str()),
+        fromHeaders(env, r.headers), r.httpCache, static_cast<jint>(r.decode.kind),
+        static_cast<jint>(r.decode.width), r.decode.fill, static_cast<jint>(r.vectorDecode.kind),
+        static_cast<jint>(r.vectorDecode.width), r.vectorDecode.fill);
   });
 }
 
@@ -247,14 +243,16 @@ jobject createArgb8888Bitmap(JNIEnv* env, int width, int height, jobject colorSp
   jobject config = env->GetStaticObjectField(configClass, argb8888);
   jobject bitmap = nullptr;
   if (colorSpace != nullptr) {
-    jmethodID createBitmap = env->GetStaticMethodID(
-        bitmapClass, "createBitmap",
-        "(IILandroid/graphics/Bitmap$Config;ZLandroid/graphics/ColorSpace;)Landroid/graphics/Bitmap;");
-    bitmap = env->CallStaticObjectMethod(bitmapClass, createBitmap, width, height, config,
-                                         JNI_TRUE, colorSpace);
+    jmethodID createBitmap =
+        env->GetStaticMethodID(bitmapClass, "createBitmap",
+                               "(IILandroid/graphics/Bitmap$Config;ZLandroid/graphics/"
+                               "ColorSpace;)Landroid/graphics/Bitmap;");
+    bitmap = env->CallStaticObjectMethod(bitmapClass, createBitmap, width, height, config, JNI_TRUE,
+                                         colorSpace);
   } else {
-    jmethodID createBitmap = env->GetStaticMethodID(
-        bitmapClass, "createBitmap", "(IILandroid/graphics/Bitmap$Config;)Landroid/graphics/Bitmap;");
+    jmethodID createBitmap =
+        env->GetStaticMethodID(bitmapClass, "createBitmap",
+                               "(IILandroid/graphics/Bitmap$Config;)Landroid/graphics/Bitmap;");
     bitmap = env->CallStaticObjectMethod(bitmapClass, createBitmap, width, height, config);
   }
   return env->ExceptionCheck() ? nullptr : bitmap;
@@ -265,10 +263,8 @@ jobject createArgb8888Bitmap(JNIEnv* env, int width, int height, jobject colorSp
 // Applies `processorKey` to an ARGB_8888 Bitmap, returning a new one; null
 // if the key or Bitmap is unusable. Copies row by row: stride may exceed
 // width × 4.
-extern "C" JNIEXPORT jobject JNICALL
-Java_com_turboimage_core_TurboImageCore_nativeProcess(JNIEnv* env, jobject /* this */,
-                                                       jobject input, jstring processorKey,
-                                                       jobject colorSpace) {
+extern "C" JNIEXPORT jobject JNICALL Java_com_turboimage_core_TurboImageCore_nativeProcess(
+    JNIEnv* env, jobject /* this */, jobject input, jstring processorKey, jobject colorSpace) {
   return guarded(env, static_cast<jobject>(nullptr), [&]() -> jobject {
     AndroidBitmapInfo info{};
     if (AndroidBitmap_getInfo(env, input, &info) != ANDROID_BITMAP_RESULT_SUCCESS ||
@@ -276,8 +272,9 @@ Java_com_turboimage_core_TurboImageCore_nativeProcess(JNIEnv* env, jobject /* th
       return nullptr;
     }
     const std::size_t rowBytes = static_cast<std::size_t>(info.width) * 4;
-    turboimage::RgbaImage image{
-        .width = static_cast<int>(info.width), .height = static_cast<int>(info.height), .pixels = {}};
+    turboimage::RgbaImage image{.width = static_cast<int>(info.width),
+                                .height = static_cast<int>(info.height),
+                                .pixels = {}};
     image.pixels.resize(rowBytes * info.height);
     {
       const LockedPixels source(env, input);
@@ -285,11 +282,13 @@ Java_com_turboimage_core_TurboImageCore_nativeProcess(JNIEnv* env, jobject /* th
         return nullptr;
       }
       for (std::uint32_t row = 0; row < info.height; ++row) {
-        std::memcpy(image.pixels.data() + row * rowBytes, source.data() + row * info.stride, rowBytes);
+        std::memcpy(image.pixels.data() + row * rowBytes, source.data() + row * info.stride,
+                    rowBytes);
       }
     }
 
-    const auto processed = turboimage::processImage(std::move(image), toStdString(env, processorKey));
+    const auto processed =
+        turboimage::processImage(std::move(image), toStdString(env, processorKey));
     if (!processed) {
       return nullptr;
     }
@@ -319,8 +318,8 @@ Java_com_turboimage_core_TurboImageCore_nativeProcess(JNIEnv* env, jobject /* th
 // Returns `PlaceholderPixels`, or null if neither hash decodes.
 extern "C" JNIEXPORT jobject JNICALL
 Java_com_turboimage_core_TurboImageCore_nativeDecodePlaceholder(JNIEnv* env, jobject /* this */,
-                                                                 jstring blurhash,
-                                                                 jstring thumbhash) {
+                                                                jstring blurhash,
+                                                                jstring thumbhash) {
   return guarded(env, static_cast<jobject>(nullptr), [&]() -> jobject {
     const auto image =
         turboimage::decodePlaceholder(toStdString(env, blurhash), toStdString(env, thumbhash));
@@ -331,8 +330,8 @@ Java_com_turboimage_core_TurboImageCore_nativeDecodePlaceholder(JNIEnv* env, job
 // State lives in a Kotlin LongArray(3): read, decide, write back.
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_turboimage_core_TurboImageCore_nativeShouldReportProgress(JNIEnv* env, jobject /* this */,
-                                                                    jlongArray state,
-                                                                    jlong completed, jlong total) {
+                                                                   jlongArray state,
+                                                                   jlong completed, jlong total) {
   return guarded(env, static_cast<jboolean>(JNI_FALSE), [&]() -> jboolean {
     jlong fields[3];
     env->GetLongArrayRegion(state, 0, 3, fields);
@@ -348,9 +347,8 @@ Java_com_turboimage_core_TurboImageCore_nativeShouldReportProgress(JNIEnv* env, 
 }
 
 // Same state; see ProgressThrottle::finish.
-extern "C" JNIEXPORT jboolean JNICALL
-Java_com_turboimage_core_TurboImageCore_nativeFinishProgress(JNIEnv* env, jobject /* this */,
-                                                              jlongArray state, jlong total) {
+extern "C" JNIEXPORT jboolean JNICALL Java_com_turboimage_core_TurboImageCore_nativeFinishProgress(
+    JNIEnv* env, jobject /* this */, jlongArray state, jlong total) {
   return guarded(env, static_cast<jboolean>(JNI_FALSE), [&]() -> jboolean {
     jlong fields[3];
     env->GetLongArrayRegion(state, 0, 3, fields);
@@ -366,18 +364,16 @@ Java_com_turboimage_core_TurboImageCore_nativeFinishProgress(JNIEnv* env, jobjec
 }
 
 // -1 for unknown/empty, else a `turboimage::CachePolicy` value.
-extern "C" JNIEXPORT jint JNICALL
-Java_com_turboimage_core_TurboImageCore_nativeParseCachePolicy(JNIEnv* env, jobject /* this */,
-                                                                jstring js) {
+extern "C" JNIEXPORT jint JNICALL Java_com_turboimage_core_TurboImageCore_nativeParseCachePolicy(
+    JNIEnv* env, jobject /* this */, jstring js) {
   return guarded(env, static_cast<jint>(-1), [&]() -> jint {
     const auto policy = turboimage::parseCachePolicy(toStdString(env, js));
     return policy ? static_cast<jint>(*policy) : -1;
   });
 }
 
-extern "C" JNIEXPORT jboolean JNICALL
-Java_com_turboimage_core_TurboImageCore_nativeSameOrigin(JNIEnv* env, jobject /* this */, jstring a,
-                                                         jstring b) {
+extern "C" JNIEXPORT jboolean JNICALL Java_com_turboimage_core_TurboImageCore_nativeSameOrigin(
+    JNIEnv* env, jobject /* this */, jstring a, jstring b) {
   return guarded(env, static_cast<jboolean>(JNI_FALSE), [&]() -> jboolean {
     return turboimage::sameOrigin(toStdString(env, a), toStdString(env, b)) ? JNI_TRUE : JNI_FALSE;
   });
@@ -386,8 +382,8 @@ Java_com_turboimage_core_TurboImageCore_nativeSameOrigin(JNIEnv* env, jobject /*
 // Keys a `memoryCacheKey` placeholder may name, in lookup order.
 extern "C" JNIEXPORT jobjectArray JNICALL
 Java_com_turboimage_core_TurboImageCore_nativeMemoryCacheKeyCandidates(JNIEnv* env,
-                                                                        jobject /* this */,
-                                                                        jstring key) {
+                                                                       jobject /* this */,
+                                                                       jstring key) {
   return guarded(env, static_cast<jobjectArray>(nullptr), [&]() -> jobjectArray {
     const auto candidates = turboimage::memoryCacheKeyCandidates(toStdString(env, key));
     jclass stringClass = env->FindClass("java/lang/String");
@@ -406,7 +402,7 @@ Java_com_turboimage_core_TurboImageCore_nativeMemoryCacheKeyCandidates(JNIEnv* e
 
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_turboimage_core_TurboImageCore_nativeLoadErrorCodeName(JNIEnv* env, jobject /* this */,
-                                                                 jint code) {
+                                                                jint code) {
   return guarded(env, static_cast<jstring>(nullptr), [&]() -> jstring {
     const auto name = turboimage::loadErrorCodeName(static_cast<turboimage::LoadErrorCode>(code));
     return env->NewStringUTF(std::string(name).c_str());
@@ -483,56 +479,63 @@ Java_com_turboimage_core_TurboImageCore_nativeLifecycleReload(
     jboolean showPlaceholderOnFailure) {
   return guarded(env, static_cast<jlongArray>(nullptr), [&]() -> jlongArray {
     return toEffects(env, withLifecycle(env, state, [&](turboimage::ViewLifecycle& lifecycle) {
-      return lifecycle.reload(recyclingKeyChanged == JNI_TRUE, imageOnScreen == JNI_TRUE,
-                              requestValid == JNI_TRUE,
-                              toLifecycleProps(placeholder, showPlaceholderOnFailure));
-    }));
+                       return lifecycle.reload(
+                           recyclingKeyChanged == JNI_TRUE, imageOnScreen == JNI_TRUE,
+                           requestValid == JNI_TRUE,
+                           toLifecycleProps(placeholder, showPlaceholderOnFailure));
+                     }));
   });
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_turboimage_core_TurboImageCore_nativeLifecycleIsInFlight(JNIEnv* env, jobject /* this */,
-                                                                   jlongArray state, jlong token) {
+                                                                  jlongArray state, jlong token) {
   return guarded(env, static_cast<jboolean>(JNI_FALSE), [&]() -> jboolean {
-    return withLifecycle(env, state, [&](turboimage::ViewLifecycle& lifecycle) {
-      return lifecycle.isInFlight(token);
-    }) ? JNI_TRUE : JNI_FALSE;
+    return withLifecycle(
+               env, state,
+               [&](turboimage::ViewLifecycle& lifecycle) { return lifecycle.isInFlight(token); })
+               ? JNI_TRUE
+               : JNI_FALSE;
   });
 }
 
 extern "C" JNIEXPORT jlongArray JNICALL
 Java_com_turboimage_core_TurboImageCore_nativeLifecycleLoadSucceeded(JNIEnv* env,
-                                                                      jobject /* this */,
-                                                                      jlongArray state,
-                                                                      jlong token) {
+                                                                     jobject /* this */,
+                                                                     jlongArray state,
+                                                                     jlong token) {
   return guarded(env, static_cast<jlongArray>(nullptr), [&]() -> jlongArray {
     return toEffects(env, withLifecycle(env, state, [&](turboimage::ViewLifecycle& lifecycle) {
-      return lifecycle.loadSucceeded(token);
-    }));
+                       return lifecycle.loadSucceeded(token);
+                     }));
   });
 }
 
 extern "C" JNIEXPORT jlongArray JNICALL
-Java_com_turboimage_core_TurboImageCore_nativeLifecycleLoadFailed(
-    JNIEnv* env, jobject /* this */, jlongArray state, jlong token, jint placeholder,
-    jboolean showPlaceholderOnFailure, jint code, jstring sourceUri) {
+Java_com_turboimage_core_TurboImageCore_nativeLifecycleLoadFailed(JNIEnv* env, jobject /* this */,
+                                                                  jlongArray state, jlong token,
+                                                                  jint placeholder,
+                                                                  jboolean showPlaceholderOnFailure,
+                                                                  jint code, jstring sourceUri) {
   return guarded(env, static_cast<jlongArray>(nullptr), [&]() -> jlongArray {
     const bool remoteSource = turboimage::isRemoteSource(toStdString(env, sourceUri));
     return toEffects(env, withLifecycle(env, state, [&](turboimage::ViewLifecycle& lifecycle) {
-      return lifecycle.loadFailed(token, toLifecycleProps(placeholder, showPlaceholderOnFailure),
-                                  static_cast<turboimage::LoadErrorCode>(code), remoteSource);
-    }));
+                       return lifecycle.loadFailed(
+                           token, toLifecycleProps(placeholder, showPlaceholderOnFailure),
+                           static_cast<turboimage::LoadErrorCode>(code), remoteSource);
+                     }));
   });
 }
 
 extern "C" JNIEXPORT jlongArray JNICALL
 Java_com_turboimage_core_TurboImageCore_nativeLifecycleRetry(JNIEnv* env, jobject /* this */,
-                                                              jlongArray state, jint placeholder,
-                                                              jboolean showPlaceholderOnFailure) {
+                                                             jlongArray state, jint placeholder,
+                                                             jboolean showPlaceholderOnFailure) {
   return guarded(env, static_cast<jlongArray>(nullptr), [&]() -> jlongArray {
-    return toEffects(env, withLifecycle(env, state, [&](turboimage::ViewLifecycle& lifecycle) {
-      return lifecycle.retry(toLifecycleProps(placeholder, showPlaceholderOnFailure));
-    }));
+    return toEffects(
+        env, withLifecycle(env, state, [&](turboimage::ViewLifecycle& lifecycle) {
+          return lifecycle.retry(toLifecycleProps(placeholder, showPlaceholderOnFailure));
+        }));
   });
 }
 
@@ -542,8 +545,9 @@ Java_com_turboimage_core_TurboImageCore_nativeLifecycleApplyPlaceholder(
     jboolean showPlaceholderOnFailure) {
   return guarded(env, static_cast<jlongArray>(nullptr), [&]() -> jlongArray {
     return toEffects(env, withLifecycle(env, state, [&](turboimage::ViewLifecycle& lifecycle) {
-      return lifecycle.applyPlaceholder(toLifecycleProps(placeholder, showPlaceholderOnFailure));
-    }));
+                       return lifecycle.applyPlaceholder(
+                           toLifecycleProps(placeholder, showPlaceholderOnFailure));
+                     }));
   });
 }
 
@@ -553,9 +557,9 @@ Java_com_turboimage_core_TurboImageCore_nativeLifecycleShowPlaceholderOnFailureC
     jboolean showPlaceholderOnFailure) {
   return guarded(env, static_cast<jlongArray>(nullptr), [&]() -> jlongArray {
     return toEffects(env, withLifecycle(env, state, [&](turboimage::ViewLifecycle& lifecycle) {
-      return lifecycle.showPlaceholderOnFailureChanged(
-          toLifecycleProps(placeholder, showPlaceholderOnFailure));
-    }));
+                       return lifecycle.showPlaceholderOnFailureChanged(
+                           toLifecycleProps(placeholder, showPlaceholderOnFailure));
+                     }));
   });
 }
 
@@ -564,51 +568,57 @@ Java_com_turboimage_core_TurboImageCore_nativeLifecyclePlaceholderDecoded(
     JNIEnv* env, jobject /* this */, jlongArray state, jlong generation, jint placeholder,
     jboolean showPlaceholderOnFailure) {
   return guarded(env, static_cast<jboolean>(JNI_FALSE), [&]() -> jboolean {
-    return withLifecycle(env, state, [&](turboimage::ViewLifecycle& lifecycle) {
-      return lifecycle.placeholderDecoded(generation,
-                                          toLifecycleProps(placeholder, showPlaceholderOnFailure));
-    }) ? JNI_TRUE : JNI_FALSE;
+    return withLifecycle(env, state,
+                         [&](turboimage::ViewLifecycle& lifecycle) {
+                           return lifecycle.placeholderDecoded(
+                               generation, toLifecycleProps(placeholder, showPlaceholderOnFailure));
+                         })
+               ? JNI_TRUE
+               : JNI_FALSE;
   });
 }
 
 extern "C" JNIEXPORT jlong JNICALL
-Java_com_turboimage_core_TurboImageCore_nativeLifecycleStartUpgrade(JNIEnv* env,
-                                                                     jobject /* this */,
-                                                                     jlongArray state) {
+Java_com_turboimage_core_TurboImageCore_nativeLifecycleStartUpgrade(JNIEnv* env, jobject /* this */,
+                                                                    jlongArray state) {
   return guarded(env, static_cast<jlong>(0), [&]() -> jlong {
-    return withLifecycle(env, state,
-                         [&](turboimage::ViewLifecycle& lifecycle) { return lifecycle.startUpgrade(); });
+    return withLifecycle(
+        env, state, [&](turboimage::ViewLifecycle& lifecycle) { return lifecycle.startUpgrade(); });
   });
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_turboimage_core_TurboImageCore_nativeLifecycleIsUpgrading(JNIEnv* env,
-                                                                    jobject /* this */,
-                                                                    jlongArray state, jlong token) {
+Java_com_turboimage_core_TurboImageCore_nativeLifecycleIsUpgrading(JNIEnv* env, jobject /* this */,
+                                                                   jlongArray state, jlong token) {
   return guarded(env, static_cast<jboolean>(JNI_FALSE), [&]() -> jboolean {
-    return withLifecycle(env, state, [&](turboimage::ViewLifecycle& lifecycle) {
-      return lifecycle.isUpgrading(token);
-    }) ? JNI_TRUE : JNI_FALSE;
+    return withLifecycle(
+               env, state,
+               [&](turboimage::ViewLifecycle& lifecycle) { return lifecycle.isUpgrading(token); })
+               ? JNI_TRUE
+               : JNI_FALSE;
   });
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_turboimage_core_TurboImageCore_nativeLifecycleUpgradeSucceeded(JNIEnv* env,
-                                                                         jobject /* this */,
-                                                                         jlongArray state,
-                                                                         jlong token) {
+                                                                        jobject /* this */,
+                                                                        jlongArray state,
+                                                                        jlong token) {
   return guarded(env, static_cast<jboolean>(JNI_FALSE), [&]() -> jboolean {
-    return withLifecycle(env, state, [&](turboimage::ViewLifecycle& lifecycle) {
-      return lifecycle.upgradeSucceeded(token);
-    }) ? JNI_TRUE : JNI_FALSE;
+    return withLifecycle(env, state,
+                         [&](turboimage::ViewLifecycle& lifecycle) {
+                           return lifecycle.upgradeSucceeded(token);
+                         })
+               ? JNI_TRUE
+               : JNI_FALSE;
   });
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_turboimage_core_TurboImageCore_nativeLifecycleUpgradeFailed(JNIEnv* env,
-                                                                      jobject /* this */,
-                                                                      jlongArray state,
-                                                                      jlong token) {
+                                                                     jobject /* this */,
+                                                                     jlongArray state,
+                                                                     jlong token) {
   guarded(env, 0, [&]() -> int {
     withLifecycle(env, state, [&](turboimage::ViewLifecycle& lifecycle) {
       lifecycle.upgradeFailed(token);
@@ -625,34 +635,30 @@ Java_com_turboimage_core_TurboImageCore_nativeNeedsLargerDecode(
     jboolean fill) {
   return guarded(env, static_cast<jboolean>(JNI_FALSE), [&]() -> jboolean {
     return turboimage::needsLargerDecode({decodedWidth, decodedHeight},
-                                         {loadedForWidth, loadedForHeight},
-                                         {nowWidth, nowHeight}, fill == JNI_TRUE)
+                                         {loadedForWidth, loadedForHeight}, {nowWidth, nowHeight},
+                                         fill == JNI_TRUE)
                ? JNI_TRUE
                : JNI_FALSE;
   });
 }
 
-extern "C" JNIEXPORT jlongArray JNICALL
-Java_com_turboimage_core_TurboImageCore_nativeLifecycleDrop(JNIEnv* env, jobject /* this */,
-                                                             jlongArray state) {
+extern "C" JNIEXPORT jlongArray JNICALL Java_com_turboimage_core_TurboImageCore_nativeLifecycleDrop(
+    JNIEnv* env, jobject /* this */, jlongArray state) {
   return guarded(env, static_cast<jlongArray>(nullptr), [&]() -> jlongArray {
     return toEffects(env, withLifecycle(env, state, [&](turboimage::ViewLifecycle& lifecycle) {
-      return lifecycle.drop();
-    }));
+                       return lifecycle.drop();
+                     }));
   });
 }
 
 // (x, y, width, height); the box itself if the core throws.
-extern "C" JNIEXPORT jdoubleArray JNICALL
-Java_com_turboimage_core_TurboImageCore_nativePlaceImage(JNIEnv* env, jobject /* this */,
-                                                          jdouble imageWidth, jdouble imageHeight,
-                                                          jdouble boxWidth, jdouble boxHeight,
-                                                          jint resizeMode, jdouble positionX,
-                                                          jdouble positionY) {
+extern "C" JNIEXPORT jdoubleArray JNICALL Java_com_turboimage_core_TurboImageCore_nativePlaceImage(
+    JNIEnv* env, jobject /* this */, jdouble imageWidth, jdouble imageHeight, jdouble boxWidth,
+    jdouble boxHeight, jint resizeMode, jdouble positionX, jdouble positionY) {
   return guarded(env, static_cast<jdoubleArray>(nullptr), [&]() -> jdoubleArray {
-    const auto placed = turboimage::placeImage(
-        {imageWidth, imageHeight}, {boxWidth, boxHeight},
-        static_cast<turboimage::ResizeMode>(resizeMode), {.x = positionX, .y = positionY});
+    const auto placed = turboimage::placeImage({imageWidth, imageHeight}, {boxWidth, boxHeight},
+                                               static_cast<turboimage::ResizeMode>(resizeMode),
+                                               {.x = positionX, .y = positionY});
     const jdouble values[4] = {placed.x, placed.y, placed.width, placed.height};
     jdoubleArray array = env->NewDoubleArray(4);
     if (array == nullptr) {

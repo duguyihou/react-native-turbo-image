@@ -119,7 +119,8 @@ struct LoadingTests {
     let replacement = UIGraphicsImageRenderer(size: CGSize(width: 7, height: 5)).image { _ in }
     let box = UncheckedImage(replacement)
     let loaded = await adapter.load(
-      adapter.request(for: try Fixture.png(), processorKey: "replace", processor: { _ in box.image }))
+      adapter.request(
+        for: try Fixture.png(), processorKey: "replace", processor: { _ in box.image }))
 
     #expect(loaded.image === replacement)
   }
@@ -131,7 +132,8 @@ struct LoadingTests {
       adapter.request(
         for: try Fixture.png(), decodeSize: CGSize(width: 20, height: 15), processorKey: "record",
         processor: { image in
-          seen.value = CGSize(width: image.size.width * image.scale, height: image.size.height * image.scale)
+          seen.value = CGSize(
+            width: image.size.width * image.scale, height: image.size.height * image.scale)
           return image
         }))
 
@@ -143,7 +145,9 @@ struct LoadingTests {
   /// A cancelled load never completes (recycled views rely on this).
   @Test func aCancelledLoadDoesNotComplete() async throws {
     let completed = Recorded<Bool>()
-    let task = adapter.loader.loadImage(with: adapter.request(for: try Fixture.png()), progress: nil) {
+    let task = adapter.loader.loadImage(
+      with: adapter.request(for: try Fixture.png()), progress: nil
+    ) {
       _, _, _, _ in completed.value = true
     }
 
@@ -182,7 +186,8 @@ struct LoadingTests {
   @Test func aDiskOnlyPrefetchKeepsNothingInMemory() async throws {
     let file = try Fixture.png()
     let key = UUID().uuidString
-    #expect(await adapter.prefetch(adapter.request(for: file, cacheKey: key, memoryCacheWrite: false)))
+    #expect(
+      await adapter.prefetch(adapter.request(for: file, cacheKey: key, memoryCacheWrite: false)))
 
     let loaded = await adapter.load(adapter.request(for: file, cacheKey: key))
 
@@ -191,7 +196,9 @@ struct LoadingTests {
   }
 
   @Test func aDiskOnlyPrefetchStillReportsAFailure() async {
-    #expect(await adapter.prefetch(adapter.request(for: Fixture.missing(), memoryCacheWrite: false)) == false)
+    #expect(
+      await adapter.prefetch(adapter.request(for: Fixture.missing(), memoryCacheWrite: false))
+        == false)
   }
 
   /// A memory hit completes synchronously, so a recycled view never flashes blank.
