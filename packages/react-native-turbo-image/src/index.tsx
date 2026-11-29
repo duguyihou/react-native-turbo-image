@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ComponentRef, Ref } from 'react';
+import type { ComponentRef, ReactNode, Ref } from 'react';
 import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
-import type { CodegenTypes, ColorValue } from 'react-native';
+import type { CodegenTypes, ColorValue, StyleProp, ViewStyle } from 'react-native';
 
 import type { Spec as NativeTurboImageModuleSpec } from './NativeTurboImageModule';
 import TurboImageView from './TurboImageViewNativeComponent';
@@ -572,5 +572,41 @@ export const TurboImage = Object.assign(TurboImageComponent, {
       resolveCachePolicy(cachePolicy) ?? 'default'
     ) as Promise<ImageSize>,
 });
+
+/** `<TurboImageBackground>`: `<TurboImage>`'s props, plus a container. */
+export type TurboImageBackgroundProps = Omit<TurboImageProps, 'style' | 'ref'> & {
+  /** The container's style; it sets the size, and the image fills it. */
+  style?: StyleProp<ViewStyle>;
+  /** The image's style, on top of filling the container. */
+  imageStyle?: TurboImageProps['style'];
+  /** The container. */
+  ref?: Ref<ComponentRef<typeof View>>;
+  /** The image. */
+  imageRef?: Ref<TurboImageInstance>;
+  /** Drawn over the image. */
+  children?: ReactNode;
+};
+
+/**
+ * An image with children drawn over it, as React Native's `ImageBackground`
+ * does for `<Image>`: a container with `style` and the children, and a
+ * `<TurboImage>` that fills it. Every other prop (`source`, events, `testID`,
+ * accessibility) goes to the image.
+ */
+export function TurboImageBackground({
+  style,
+  imageStyle,
+  ref,
+  imageRef,
+  children,
+  ...imageProps
+}: TurboImageBackgroundProps) {
+  return (
+    <View ref={ref} style={style}>
+      <TurboImage {...imageProps} ref={imageRef} style={[StyleSheet.absoluteFill, imageStyle]} />
+      {children}
+    </View>
+  );
+}
 
 export default TurboImage;

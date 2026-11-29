@@ -176,6 +176,23 @@ const data = path ? await Skia.Data.fromURI(`file://${path}`) : null;
 
 It never downloads, so `prefetch` first. It resolves `null` for an image that was never cached, was evicted, or was cached only under `memoryOnly`, `noCache` or `urlCache` (whose HTTP cache has no stable file). The file holds the downloaded bytes and has no image file extension. The cache can evict or replace it at any time, so read it soon, or copy it somewhere of your own.
 
+### Content over an image
+
+`TurboImageBackground` draws its children over an image, as React Native's `ImageBackground` does for `<Image>`:
+
+```tsx
+<TurboImageBackground
+  source={{ uri: photoUrl }}
+  style={{ width: 300, height: 200 }}
+  imageStyle={{ borderRadius: 12 }}
+  resizeMode="cover"
+>
+  <Text style={styles.caption}>{title}</Text>
+</TurboImageBackground>
+```
+
+`style` and `ref` go to the container, which sets the size; the image fills it. `imageStyle` and `imageRef` go to the image, as does every other prop: `source`, the events, `testID` and accessibility.
+
 ### Cache sizes
 
 `TurboImage.configureCache` sizes the caches, in bytes, with expo-image's names. Call it once at startup, in your entry file, before the first image renders and before any other `TurboImage` call (`prefetch`, `getSize` and the rest build the caches too):

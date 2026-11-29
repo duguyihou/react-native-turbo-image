@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
-import { TurboImage } from 'react-native-turbo-image';
+import { TurboImage, TurboImageBackground } from 'react-native-turbo-image';
 import type { ResizeMode, Source } from 'react-native-turbo-image';
 import type { Navigate } from '../../App';
 import { BASE, BLURHASH, THUMBHASH, largeUrl, photoUrl, slowLargeUrl } from '../fixtures';
@@ -140,6 +140,22 @@ export function GalleryScreen({ navigate, onBack }: { navigate: Navigate; onBack
             />
           </Tile>
         </View>
+      </Section>
+
+      <Section
+        title="Content over an image"
+        caption="TurboImageBackground: the container takes style and the children; the image fills it."
+      >
+        <TurboImageBackground
+          style={styles.image}
+          imageStyle={{ borderRadius: 6 }}
+          source={{ uri: photoUrl('photo') }}
+          resizeMode="cover"
+        >
+          <View style={styles.banner}>
+            <Text style={styles.bannerText}>Text over the photo</Text>
+          </View>
+        </TurboImageBackground>
       </Section>
 
       <Section
@@ -286,4 +302,15 @@ const styles = StyleSheet.create({
   failure: { alignItems: 'center', justifyContent: 'center' },
   failureText: { fontSize: 12, textAlign: 'center', fontWeight: '500' },
   failureCode: { fontWeight: '400' },
+  banner: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    padding: 8,
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+    borderBottomLeftRadius: 6,
+    borderBottomRightRadius: 6,
+  },
+  bannerText: { color: 'white', fontWeight: '600' },
 });
