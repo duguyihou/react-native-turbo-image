@@ -4,10 +4,9 @@ Performant image component for React Native, backed by
 [Nuke](https://github.com/kean/Nuke) on iOS and
 [Coil](https://github.com/coil-kt/coil) on Android.
 
-> **2.0 is in development and not on npm yet.** This is the New
-> Architecture-only rewrite. `npm install react-native-turbo-image` gives you
-> the stable 1.x line; pre-releases of 2.0 will be published under the `next`
-> tag.
+> **2.0 is in beta.** This is the New Architecture-only rewrite, published
+> under npm's `next` tag. Until 2.0.0, `npm install react-native-turbo-image`
+> still gives you the stable 1.x line.
 
 ## Requirements
 
@@ -17,8 +16,6 @@ Performant image component for React Native, backed by
 - Android `minSdk` 24, Kotlin 2.3 or newer. React Native's template ships 2.2 and declares the Kotlin Gradle plugin without a version: in `android/build.gradle`, raise `kotlinVersion` and also add `:$kotlinVersion` to the plugin's `classpath`, or the compiler stays at 2.2 ([diff](https://github.com/duguyihou/react-native-turbo-image/blob/main/docs/migration-guide.md#1-check-the-requirements))
 
 ## Installation
-
-Once a pre-release is out:
 
 ```sh
 npm install react-native-turbo-image@next
