@@ -34,7 +34,7 @@ work="${2:-$(mktemp -d "${TMPDIR:-/tmp}/turboimage-packed-install.XXXXXX")}"
 mkdir -p "${work}"
 work="$(cd "${work}" && pwd)"
 case "${work}/" in
-  "${v2_root}/"* | "$(cd "${v2_root}/.." && pwd)/"*)
+  "${v2_root}/"*)
     echo "FAIL: the work directory must be outside the repository (got ${work})" >&2
     exit 2
     ;;

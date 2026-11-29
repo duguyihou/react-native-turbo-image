@@ -47,7 +47,7 @@ done
 
 # LICENSE is a copy (npm won't follow a link out of the package), so check
 # it matches the root one.
-if ! cmp -s "${pkg}/LICENSE" "${v2_root}/../LICENSE"; then
+if ! cmp -s "${pkg}/LICENSE" "${v2_root}/LICENSE"; then
   echo "check-pack: LICENSE differs from the repository's; copy the root LICENSE over it." >&2
   exit 1
 fi
