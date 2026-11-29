@@ -326,10 +326,12 @@ public final class NukeImageLoader: NSObject, TIImageLoading, @unchecked Sendabl
       let task = Task { @MainActor in
         let data = try? await pipeline.data(for: nukeRequest).0
         // With a pipeline delegate set (ours skips decompressing SVGs), Nuke
-        // stores the bytes from a task of its own, which can run after
-        // `data(for:)` returns. Stage them now, so a prefetch that reports
-        // success is in the disk cache for `getCachePath`. The same bytes
-        // staged twice are written once.
+        // stores the bytes from a task of its own. From iOS 26 that task runs
+        // inline and stores them before `data(for:)` returns; before iOS 26
+        // it runs after (Nuke's `willCache(data:image:for:then:)`). Stage
+        // them now, so a prefetch that reports success is in the disk cache
+        // for `getCachePath` on every version. The same bytes staged twice
+        // are written once.
         if let data, let dataCache, !dataCache.containsData(for: key) {
           dataCache.storeData(data, for: key)
         }

@@ -332,6 +332,7 @@ const SCENARIOS: Scenario[] = [
       'plainAfterProcessed',
       'disposeEvictsVariants',
       'fullSize',
+      'cachePath',
     ],
     kind: 'clearCaches',
   },
