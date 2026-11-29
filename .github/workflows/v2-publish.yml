@@ -9,8 +9,9 @@
 #
 # Refuses: a tag that doesn't match package.json, a commit without a green
 # `v2 CI` run, and stable versions (pre-releases go to `next`, so `latest`
-# stays on 1.x).
-# TODO: a stable path (dist-tag `latest`, and a GitHub release).
+# stays on 1.x). A tag push also creates a GitHub pre-release whose notes
+# GitHub writes from the pull requests merged since the previous v2 tag.
+# TODO: a stable path (dist-tag `latest`, and a full GitHub release).
 name: v2 publish
 
 on:
@@ -50,13 +51,17 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 40
     permissions:
-      contents: read
+      # Write, to create the GitHub release on a tag push.
+      contents: write
       # Reads the CI result for this commit.
       actions: read
       # OIDC token for trusted publishing.
       id-token: write
     steps:
+      # Full history with tags, for the previous v2 tag the release notes
+      # start from.
       - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
       - run: sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with: { bun-version: '${{ env.BUN_VERSION }}' }
@@ -124,3 +129,20 @@ jobs:
             args+=(--dry-run)
           fi
           npm publish "${args[@]}"
+
+      # Only for a tag push: a manual run has no tag to attach a release to.
+      # The notes start at the previous v2 tag; left to itself, GitHub picks
+      # the newest release, which can be a 1.x tag on another branch. With
+      # no earlier v2 tag (the first beta) it falls back to the newest tag in
+      # this commit's history.
+      - name: Create the GitHub release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          args=(--prerelease --generate-notes --verify-tag)
+          previous="$(git describe --tags --abbrev=0 --match 'v2.*' "${GITHUB_SHA}^" 2> /dev/null || true)"
+          if [[ -n "${previous}" ]]; then
+            args+=(--notes-start-tag "${previous}")
+          fi
+          gh release create "${GITHUB_REF_NAME}" "${args[@]}"
