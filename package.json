@@ -10,6 +10,8 @@
     "lint": "oxlint --deny-warnings --report-unused-disable-directives",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
+    "format:native": "bash scripts/format-native.sh",
+    "format:native:check": "bash scripts/format-native.sh --check",
     "test": "bun run --filter react-native-turbo-image test",
     "test:ios": "bun run --filter react-native-turbo-image test:ios",
     "test:ios:view": "bash scripts/test-ios-view.sh",
