@@ -123,10 +123,112 @@ struct SVGDecoder: ImageDecoding {
   }
 
   func decode(_ data: Data) throws -> ImageContainer {
-    guard let image = CoreSVG.image(from: data) else {
+    guard let image = CoreSVG.image(from: SVGArcSpelling.separated(data)) else {
       throw ImageDecodingError.unknown
     }
+    // The original bytes, as served, are what the caches keep.
     return ImageContainer(image: image, type: Self.assetType, data: data)
+  }
+}
+
+/// Respells path data that CoreSVG would misread.
+///
+/// An arc's two flags may run into the next number: `a8 8 0 018-8` is flags
+/// 0 and 1, then x 8. SVGO writes arcs this way. In a run of arcs that share
+/// one command letter, CoreSVG misreads that spelling and draws the rest of
+/// the path wrong (#382: a logo lost a letter). The exact trigger is
+/// CoreSVG's; every failing case seen had three or more arcs in the run.
+/// Android's renderer reads them correctly. This puts a space between every
+/// number and flag of each path that has an arc: the same drawing in a
+/// spelling CoreSVG reads.
+///
+/// Only `d` attributes are rewritten.
+/// TODO: paths given in CSS (`d: path(...)`) keep their spelling.
+enum SVGArcSpelling {
+  private static let pathAttribute = try! NSRegularExpression(
+    pattern: #"(\sd\s*=\s*)(["'])([^"']*)\2"#)
+
+  /// `svg` with its arc paths respelled; unchanged if none needed it.
+  static func separated(_ svg: Data) -> Data {
+    guard let text = String(data: svg, encoding: .utf8) else { return svg }
+    let source = text as NSString
+    let result = NSMutableString(string: text)
+    var changed = false
+    // Backwards, so earlier ranges stay valid as the text changes length.
+    for match in pathAttribute.matches(in: text, range: NSRange(location: 0, length: source.length))
+      .reversed()
+    {
+      let pathRange = match.range(at: 3)
+      let path = source.substring(with: pathRange)
+      guard path.contains(where: { $0 == "a" || $0 == "A" }), let spaced = separated(path: path)
+      else { continue }
+      result.replaceCharacters(in: pathRange, with: spaced)
+      changed = true
+    }
+    guard changed else { return svg }
+    return Data((result as String).utf8)
+  }
+
+  /// `path` with one space between all its numbers and flags, or nil if it
+  /// does not parse (left for CoreSVG to judge as it is).
+  static func separated(path: String) -> String? {
+    var tokens: [Substring] = []
+    var command: Character = " "
+    // Index in the current command's arguments; an arc's are 7 per segment,
+    // repeated without the letter, and its 4th and 5th are one-digit flags.
+    var argument = 0
+    var index = path.startIndex
+    while index < path.endIndex {
+      let character = path[index]
+      if character == " " || character == "," || character == "\t" || character == "\n"
+        || character == "\r"
+      {
+        index = path.index(after: index)
+      } else if character.isLetter && character != "e" && character != "E" {
+        command = character
+        argument = 0
+        tokens.append(path[index...index])
+        index = path.index(after: index)
+      } else if (command == "a" || command == "A") && (argument % 7 == 3 || argument % 7 == 4) {
+        guard character == "0" || character == "1" else { return nil }
+        tokens.append(path[index...index])
+        index = path.index(after: index)
+        argument += 1
+      } else {
+        guard let end = numberEnd(in: path, from: index) else { return nil }
+        tokens.append(path[index..<end])
+        index = end
+        argument += 1
+      }
+    }
+    return tokens.joined(separator: " ")
+  }
+
+  /// The end of the number starting at `start`: sign, digits, one point,
+  /// exponent. nil if no digit is there.
+  private static func numberEnd(in path: String, from start: String.Index) -> String.Index? {
+    var index = start
+    func skip(_ allowed: (Character) -> Bool) -> Bool {
+      let before = index
+      while index < path.endIndex, allowed(path[index]) { index = path.index(after: index) }
+      return index != before
+    }
+    if path[index] == "+" || path[index] == "-" { index = path.index(after: index) }
+    var digits = skip { $0.isASCII && $0.isNumber }
+    if index < path.endIndex, path[index] == "." {
+      index = path.index(after: index)
+      digits = skip { $0.isASCII && $0.isNumber } || digits
+    }
+    guard digits else { return nil }
+    if index < path.endIndex, path[index] == "e" || path[index] == "E" {
+      let exponent = index
+      index = path.index(after: index)
+      if index < path.endIndex, path[index] == "+" || path[index] == "-" {
+        index = path.index(after: index)
+      }
+      if !skip({ $0.isASCII && $0.isNumber }) { index = exponent }
+    }
+    return index
   }
 }
 
