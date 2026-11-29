@@ -16,7 +16,7 @@ spinner is a plain `ActivityIndicator` driven by `onStart` and
 ## Consequences
 
 - One behaviour on both platforms, with no native code.
-- Toggling `indicator` on a mounted image adds or removes the container, which remounts the native view and restarts the load (TODO: draw the spinner natively if that matters). Toggling `rounded` changes only the style.
+- Toggling `indicator` on a mounted image adds or removes the container, which remounts the native view and restarts the load. Drawing the spinner natively was considered and declined on 2026-11-29: `indicator` is deprecated in 2.0 and removed in 3.0, so native spinners on both platforms would serve only apps that have not migrated, for code deleted in 3.0. Toggling `rounded` changes only the style.
 - With a container, `ref` sits on the container; `testID`, the accessibility props and `onLayout` stay on the image view inside it, as in 1.x.
 - The image view clips to `borderRadius` itself, so `rounded` dropped the container. That was a breaking change for 2.0: with `rounded` and no `indicator`, `ref` is the image view, not a container. `testID` and the accessibility props stay on the image view, as in 1.x.
 

@@ -445,7 +445,8 @@ function TurboImageComponent({
   // stay on the image. It lives as long as `indicator` is set, not just while
   // spinning, since remounting the image would restart the load. It clips as
   // the image view would, since the image inside it has no radius of its own.
-  // TODO: draw the spinner natively if toggling `indicator` matters.
+  // Not drawn natively, by decision (ADR 0009): `indicator` is deprecated and
+  // goes in 3.0, so the container stays until then.
   return (
     <View ref={ref} style={imageStyle}>
       {image}
