@@ -1,12 +1,17 @@
 package com.turboimage.loader
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.drawable.Animatable
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.media.ExifInterface
+import android.net.Uri
+import android.widget.ImageView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.turboimage.core.CachePolicy
@@ -190,6 +195,65 @@ internal class LoadingTest : AdapterTest() {
     }
     assertEquals("left edge", Color.BLUE, drawn.getPixel(2, VIEW_HEIGHT / 2))
     assertEquals("right edge", Color.BLUE, drawn.getPixel(VIEW_WIDTH - 3, VIEW_HEIGHT / 2))
+  }
+
+  /**
+   * `stretch` after a fade fills the view, as a memory hit (no fade) does
+   * (#414). `CrossfadeDrawable` keeps its images' aspect ratio inside its
+   * bounds, also once the fade is done, and under `FIT_XY` those bounds are
+   * the whole view, so the image was cropped as under `cover`.
+   */
+  @Test
+  fun aFadedImageUnderStretchFillsTheView() {
+    val faded = ImageLoaderAdapter.DisplayOptions(fadeMillis = 100, allowHardware = false)
+    val view = addView() // 300×200
+    onMain { view.scaleType = ImageView.ScaleType.FIT_XY }
+    // Square, with a blue band over its top fifth. Stretched to 300×200 the
+    // band is rows 0-39; cropped as under `cover` (×1.5, 50 rows cut off the
+    // top) it would be rows 0-9 only.
+    val banded = resolve(bandedPng(200, 200, bandHeight = 40), resizeMode = ResizeMode.STRETCH)
+
+    assertTrue(loadInto(view, banded, faded).succeeded)
+    settle(400) // past the fade
+
+    val drawn = onMain {
+      Bitmap.createBitmap(VIEW_WIDTH, VIEW_HEIGHT, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) }
+    }
+    assertEquals("inside the stretched band", Color.BLUE, drawn.getPixel(VIEW_WIDTH / 2, 30))
+    assertEquals("below the band", Color.RED, drawn.getPixel(VIEW_WIDTH / 2, 50))
+  }
+
+  /**
+   * Under `stretch` the image faded from (a placeholder, the previous source)
+   * stays stretched while it fades out, instead of jumping to a `cover` crop.
+   */
+  @Test
+  fun underStretchTheImageFadedFromStaysStretched() {
+    // Long enough that, just after success, the start is still near opaque.
+    val slowFade = ImageLoaderAdapter.DisplayOptions(fadeMillis = 10_000, allowHardware = false)
+    val view = addView() // 300×200
+    val shown = onMain {
+      val banded = BitmapFactory.decodeFile(Uri.parse(bandedPng(200, 200, 40)).path)
+      BitmapDrawable(view.resources, banded)
+    }
+    onMain {
+      view.scaleType = ImageView.ScaleType.FIT_XY
+      view.setImageDrawable(shown)
+    }
+    val green = resolve(solidPng(200, 200, Color.GREEN), resizeMode = ResizeMode.STRETCH)
+
+    assertTrue(loadInto(view, green, slowFade).succeeded)
+
+    // Stretched, the start's blue band is rows 0-39; cropped as `cover`, 0-9.
+    val pixel = onMain {
+      Bitmap.createBitmap(VIEW_WIDTH, VIEW_HEIGHT, Bitmap.Config.ARGB_8888)
+        .also { view.draw(Canvas(it)) }
+        .getPixel(VIEW_WIDTH / 2, 30)
+    }
+    assertTrue(
+      "row 30 should be mostly the start's blue band, was #${Integer.toHexString(pixel)}",
+      Color.blue(pixel) > Color.red(pixel) && Color.blue(pixel) > Color.green(pixel),
+    )
   }
 
   // MARK: Failures
@@ -397,6 +461,18 @@ internal class LoadingTest : AdapterTest() {
     val file =
       File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "solid-${UUID.randomUUID()}.png")
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply { eraseColor(color) }
+    file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    return "file://${file.absolutePath}"
+  }
+
+  /** A red PNG whose top [bandHeight] rows are blue. */
+  private fun bandedPng(width: Int, height: Int, bandHeight: Int): String {
+    val file =
+      File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "banded-${UUID.randomUUID()}.png")
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
+      eraseColor(Color.RED)
+      Canvas(this).drawRect(0f, 0f, width.toFloat(), bandHeight.toFloat(), Paint().apply { color = Color.BLUE })
+    }
     file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     return "file://${file.absolutePath}"
   }
