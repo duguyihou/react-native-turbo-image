@@ -60,8 +60,9 @@ const isRnPackage = name =>
   name.startsWith('@react-native/') || name.startsWith('@react-native-community/cli');
 
 // package.json: align every RN-family version, adding new ones (e.g. RN 0.89
-// moved `bundle` into @react-native/community-cli-plugin).
+// moved `bundle` into @react-native/community-cli-plugin) to the example.
 const tpl = JSON.parse(read(path.join(template, 'package.json')));
+const tplVersions = { ...tpl.devDependencies, ...tpl.dependencies };
 const appPkgPath = path.join(out, 'apps/example/package.json');
 const app = JSON.parse(read(appPkgPath));
 for (const field of ['dependencies', 'devDependencies']) {
@@ -71,10 +72,24 @@ for (const field of ['dependencies', 'devDependencies']) {
 }
 fs.writeFileSync(appPkgPath, JSON.stringify(app, null, 2) + '\n');
 
-const libPkgPath = path.join(out, 'packages/react-native-turbo-image/package.json');
-const lib = JSON.parse(read(libPkgPath));
-lib.devDependencies['react-native'] = tpl.dependencies['react-native'];
-fs.writeFileSync(libPkgPath, JSON.stringify(lib, null, 2) + '\n');
+// Every other workspace moves too, though only the example is built: one
+// left on the old version (the bench app) pulls that React Native into the
+// library's own node_modules, through its `react-native` peer. Metro then
+// resolves the library's imports there, and the new Codegen's view config
+// calls a function the old copy lacks, so the app dies at startup.
+const workspaceDirs = ['packages', 'apps'].flatMap(dir =>
+  fs.readdirSync(path.join(out, dir)).map(name => path.join(out, dir, name)));
+for (const dir of workspaceDirs) {
+  const pkgPath = path.join(dir, 'package.json');
+  if (pkgPath === appPkgPath || !fs.existsSync(pkgPath)) continue;
+  const pkg = JSON.parse(read(pkgPath));
+  for (const field of ['dependencies', 'devDependencies']) {
+    for (const name of Object.keys(pkg[field] ?? {})) {
+      if (isRnPackage(name) && tplVersions[name]) pkg[field][name] = tplVersions[name];
+    }
+  }
+  fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
+}
 
 // android/build.gradle: NDK as the template says; Kotlin never below 2.3.
 const tplGradle = read(path.join(template, 'android/build.gradle'));
@@ -104,4 +119,17 @@ console.error(`react-native ${tpl.dependencies['react-native']}, ndk ${ndk}, kot
 NODE
 
 (cd "${out}" && bun install > /dev/null)
+
+# Fail here, not at app startup, if a second React Native is still installed
+# where the workspaces resolve it.
+want="$(node -p 'require(process.argv[1]).dependencies["react-native"]' "${template}/package.json")"
+for manifest in "${out}"/node_modules/react-native/package.json \
+  "${out}"/{apps,packages}/*/node_modules/react-native/package.json; do
+  [[ -f "${manifest}" ]] || continue
+  got="$(node -p 'require(process.argv[1]).version' "${manifest}")"
+  if [[ "${got}" != "${want}" ]]; then
+    echo "FAIL: ${manifest#"${out}"/} is react-native ${got}, not ${want}" >&2
+    exit 1
+  fi
+done
 echo "${out}"
