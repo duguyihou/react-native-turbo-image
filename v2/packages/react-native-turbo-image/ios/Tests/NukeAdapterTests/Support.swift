@@ -3,7 +3,7 @@
 // need a server, so the smoke suite covers them.
 
 import ImageIO
-import NukeUI
+import TINukeUI
 import Testing
 import TurboImageLoaderAPI
 import UIKit

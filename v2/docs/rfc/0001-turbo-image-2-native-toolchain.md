@@ -476,7 +476,7 @@ without an app, for the adapter tests and tvOS.
 ## 7. Dependency policy (rules 7 and 8)
 
 - Production manifests pin exact versions: `exact:` in SwiftPM, a literal in Gradle, a tag in CMake.
-- Pre-releases are only reachable through explicit evaluation switches, never through version ranges. `TURBOIMAGE_EVAL_NUKE_VERSION` is read by `Package.swift`; Nuke 14 was evaluated through it from beta to `14.0.0-rc.1` before it was pinned.
+- Pre-releases are only reachable through explicit evaluation switches, never through version ranges. For Nuke that is the tag passed to `scripts/build-nuke-xcframework.sh`, which both `Package.swift` and the podspec link (ADR 0006); Nuke 14 was evaluated through the former `TURBOIMAGE_EVAL_NUKE_VERSION` switch from beta to `14.0.0-rc.1` before it was pinned.
 - Each evaluation runs as a `continue-on-error` CI job, and its results are written up in `docs/compatibility-matrix.md`.
 
 ## 8. CI build matrix

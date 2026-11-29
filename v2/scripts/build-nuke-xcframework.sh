@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Builds Nuke and NukeUI xcframeworks from the pinned Nuke tag for CocoaPods.
+# Builds TINuke and TINukeUI xcframeworks (Nuke and NukeUI, renamed) from
+# the pinned Nuke tag.
 # Nuke stopped publishing to CocoaPods trunk after 9.5, so we vendor it;
-# SwiftPM uses the same tag from native-versions.env (RFC rule 6).
+# Package.swift links the same xcframeworks (RFC rule 6).
 #
 # Usage: scripts/build-nuke-xcframework.sh [nuke-tag]
-# Output: packages/react-native-turbo-image/ios/vendor/{Nuke,NukeUI}.xcframework
+# Output: packages/react-native-turbo-image/ios/vendor/{TINuke,TINukeUI}.xcframework
 # (gitignored; built in CI and before publish).
 
 set -euo pipefail
@@ -19,10 +20,41 @@ out_dir="${v2_root}/packages/react-native-turbo-image/ios/vendor"
 work_dir="${v2_root}/tmp/nuke-xcframework"
 
 rm -rf "${work_dir}"
+# Also any xcframework left from before the rename, which `files` would pack.
+rm -rf "${out_dir}"/*.xcframework
 mkdir -p "${work_dir}" "${out_dir}"
 
 git clone --quiet --depth 1 --branch "${nuke_tag}" \
   https://github.com/kean/Nuke.git "${work_dir}/src"
+
+# Rename the modules to TINuke and TINukeUI. An app may link Nuke itself
+# (SwiftPM), statically into the executable that TurboImage's pod is also
+# linked into; under the public name, TurboImage then bound to both copies
+# at once and crashed at launch. Swift mangles symbols by module name, so
+# private names share none. Bundle IDs change too, as two bundles with one
+# ID fail App Store validation. Each edit must match exactly as often as on
+# 14.0.0, so a tag that moves things fails here rather than half-renamed.
+rename() { # <expected count> <perl substitution> <files...>
+  local expected="$1" substitution="$2" count
+  shift 2
+  count="$(perl -0 -i -pe "\$n += ${substitution}; END { print STDERR \$n + 0 }" "$@" 2>&1 >/dev/null)"
+  if [[ "${count}" != "${expected}" ]]; then
+    echo "FAIL: ${substitution} matched ${count} times, expected ${expected}" >&2
+    exit 1
+  fi
+}
+project="${work_dir}/src/Nuke.xcodeproj/project.pbxproj"
+rename 2 's/PRODUCT_BUNDLE_IDENTIFIER = com\.github\.kean\.nuke;\n(\s*)PRODUCT_NAME = Nuke;/PRODUCT_BUNDLE_IDENTIFIER = com.turboimage.nuke;\n$1PRODUCT_NAME = TINuke;/g' "${project}"
+rename 2 's/PRODUCT_BUNDLE_IDENTIFIER = com\.github\.kean\.nukeui;\n(\s*)PRODUCT_NAME = "\$\(TARGET_NAME\)";/PRODUCT_BUNDLE_IDENTIFIER = com.turboimage.nukeui;\n$1PRODUCT_NAME = TINukeUI;/g' "${project}"
+rename 2 's/path = (Nuke|NukeUI)\.framework; sourceTree = BUILT_PRODUCTS_DIR;/path = TI$1.framework; sourceTree = BUILT_PRODUCTS_DIR;/g' "${project}"
+# NukeUI's imports (one `@_exported`), and Nuke's one module-qualified call.
+# Strings naming Nuke (cache and log names) stay; TurboImage names its own.
+nukeui_sources=()
+while IFS= read -r source; do
+  nukeui_sources+=("${source}")
+done < <(grep -rl --include='*.swift' -E '^(@_exported )?import Nuke$' "${work_dir}/src/Sources/NukeUI")
+rename 16 's/^(\@_exported )?import Nuke$/$1import TINuke/mg' "${nukeui_sources[@]}"
+rename 1 's/\bNuke\.makeThumbnail\(/TINuke.makeThumbnail(/g' "${work_dir}/src/Sources/Nuke/ImageRequest.swift"
 
 # Device and simulator slices for each podspec platform.
 # TODO: add visionOS once the library targets it.
@@ -51,7 +83,7 @@ done
 
 # dSYMs for device slices only, so shipped crashes can be symbolicated.
 # Simulator dSYMs would roughly double the tarball for no shipped benefit.
-for framework in Nuke NukeUI; do
+for framework in TINuke TINukeUI; do
   create_args=()
   for archive in "${archives[@]}"; do
     create_args+=(-framework "${archive}/Products/Library/Frameworks/${framework}.framework")
@@ -64,5 +96,16 @@ for framework in Nuke NukeUI; do
   xcodebuild -create-xcframework "${create_args[@]}" -output "${out_dir}/${framework}.xcframework"
 done
 
+# Nothing may still be mangled under the public module names (`4Nuke`,
+# `6NukeUI` in Swift's mangling), or an app's own Nuke can clash again.
+for binary in "${out_dir}"/TINuke*.xcframework/*/TINuke*.framework/TINuke*; do
+  # shellcheck disable=SC2016 # a literal $ in the mangled prefix
+  leaked="$(nm -U "${binary}" | grep -cE '\$s(4Nuke|6NukeUI)[0-9A-Z]' || true)"
+  if [[ "${leaked}" != "0" ]]; then
+    echo "FAIL: ${binary} defines ${leaked} symbols under the public Nuke module names" >&2
+    exit 1
+  fi
+done
+
 echo "${nuke_tag}" > "${out_dir}/Nuke.version"
-echo "Built Nuke and NukeUI ${nuke_tag} → ${out_dir}"
+echo "Built TINuke and TINukeUI (Nuke ${nuke_tag}) → ${out_dir}"

@@ -23,7 +23,7 @@ bun run test:android                # Coil adapter and Android view tests on the
 bun run test:ios:view               # iOS view tests, hosted by the example app (after its pod install)
 
 # iOS (CocoaPods)
-bun run vendor:nuke                 # builds Nuke.xcframework and NukeUI.xcframework from the pinned tag
+bun run vendor:nuke                 # builds TINuke.xcframework and TINukeUI.xcframework (Nuke, renamed) from the pinned tag
 (cd apps/example/ios && pod install)
 bun run example:ios
 

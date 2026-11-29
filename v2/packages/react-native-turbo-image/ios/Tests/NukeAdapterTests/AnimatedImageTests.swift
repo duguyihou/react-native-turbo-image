@@ -3,7 +3,7 @@
 // cell). They check the view's `animation`; the Fabric view is tested elsewhere.
 
 import ImageIO
-import NukeUI
+import TINukeUI
 import Testing
 import TurboImageLoaderAPI
 import UIKit

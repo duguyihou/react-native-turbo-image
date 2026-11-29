@@ -63,7 +63,7 @@ cd ios && pod install
 
 - **The pod is renamed** from `react-native-turbo-image` to `TurboImage`. Autolinking handles it. If your `Podfile`, a `post_install` hook or a build script names the old pod, update the name.
 - **Gifu and APNGKit are gone.** Animated images are played by Nuke. If your app depended on those pods only through TurboImage, they disappear from `Podfile.lock`.
-- **Nuke is vendored** as prebuilt `Nuke.xcframework` and `NukeUI.xcframework` inside the package (14.0.0), so there is nothing extra to add to the `Podfile`.
+- **Nuke is vendored** as prebuilt `TINuke.xcframework` and `TINukeUI.xcframework` inside the package (Nuke 14.0.0 under private module names), so there is nothing extra to add to the `Podfile`, and an app can link its own Nuke, of any version, beside it.
 
 ### Swift Package Manager is not supported
 

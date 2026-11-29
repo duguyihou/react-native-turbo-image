@@ -27,7 +27,6 @@ expect() {
   fi
 }
 
-expect "${pkg}/Package.swift" "?? \"${NUKE_VERSION}\"" "Package.swift Nuke ${NUKE_VERSION}"
 expect "${pkg}/android/build.gradle" "def coilVersion = \"${COIL_VERSION}\"" "build.gradle Coil ${COIL_VERSION}"
 expect "${pkg}/android/build.gradle" "def apng4AndroidVersion = \"${APNG4ANDROID_VERSION}\"" "build.gradle APNG4Android ${APNG4ANDROID_VERSION}"
 expect "${pkg}/android/build.gradle" "def androidxTestVersion = \"${ANDROIDX_TEST_VERSION}\"" "build.gradle androidx.test ${ANDROIDX_TEST_VERSION}"
@@ -41,10 +40,11 @@ expect "${pkg}/cpp/CMakeLists.txt" "googletest/archive/refs/tags/v${GOOGLETEST_V
 expect "${v2_root}/apps/example/package.json" "\"react-native\": \"${REACT_NATIVE_VERSION}\"" "example react-native ${REACT_NATIVE_VERSION}"
 expect "${v2_root}/apps/example/android/build.gradle" "kotlinVersion = \"${KOTLIN_VERSION}\"" "example Kotlin ${KOTLIN_VERSION}"
 
-# A locally vendored Nuke.xcframework must match the pinned tag.
+# Package.swift and the podspec both link the vendored xcframeworks, so
+# their build is the one Nuke pin to check, when built locally.
 vendored="${pkg}/ios/vendor/Nuke.version"
 if [[ -f "${vendored}" ]]; then
-  expect "${vendored}" "${NUKE_VERSION}" "vendored Nuke.xcframework ${NUKE_VERSION}"
+  expect "${vendored}" "${NUKE_VERSION}" "vendored TINuke.xcframework ${NUKE_VERSION}"
 fi
 
 if (( failures > 0 )); then

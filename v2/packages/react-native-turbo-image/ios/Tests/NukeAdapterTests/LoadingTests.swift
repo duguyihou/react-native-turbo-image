@@ -1,7 +1,7 @@
 // Adapter loads: decode size and seam error codes. The core is not involved,
 // so a failure here points at the adapter.
 
-import Nuke
+import TINuke
 import Testing
 import TurboImageLoaderAPI
 import UIKit

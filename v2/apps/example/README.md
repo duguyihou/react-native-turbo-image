@@ -25,7 +25,7 @@ bun install                         # all workspaces; hoisted node_modules
 ### iOS setup
 
 ```sh
-bun run vendor:nuke                 # Nuke.xcframework + NukeUI.xcframework, from the pinned tag
+bun run vendor:nuke                 # TINuke.xcframework + TINukeUI.xcframework (Nuke, renamed), from the pinned tag
 (cd apps/example && bun run pods)   # pod install; also runs iOS Codegen
 ```
 

@@ -3,8 +3,8 @@
 
 import Foundation
 import ImageIO
-import Nuke
-import NukeUI
+import TINuke
+import TINukeUI
 import UIKit
 
 // SwiftPM: the seam is a separate target. CocoaPods: same module.

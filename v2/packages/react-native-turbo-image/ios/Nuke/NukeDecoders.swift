@@ -5,7 +5,7 @@
 
 import Foundation
 import ImageIO
-import Nuke
+import TINuke
 import UIKit
 
 enum TurboImageDecoders {

@@ -44,7 +44,7 @@ rsync -a \
   --exclude 'build/' --exclude Pods --exclude .gradle --exclude .cxx \
   --exclude TurboImageExample.xcworkspace --exclude Podfile.lock --exclude bun.lock \
   "${v2_root}/" "${out}/"
-# The vendored Nuke.xcframework is gitignored build output; reuse it if built.
+# The vendored Nuke xcframeworks are gitignored build output; reuse them if built.
 if [[ -d "${v2_root}/packages/react-native-turbo-image/ios/vendor" ]]; then
   cp -R "${v2_root}/packages/react-native-turbo-image/ios/vendor" \
     "${out}/packages/react-native-turbo-image/ios/"

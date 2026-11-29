@@ -22,7 +22,7 @@ fail() {
 }
 
 vendor="${pkg}/ios/vendor"
-for framework in Nuke NukeUI; do
+for framework in TINuke TINukeUI; do
   if [[ ! -d "${vendor}/${framework}.xcframework" ]]; then
     fail "ios/vendor/${framework}.xcframework is missing."
   fi

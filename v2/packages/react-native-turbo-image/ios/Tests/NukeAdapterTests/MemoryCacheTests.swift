@@ -2,7 +2,7 @@
 // and Nuke can't enumerate them, so the adapter keeps a variant index for
 // eviction and placeholders; these tests cover it.
 
-import Nuke
+import TINuke
 import Testing
 import TurboImageLoaderAPI
 import UIKit

@@ -66,8 +66,9 @@ Pod::Spec.new do |s|
   s.public_header_files = "ios/LoaderAPI/include/*.h"
   s.private_header_files = ["cpp/include/**/*.h", "ios/Fabric/**/*.h"]
 
-  # Nuke pipeline, and NukeUI for animation.
-  nuke_xcframeworks = ["Nuke", "NukeUI"].map { |name| "ios/vendor/#{name}.xcframework" }
+  # Nuke pipeline, and NukeUI for animation, renamed TINuke and TINukeUI so
+  # an app's own Nuke cannot clash (scripts/build-nuke-xcframework.sh).
+  nuke_xcframeworks = ["TINuke", "TINukeUI"].map { |name| "ios/vendor/#{name}.xcframework" }
   nuke_xcframeworks.each do |xcframework|
     unless File.exist?(File.join(__dir__, xcframework))
       raise "TurboImage: #{xcframework} is missing. Run `bun run vendor:nuke` " \

@@ -246,10 +246,21 @@ jobs:
     name: iOS SwiftPM package (standalone)
     needs: core
     runs-on: xcode-27
-    timeout-minutes: 15
+    # Room for building the xcframeworks on a cache miss (~1.5 min locally).
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
       - run: sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"
+      # Package.swift links the vendored xcframeworks, as the podspec does.
+      - name: Cache the Nuke and NukeUI xcframeworks
+        id: nuke-cache
+        uses: actions/cache@v6
+        with:
+          path: v2/packages/react-native-turbo-image/ios/vendor
+          key: nuke-xcframeworks-xcode-${{ env.XCODE_VERSION }}-${{ hashFiles('v2/scripts/native-versions.env', 'v2/scripts/build-nuke-xcframework.sh') }}
+      - name: Build pinned Nuke and NukeUI xcframeworks
+        if: steps.nuke-cache.outputs.cache-hit != 'true'
+        run: bash scripts/build-nuke-xcframework.sh
       - working-directory: v2/packages/react-native-turbo-image
         run: xcodebuild -scheme TurboImage -destination 'generic/platform=iOS Simulator' build
       # Nuke adapter tests; they need UIKit, so any iPhone simulator.
