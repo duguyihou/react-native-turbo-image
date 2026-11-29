@@ -234,6 +234,18 @@ internal class CoilImageLoaderAdapter(context: Context, cacheSizes: CacheSizes =
     )
   }
 
+  override fun cachedFilePath(request: ResolvedRequest, onDone: (String?) -> Unit) {
+    var path: String? = null
+    onDiskThread(
+      // The snapshot only pins the entry while it is open. Coil writes the
+      // whole file before a load completes, so a returned path is complete;
+      // it stays valid until the entry is evicted, disposed or rewritten.
+      work = { path = imageLoader.diskCache?.openSnapshot(request.cacheKey)?.use { it.data.toString() } },
+      // A failed read is reported as no file.
+      thenOnMain = { onDone(path) },
+    )
+  }
+
   /**
    * Runs blocking disk-cache [work] off the main thread, then always runs
    * [thenOnMain] with null or what [work] threw.

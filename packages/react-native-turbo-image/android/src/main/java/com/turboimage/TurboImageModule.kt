@@ -123,6 +123,18 @@ class TurboImageModule(private val context: ReactApplicationContext) : NativeTur
     }
   }
 
+  override fun getCachePath(source: ReadableMap, promise: Promise) {
+    UiThreadUtil.runOnUiThread {
+      // The policy does not affect the key; an invalid source has no file.
+      val request = resolve(source, CachePolicy.DEFAULT)
+      if (request == null) {
+        promise.resolve(null)
+        return@runOnUiThread
+      }
+      TurboImageLoaders.get(context).cachedFilePath(request) { promise.resolve(it) }
+    }
+  }
+
   // Runs on the JS thread; TurboImageLoaders is synchronised for it.
   override fun configureCache(maxDiskSize: Double, maxMemoryCost: Double): Boolean = TurboImageLoaders.configureCache(CacheSizes(maxDiskSize.toLong(), maxMemoryCost.toLong()))
 

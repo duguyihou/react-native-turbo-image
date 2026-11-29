@@ -240,6 +240,28 @@ public final class NukeImageLoader: NSObject, TIImageLoading, @unchecked Sendabl
 
   // MARK: - Cache management (TurboImageModule)
 
+  @objc(cachedFilePathForRequest:completion:)
+  public func cachedFilePath(
+    for request: TIImageRequest, completion: @escaping (String?) -> Void
+  ) {
+    // The key `removeCachedImage` removes, so the two agree.
+    let key = pipeline.cache.makeDataCacheKey(for: Self.keyOnlyRequest(request.cacheKey))
+    let dataCache = pipeline.configuration.dataCache as? DataCache
+    let completionBox = UncheckedSendable(completion)
+    Task {
+      var path: String?
+      if let dataCache {
+        // `DataCache` stages writes in memory and drains them later, so the
+        // file of an image that just loaded may not exist yet.
+        await dataCache.flush()
+        if let url = dataCache.url(for: key), FileManager.default.fileExists(atPath: url.path) {
+          path = url.path
+        }
+      }
+      await MainActor.run { completionBox.value(path) }
+    }
+  }
+
   @objc(imageSizeForRequest:completion:)
   public func imageSize(
     for request: TIImageRequest,

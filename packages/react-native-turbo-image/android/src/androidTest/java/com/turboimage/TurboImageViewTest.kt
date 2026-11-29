@@ -685,6 +685,8 @@ private class FakeLoader : ImageLoaderAdapter {
 
   override fun clearDiskCache(onDone: (Throwable?) -> Unit) = error("not used")
 
+  override fun cachedFilePath(request: ResolvedRequest, onDone: (String?) -> Unit) = error("not used")
+
   override fun memoryCachedDrawable(cacheKey: String, resources: Resources): Drawable? = null
 }
 

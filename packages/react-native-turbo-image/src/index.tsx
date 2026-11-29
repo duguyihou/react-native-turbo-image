@@ -526,6 +526,17 @@ export const TurboImage = Object.assign(TurboImageComponent, {
   // (Android only).
   dispose: (sources: CacheSource[]): Promise<void> =>
     nativeModule().dispose(sources.map(toNativeSource)),
+  /**
+   * The absolute path of the file the disk cache keeps for `source`, or
+   * null: never cached, evicted, or cached only under `memoryOnly`, `noCache`
+   * or `urlCache` (which keeps responses in an HTTP cache with no stable
+   * file). Never downloads; `prefetch` first to make sure the file exists.
+   * The file holds the downloaded bytes and has no image file extension.
+   * The cache can evict or replace it at any time, so read it soon, or copy
+   * it. Prefix `file://` for a URI.
+   */
+  getCachePath: (source: CacheSource): Promise<string | null> =>
+    nativeModule().getCachePath(toNativeSource(source)),
   clearMemoryCache: (): Promise<void> => nativeModule().clearMemoryCache(),
   clearDiskCache: (): Promise<void> => nativeModule().clearDiskCache(),
   /**

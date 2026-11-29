@@ -164,6 +164,18 @@ const { width, height } = await TurboImage.getSize({ uri: photoUrl });
 
 It loads the image into the caches like `prefetch`, but reads the size from the file's header rather than decoding it, so the view that shows it next loads from the disk. An SVG reports its canvas at the screen's pixel ratio. It rejects with `onFailure`'s codes.
 
+### The cached file, for other libraries
+
+`TurboImage.getCachePath(source)` resolves the absolute path of the file the disk cache keeps for an image, or `null`. Use it to hand an image TurboImage already downloaded to another library, such as react-native-skia, without downloading it again:
+
+```ts
+await TurboImage.prefetch([{ uri: photoUrl }]);
+const path = await TurboImage.getCachePath({ uri: photoUrl });
+const data = path ? await Skia.Data.fromURI(`file://${path}`) : null;
+```
+
+It never downloads, so `prefetch` first. It resolves `null` for an image that was never cached, was evicted, or was cached only under `memoryOnly`, `noCache` or `urlCache` (whose HTTP cache has no stable file). The file holds the downloaded bytes and has no image file extension. The cache can evict or replace it at any time, so read it soon, or copy it somewhere of your own.
+
 ### Cache sizes
 
 `TurboImage.configureCache` sizes the caches, in bytes, with expo-image's names. Call it once at startup, in your entry file, before the first image renders and before any other `TurboImage` call (`prefetch`, `getSize` and the rest build the caches too):

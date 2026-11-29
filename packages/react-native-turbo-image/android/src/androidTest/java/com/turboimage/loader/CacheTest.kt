@@ -1,5 +1,6 @@
 package com.turboimage.loader
 
+import android.graphics.BitmapFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import coil3.decode.DataSource
@@ -303,6 +304,56 @@ internal class CacheTest : AdapterTest() {
   fun sizesAreRefusedOnceTheAdapterExists() {
     onMain { TurboImageLoaders.get(context()) }
     assertFalse(onMain { TurboImageLoaders.configureCache(CacheSizes(maxDiskSize = 1)) })
+  }
+
+  // MARK: `getCachePath`: the keyed disk tier's file
+
+  /** The file is what was downloaded: it decodes to the 600×400 photo. */
+  @Test
+  fun aLoadedImagesCachePathIsTheDownloadedFile() {
+    val request = resolve(photo())
+    assertTrue(load(request).succeeded)
+
+    val path = cachedFilePath(request)
+
+    assertNotNull(path)
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(path, bounds)
+    assertEquals(PHOTO_WIDTH to PHOTO_HEIGHT, bounds.outWidth to bounds.outHeight)
+  }
+
+  /** A prefetch caches to disk only, so it is the usual way to get a path. */
+  @Test
+  fun aPrefetchedImageHasACachePath() {
+    val request = resolve(photo())
+    assertTrue(prefetch(request))
+
+    assertNotNull(cachedFilePath(request))
+  }
+
+  @Test
+  fun onlyTheKeyedDiskTierHasACachePath() {
+    assertNull("never loaded", cachedFilePath(resolve(photo())))
+
+    val memoryOnly = resolve(photo(), CachePolicy.MEMORY_ONLY)
+    assertTrue(load(memoryOnly).succeeded)
+    assertNull("memoryOnly", cachedFilePath(memoryOnly))
+
+    // Stored, but in the HTTP tier, under the URL.
+    val urlCache = resolve(photo("cache/fresh"), CachePolicy.URL_CACHE)
+    assertTrue(load(urlCache).succeeded)
+    assertTrue("cached in the HTTP tier", isCached(urlCache.url))
+    assertNull("urlCache", cachedFilePath(urlCache))
+  }
+
+  @Test
+  fun aDisposedImageHasNoCachePath() {
+    val request = resolve(photo())
+    assertTrue(load(request).succeeded)
+
+    remove(request)
+
+    assertNull(cachedFilePath(request))
   }
 
   private fun context() = InstrumentationRegistry.getInstrumentation().targetContext

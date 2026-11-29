@@ -141,6 +141,10 @@ static NSString *const kTestHost = @"images.example.com";
 }
 - (void)removeCachedImageForRequest:(TIImageRequest *)request {
 }
+- (void)cachedFilePathForRequest:(TIImageRequest *)request
+                      completion:(void (^)(NSString *))completion {
+  completion(nil);
+}
 - (void)clearMemoryCache {
 }
 - (void)clearDiskCache {
