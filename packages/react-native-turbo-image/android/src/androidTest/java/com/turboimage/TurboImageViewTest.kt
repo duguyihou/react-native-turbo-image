@@ -15,6 +15,7 @@ import com.turboimage.core.ImageRequest
 import com.turboimage.core.LoadErrorCode
 import com.turboimage.core.Processing
 import com.turboimage.core.ResolvedRequest
+import com.turboimage.loader.CacheType
 import com.turboimage.loader.ImageLoaderAdapter
 import com.turboimage.loader.LoadHandle
 import org.junit.After
@@ -183,7 +184,7 @@ class TurboImageViewTest {
 
     // A callback after cancel (a seam violation) must be ignored.
     events.clear()
-    upgrade.listener.onSuccess(600, 400, false)
+    upgrade.listener.onSuccess(600, 400, false, CacheType.NONE)
     assertEquals(emptyList<String>(), eventNames())
   }
 
@@ -338,6 +339,21 @@ class TurboImageViewTest {
     loader.loads.single().succeed(300, 200)
 
     assertEquals(emptyList<String>(), eventNames())
+  }
+
+  /** What the adapter reports reaches JS as `onSuccess`'s fields. */
+  @Test
+  fun onSuccessCarriesTheSizeSourceCacheTypeAndAnimation() = onMain {
+    resize(300, 200)
+    setSource(URL)
+    loader.loads.single().succeed(300, 200, animated = true, cacheType = CacheType.DISK)
+
+    val success = events.single { it.first == "topSuccess" }.second
+    assertEquals(300.0, success.getDouble("width"), 0.0)
+    assertEquals(200.0, success.getDouble("height"), 0.0)
+    assertEquals(URL, success.getString("source"))
+    assertEquals("disk", success.getString("cacheType"))
+    assertTrue(success.getBoolean("animated"))
   }
 
   @Test
@@ -629,10 +645,10 @@ private class FakeLoader : ImageLoaderAdapter {
   ) {
     var cancelled = false
 
-    fun succeed(width: Int, height: Int, animated: Boolean = false) {
+    fun succeed(width: Int, height: Int, animated: Boolean = false, cacheType: CacheType = CacheType.NONE) {
       check(!cancelled) { "a cancelled load cannot succeed" }
       target.setImageDrawable(SizedDrawable(width, height))
-      listener.onSuccess(width, height, animated)
+      listener.onSuccess(width, height, animated, cacheType)
     }
 
     fun fail(code: LoadErrorCode = LoadErrorCode.NETWORK) {

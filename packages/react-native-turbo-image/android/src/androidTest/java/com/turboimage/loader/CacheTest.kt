@@ -306,6 +306,32 @@ internal class CacheTest : AdapterTest() {
     assertFalse(onMain { TurboImageLoaders.configureCache(CacheSizes(maxDiskSize = 1)) })
   }
 
+  // MARK: `onSuccess`'s `cacheType`
+
+  @Test
+  fun cacheTypeSaysWhichCacheServedTheImage() {
+    val request = resolve(photo())
+
+    assertEquals("downloaded", CacheType.NONE, load(request).cacheType)
+    assertEquals("memory hit", CacheType.MEMORY, load(request).cacheType)
+    clearMemoryCache()
+    assertEquals("from the disk cache", CacheType.DISK, load(request).cacheType)
+  }
+
+  /** Only TurboImage's own disk cache is `disk`, as on iOS. */
+  @Test
+  fun aUrlCacheHitIsNotTheDiskCache() {
+    val request = resolve(photo("cache/fresh"), CachePolicy.URL_CACHE)
+    assertTrue(load(request).succeeded)
+    clearMemoryCache()
+
+    val again = load(request)
+
+    assertTrue(again.succeeded)
+    assertEquals("max-age=3600: not fetched again", 1, requestsReceived(request.url))
+    assertEquals(CacheType.NONE, again.cacheType)
+  }
+
   // MARK: `getCachePath`: the keyed disk tier's file
 
   /** The file is what was downloaded: it decodes to the 600×400 photo. */

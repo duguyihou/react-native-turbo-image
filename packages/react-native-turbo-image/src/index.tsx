@@ -12,13 +12,12 @@ import type {
   NativeProps,
   NativeSource,
   ProgressEvent,
-  SuccessEvent,
+  SuccessEvent as NativeSuccessEvent,
 } from './TurboImageViewNativeComponent';
 
 export type {
   NativePlaceholder as Placeholder,
   ProgressEvent,
-  SuccessEvent,
 } from './TurboImageViewNativeComponent';
 
 // The values native sends. Codegen types them as plain strings, so they are
@@ -31,7 +30,15 @@ export type LoadErrorCode =
   | 'http'
   | 'decode'
   | 'unknown';
+/**
+ * `onSuccess`'s `cacheType`: which cache served the image. `'none'` when it
+ * was downloaded, or read from a local file, a bundled asset or a data URI.
+ */
+export type CacheType = 'memory' | 'disk' | 'none';
 export type StartEvent = Readonly<{ state: 'running' }>;
+export type SuccessEvent = Readonly<
+  Omit<NativeSuccessEvent, 'cacheType'> & { cacheType: CacheType }
+>;
 export type FailureEvent = Readonly<Omit<NativeFailureEvent, 'code'> & { code: LoadErrorCode }>;
 export type CompletionEvent = Readonly<{ state: 'completed' | 'cancelled' }>;
 
@@ -212,10 +219,12 @@ export type TurboImageProps = Omit<
   | 'progressEnabled'
   | 'loadEventMask'
   | 'onStart'
+  | 'onSuccess'
   | 'onFailure'
   | 'onCompletion'
 > & {
   onStart?: CodegenTypes.DirectEventHandler<StartEvent>;
+  onSuccess?: CodegenTypes.DirectEventHandler<SuccessEvent>;
   onFailure?: CodegenTypes.DirectEventHandler<FailureEvent>;
   onCompletion?: CodegenTypes.DirectEventHandler<CompletionEvent>;
   /** The outermost native view (the one with `style`), so measuring it gives the image's frame. */
