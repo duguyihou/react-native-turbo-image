@@ -27,8 +27,7 @@ assert_fresh_build "${newest_artifact}" ios "${app}.sources-sha256"
 
 # shellcheck source=./fixture-server.sh source-path=SCRIPTDIR
 source "${script_dir}/fixture-server.sh"
-log_pid=""
-trap 'kill ${log_pid} ${fixture_server_pid} 2> /dev/null || true' EXIT
+trap 'kill ${fixture_server_pid} 2> /dev/null || true' EXIT
 start_fixture_server
 
 # Default to the first available iPhone simulator.
@@ -44,11 +43,12 @@ xcrun simctl bootstatus "${udid}" -b > /dev/null
 xcrun simctl uninstall "${udid}" "${bundle_id}" 2> /dev/null || true
 xcrun simctl install "${udid}" "${app}"
 
-log_file="$(mktemp "${v2_root}/tmp-smoke-ios.XXXXXX")"
-trap 'kill ${log_pid} ${fixture_server_pid} 2> /dev/null || true; rm -f "${log_file}"' EXIT
-xcrun simctl spawn "${udid}" log stream --style compact \
-  --predicate 'eventMessage CONTAINS "TURBOIMAGE_SMOKE"' > "${log_file}" 2>&1 &
-log_pid=$!
+# Read the log from the launch on with `log show`, not `log stream`: a
+# stream started in the background attaches some time later, and an app that
+# reports within a second (warm caches) finished before it, so the run failed
+# with the passing line sitting in the device log. Seconds resolution: the
+# reinstall above ends any earlier run's process first.
+launched_at="$(date '+%Y-%m-%d %H:%M:%S')"
 
 # The app opens on its Home screen; this launch argument opens the smoke test
 # instead (App.tsx reads it through RN's Settings, i.e. NSUserDefaults).
@@ -57,7 +57,9 @@ xcrun simctl launch "${udid}" "${bundle_id}" -launchURL "turboimageexample://smo
 
 line=""
 for ((elapsed = 0; elapsed < timeout_s; elapsed += 2)); do
-  line="$(grep -o 'TURBOIMAGE_SMOKE .*' "${log_file}" || true)"
+  line="$(xcrun simctl spawn "${udid}" log show --style compact --start "${launched_at}" \
+    --predicate 'eventMessage CONTAINS "TURBOIMAGE_SMOKE"' 2> /dev/null \
+    | grep -o -m1 'TURBOIMAGE_SMOKE .*' || true)"
   if [[ -n "${line}" ]]; then
     break
   fi
