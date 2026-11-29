@@ -3,6 +3,7 @@ package com.turboimage.loader
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.drawable.Animatable
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.media.ExifInterface
@@ -66,6 +67,47 @@ internal class LoadingTest : AdapterTest() {
       assertTrue(path, outcome.animated)
     }
     assertFalse("a still", load(resolve(photo())).animated)
+  }
+
+  /**
+   * A GIF prefetched around a view's load still plays in the view (#380:
+   * on 1.x it showed a still when a list prefetched its own GIFs).
+   */
+  @Test
+  fun aGifPrefetchedAroundAViewsLoadStillPlays() {
+    fun assertPlays(order: String, outcome: Outcome) {
+      assertTrue(order, outcome.succeeded && outcome.animated)
+      val drawable = onMain { outcome.view.drawable }
+      assertTrue("$order: $drawable", drawable is Animatable && onMain { drawable.isRunning })
+    }
+
+    // Prefetched to the end, then shown.
+    val before = resolve(fixture("anim.gif"))
+    assertTrue(prefetch(before))
+    assertPlays("prefetch, then view", load(before))
+
+    // Prefetch first, the view while it is in flight (one download, coalesced).
+    val prefetchFirst = resolve(fixture("anim.gif"))
+    val prefetched = CountDownLatch(1)
+    onMain { adapter.prefetch(prefetchFirst) { prefetched.countDown() } }
+    assertPlays("prefetch in flight, then view", loadInto(addView(), prefetchFirst))
+    assertTrue(prefetched.await(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+
+    // The view first, the prefetch while it is in flight.
+    val viewFirst = resolve(fixture("anim.gif"))
+    val pending = start(addView(), viewFirst)
+    assertTrue(prefetch(viewFirst))
+    assertTrue(pending.await())
+    assertPlays("view in flight, then prefetch", pending.outcome())
+
+    // No disk tier: the prefetch decodes in memory. Coil keeps no animated
+    // image there (its drawable is not shareable), so the view downloads it
+    // again; it must still play.
+    // TODO: a memoryOnly prefetch of an animated image keeps nothing on
+    // Android (SESSION.md).
+    val memoryOnly = resolve(fixture("anim.gif"), CachePolicy.MEMORY_ONLY, allowDownscaling = false)
+    assertTrue(prefetch(memoryOnly))
+    assertPlays("memoryOnly prefetch, then a full-size view", load(memoryOnly))
   }
 
   /** `loadPlaceholder` returns a view-sized image; the view decides whether to show it. */
