@@ -170,63 +170,78 @@ enum SVGArcSpelling {
   }
 
   /// `path` with one space between all its numbers and flags, or nil if it
-  /// does not parse (left for CoreSVG to judge as it is).
+  /// does not parse (left for CoreSVG to judge as it is). Path syntax is
+  /// ASCII, so this walks bytes: a `Character` walk took as long as CoreSVG's
+  /// whole decode on a 250 KB path.
   static func separated(path: String) -> String? {
-    var tokens: [Substring] = []
-    var command: Character = " "
+    let bytes = Array(path.utf8)
+    var out: [UInt8] = []
+    out.reserveCapacity(bytes.count + bytes.count / 4)
+    func emit(_ token: ArraySlice<UInt8>) {
+      if !out.isEmpty { out.append(UInt8(ascii: " ")) }
+      out.append(contentsOf: token)
+    }
+    var isArc = false
     // Index in the current command's arguments; an arc's are 7 per segment,
     // repeated without the letter, and its 4th and 5th are one-digit flags.
     var argument = 0
-    var index = path.startIndex
-    while index < path.endIndex {
-      let character = path[index]
-      if character == " " || character == "," || character == "\t" || character == "\n"
-        || character == "\r"
-      {
-        index = path.index(after: index)
-      } else if character.isLetter && character != "e" && character != "E" {
-        command = character
+    var index = 0
+    while index < bytes.count {
+      let byte = bytes[index]
+      switch byte {
+      case UInt8(ascii: " "), UInt8(ascii: ","), UInt8(ascii: "\t"), UInt8(ascii: "\n"),
+        UInt8(ascii: "\r"):
+        index += 1
+      case UInt8(ascii: "e"), UInt8(ascii: "E"):
+        return nil  // an exponent with no number before it
+      case UInt8(ascii: "a")...UInt8(ascii: "z"), UInt8(ascii: "A")...UInt8(ascii: "Z"):
+        isArc = byte == UInt8(ascii: "a") || byte == UInt8(ascii: "A")
         argument = 0
-        tokens.append(path[index...index])
-        index = path.index(after: index)
-      } else if (command == "a" || command == "A") && (argument % 7 == 3 || argument % 7 == 4) {
-        guard character == "0" || character == "1" else { return nil }
-        tokens.append(path[index...index])
-        index = path.index(after: index)
-        argument += 1
-      } else {
-        guard let end = numberEnd(in: path, from: index) else { return nil }
-        tokens.append(path[index..<end])
-        index = end
+        emit(bytes[index...index])
+        index += 1
+      default:
+        if isArc && (argument % 7 == 3 || argument % 7 == 4) {
+          guard byte == UInt8(ascii: "0") || byte == UInt8(ascii: "1") else { return nil }
+          emit(bytes[index...index])
+          index += 1
+        } else {
+          guard let end = numberEnd(in: bytes, from: index) else { return nil }
+          emit(bytes[index..<end])
+          index = end
+        }
         argument += 1
       }
     }
-    return tokens.joined(separator: " ")
+    return String(decoding: out, as: UTF8.self)
   }
 
   /// The end of the number starting at `start`: sign, digits, one point,
   /// exponent. nil if no digit is there.
-  private static func numberEnd(in path: String, from start: String.Index) -> String.Index? {
+  private static func numberEnd(in bytes: [UInt8], from start: Int) -> Int? {
     var index = start
-    func skip(_ allowed: (Character) -> Bool) -> Bool {
+    func isDigit(_ at: Int) -> Bool {
+      at < bytes.count && bytes[at] >= UInt8(ascii: "0") && bytes[at] <= UInt8(ascii: "9")
+    }
+    func skipDigits() -> Bool {
       let before = index
-      while index < path.endIndex, allowed(path[index]) { index = path.index(after: index) }
+      while isDigit(index) { index += 1 }
       return index != before
     }
-    if path[index] == "+" || path[index] == "-" { index = path.index(after: index) }
-    var digits = skip { $0.isASCII && $0.isNumber }
-    if index < path.endIndex, path[index] == "." {
-      index = path.index(after: index)
-      digits = skip { $0.isASCII && $0.isNumber } || digits
+    if bytes[index] == UInt8(ascii: "+") || bytes[index] == UInt8(ascii: "-") { index += 1 }
+    var digits = skipDigits()
+    if index < bytes.count, bytes[index] == UInt8(ascii: ".") {
+      index += 1
+      digits = skipDigits() || digits
     }
     guard digits else { return nil }
-    if index < path.endIndex, path[index] == "e" || path[index] == "E" {
+    if index < bytes.count, bytes[index] == UInt8(ascii: "e") || bytes[index] == UInt8(ascii: "E") {
       let exponent = index
-      index = path.index(after: index)
-      if index < path.endIndex, path[index] == "+" || path[index] == "-" {
-        index = path.index(after: index)
+      index += 1
+      if index < bytes.count, bytes[index] == UInt8(ascii: "+") || bytes[index] == UInt8(ascii: "-")
+      {
+        index += 1
       }
-      if !skip({ $0.isASCII && $0.isNumber }) { index = exponent }
+      if !skipDigits() { index = exponent }
     }
     return index
   }
