@@ -2,6 +2,7 @@ package com.turboimage.loader
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Rect
 import android.graphics.drawable.Animatable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.DrawableWrapper
@@ -162,7 +163,7 @@ internal class KeepCurrentImageTarget(view: ImageView) : ImageViewTarget(view) {
   override var drawable: Drawable?
     get() = super.drawable
     set(value) {
-      super.drawable = if (value is CrossfadeDrawable) SizedAsItsEnd(value) else value
+      super.drawable = if (value is CrossfadeDrawable) SizedAsItsEnd(value, view) else value
     }
 }
 
@@ -177,13 +178,32 @@ internal class KeepCurrentImageTarget(view: ImageView) : ImageViewTarget(view) {
  * fade inherited the box. Sized as its end, the new image is placed exactly;
  * the old one is fitted or cropped into that box (Coil's `scale`) for the
  * length of the fade only.
+ *
+ * [view] is read for its scale type only: see [onBoundsChange].
  */
-private class SizedAsItsEnd(private val crossfade: CrossfadeDrawable) :
+private class SizedAsItsEnd(private val crossfade: CrossfadeDrawable, private val view: ImageView) :
   DrawableWrapper(crossfade),
   Animatable {
   override fun getIntrinsicWidth() = crossfade.end?.intrinsicWidth ?: -1
 
   override fun getIntrinsicHeight() = crossfade.end?.intrinsicHeight ?: -1
+
+  /**
+   * Under `stretch` (`FIT_XY`) both images fill the view (#414).
+   * `CrossfadeDrawable` keeps each image's aspect ratio inside its bounds,
+   * also after the fade, which under `FIT_XY` are the whole view: the new
+   * image stayed cropped as under `cover` until a memory hit set it without
+   * a fade, and the one faded from jumped from stretched to cropped. Under
+   * every other mode Coil's placement stands; the scale type is read here,
+   * not at construction, because changing it re-sets the bounds.
+   */
+  override fun onBoundsChange(bounds: Rect) {
+    super.onBoundsChange(bounds)
+    if (view.scaleType == ImageView.ScaleType.FIT_XY) {
+      crossfade.start?.bounds = bounds
+      crossfade.end?.bounds = bounds
+    }
+  }
 
   // Coil starts the fade (and an animated end) through `Animatable`.
   override fun start() = crossfade.start()
