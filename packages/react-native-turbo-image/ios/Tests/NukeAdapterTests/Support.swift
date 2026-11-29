@@ -159,14 +159,19 @@ enum Fixture {
 
   /// A 120×80 SVG, the smoke suite's logo.
   static func svg() throws -> URL {
-    let url = temporaryFile("svg")
-    let text = """
+    try svg(
+      """
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80">
         <rect width="120" height="80" fill="#182038"/>
         <circle cx="40" cy="40" r="24" fill="#e63946"/>
       </svg>
-      """
-    try Data(text.utf8).write(to: url)
+      """)
+  }
+
+  /// An SVG file holding `markup`.
+  static func svg(_ markup: String) throws -> URL {
+    let url = temporaryFile("svg")
+    try Data(markup.utf8).write(to: url)
     return url
   }
 
