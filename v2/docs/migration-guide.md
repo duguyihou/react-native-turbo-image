@@ -273,15 +273,7 @@ Nothing here needs a code change to compile, but each can change what your app d
 
 ### Jest
 
-The package ships its TypeScript source, which React Native's Jest preset does not compile for packages under `node_modules` (`transformIgnorePatterns`). Add it to the exception in your Jest config:
-
-```js
-transformIgnorePatterns: [
-  'node_modules/(?!((jest-)?react-native|@react-native(-community)?|react-native-turbo-image)/)',
-],
-```
-
-`<TurboImage>` then renders in tests without a mock, as in 1.x. The statics (`prefetch`, `getSize` and the rest) need the native module, so mock `react-native-turbo-image` in tests that call them.
+`<TurboImage>` renders in tests with React Native's Jest preset alone, without a mock or a `transformIgnorePatterns` exception, as in 1.x: Jest loads the package's compiled CommonJS (`main`), while Metro builds from its TypeScript source (the `react-native` field). The statics (`prefetch`, `getSize` and the rest) need the native module, so mock `react-native-turbo-image` in tests that call them.
 
 ## 5. SVG on iOS and App Review
 
@@ -303,5 +295,4 @@ Android uses `coil-svg` and has no such concern.
 - [ ] Zoomable or growing images set `allowDownscaling={false}`
 - [ ] `format` and `isProgressiveImageRenderingEnabled` removed
 - [ ] No development warnings about deprecated props (`rounded`, `indicator`, `placeholder.memoryCacheKey`)
-- [ ] Jest's `transformIgnorePatterns` lets `react-native-turbo-image` through, if your app has Jest tests
 - [ ] You have decided whether SVG through CoreSVG is acceptable on iOS

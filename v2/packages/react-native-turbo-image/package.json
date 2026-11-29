@@ -25,17 +25,9 @@
     "!**/__tests__",
     "!ios/Tests"
   ],
-  "main": "src/index.tsx",
+  "main": "lib/commonjs/index.js",
   "types": "lib/typescript/index.d.ts",
   "react-native": "src/index.tsx",
-  "exports": {
-    ".": {
-      "source": "./src/index.tsx",
-      "types": "./lib/typescript/index.d.ts",
-      "default": "./src/index.tsx"
-    },
-    "./package.json": "./package.json"
-  },
   "publishConfig": {
     "access": "public",
     "tag": "next"
@@ -43,7 +35,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build:types": "tsc -p tsconfig.build.json",
-    "prepack": "bun run build:types && bash ../../scripts/check-pack.sh",
+    "build:commonjs": "rm -rf lib/commonjs && tsc -p tsconfig.commonjs.json",
+    "prepack": "bun run build:types && bun run build:commonjs && bash ../../scripts/check-pack.sh",
     "test": "jest",
     "test:core": "cmake -S cpp -B build/core -DTURBOIMAGE_BUILD_TESTS=ON -DTURBOIMAGE_WARNINGS_AS_ERRORS=ON && cmake --build build/core -j && ctest --test-dir build/core --output-on-failure",
     "test:ios": "bash ../../scripts/test-ios-adapter.sh",

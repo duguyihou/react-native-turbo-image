@@ -36,8 +36,9 @@ if [[ "${vendored_version}" != "${NUKE_VERSION}" ]]; then
 fi
 
 # npm only packs LICENSE/README from the package dir; the .d.ts is what
-# `types` points at (built by `prepack` just before this).
-for file in LICENSE README.md lib/typescript/index.d.ts; do
+# `types` points at and the .js what `main` does (both built by `prepack`
+# just before this).
+for file in LICENSE README.md lib/typescript/index.d.ts lib/commonjs/index.js; do
   if [[ ! -f "${pkg}/${file}" ]]; then
     echo "check-pack: ${file} is missing from the package directory." >&2
     exit 1

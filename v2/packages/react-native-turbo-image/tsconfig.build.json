@@ -1,8 +1,7 @@
 {
-  // Declarations only, for the published package (`prepack`). Metro compiles
-  // the TypeScript in `src` itself, so no JavaScript is built; without these
-  // files an app's `tsc` would type-check our source under the app's own
-  // compiler options.
+  // Declarations only, for the published package (`prepack`); the JavaScript
+  // for Jest is tsconfig.commonjs.json's. Without these files an app's `tsc`
+  // would type-check our source under the app's own compiler options.
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "noEmit": false,
