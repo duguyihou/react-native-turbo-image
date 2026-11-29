@@ -1,2 +1,5 @@
-# v2: format with oxfmt (formatting only)
-0c3d358412272f6955e8052610708eb204d91322
+# Formatting-only commits, skipped by `git blame` (git config blame.ignoreRevsFile
+# .git-blame-ignore-revs; GitHub reads this file itself).
+
+# chore: format the native sources and check it in CI (#458)
+368bbe49a7fb1fb1015a762d355e4e2e12bd79e5
