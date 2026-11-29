@@ -39,27 +39,30 @@ re-run `pod install`: iOS Codegen runs there, not during the Xcode build.
 Run the app with `cd apps/example && npx react-native start`, then launch it
 from Xcode or Android Studio, or with `npx react-native run-ios` / `run-android`.
 
-## Releasing a pre-release
+## Releasing
 
-`.github/workflows/v2-publish.yml` publishes to npm under the `next` dist-tag,
-so `npm install react-native-turbo-image` keeps giving 1.x.
+`.github/workflows/v2-publish.yml` publishes a pre-release (such as
+`2.0.0-beta.2`) under npm's `next` dist-tag, and a stable version (such as
+`2.0.0`) under `latest`, which is what `npm install react-native-turbo-image`
+installs.
 
-1. Set the version in `packages/react-native-turbo-image/package.json`
-   (a pre-release, such as `2.0.0-beta.1`; the workflow refuses a stable one)
-   and get that commit through `v2 CI` (push it to the pull request).
+1. Set the version in `packages/react-native-turbo-image/package.json` and get
+   that commit through `v2 CI` (push it to the pull request).
 2. Tag it and push the tag:
 
    ```sh
-   git tag v2.0.0-beta.1 && git push origin v2.0.0-beta.1
+   git tag v2.0.0-beta.2 && git push origin v2.0.0-beta.2
    ```
 
 The workflow checks the tag against `package.json` and that `v2 CI` passed on
 the commit, builds the Nuke frameworks, and publishes with npm's trusted
 publishing, which adds a provenance attestation. It then creates a GitHub
-pre-release for the tag, with notes GitHub writes from the pull requests
-merged since the previous `v2.*` tag, so pull request titles are the
-changelog. To rehearse, run the workflow by hand from the Actions tab: that
-is a dry run unless told otherwise.
+release for the tag, with notes GitHub writes from the pull requests merged
+since the previous `v2.*` tag, so pull request titles are the changelog. A
+pre-release gets a GitHub pre-release. A stable version gets a full release,
+marked latest, with notes since the previous stable `v2.*` tag. To rehearse,
+run the workflow by hand from the Actions tab: that is a dry run unless told
+otherwise.
 
 One-time setup on npmjs.com: react-native-turbo-image → Settings → Trusted
 publisher → GitHub Actions, repository `duguyihou/react-native-turbo-image`,

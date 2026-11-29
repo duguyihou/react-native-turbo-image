@@ -67,7 +67,7 @@ builds, and the CI matrix.
 **Phase 3 status: done (2026-11-29).** The `1.x` branch starts at `96d35a0`, `main` just before the 2.0 merge, and 1.x releases (from 1.24.4) are published from it. The dated documents under `docs/audit/` and the RFC keep their `v2/` paths: they describe the repository as it was.
 
 ### Phase 4: release
-- `2.0.0-beta.N` on npm under the `next` tag, published by `.github/workflows/v2-publish.yml` on a `v2.*` tag (trusted publishing with provenance; pre-releases only; requires a green `v2 CI` run on the commit). The tarball includes `ios/vendor/TINuke.xcframework` and `TINukeUI.xcframework` (Nuke and NukeUI, renamed; ADR 0006), built from the pinned tag; the `prepack` hook (`check-pack.sh`) fails if the vendored version doesn't match.
+- `2.0.0-beta.N` on npm under the `next` tag, published by `.github/workflows/v2-publish.yml` on a `v2.*` tag (trusted publishing with provenance; requires a green `v2 CI` run on the commit; a stable version goes to `latest`). The tarball includes `ios/vendor/TINuke.xcframework` and `TINukeUI.xcframework` (Nuke and NukeUI, renamed; ADR 0006), built from the pinned tag; the `prepack` hook (`check-pack.sh`) fails if the vendored version doesn't match.
 - Publish a migration guide for app developers (drafted: [`migration-guide.md`](migration-guide.md)):
   - Requirements: New Architecture, RN ≥ 0.88, **Kotlin ≥ 2.3**, iOS 16.0 (Nuke 14).
   - Prop renames and the `cachePolicy` mapping.
