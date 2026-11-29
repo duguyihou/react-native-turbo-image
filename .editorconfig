@@ -13,3 +13,10 @@ end_of_line = lf
 charset = utf-8
 trim_trailing_whitespace = true
 insert_final_newline = true
+
+# ktlint (scripts/format-native.sh). intellij_idea is the built-in style
+# closest to the Kotlin as first formatted: it changed ~9% of lines, against
+# ~16% for android_studio and ~28% for ktlint_official; no line limit, as
+# each of those limits raised it.
+[*.{kt,kts}]
+ktlint_code_style = intellij_idea
