@@ -205,6 +205,25 @@ RCT_EXPORT_MODULE(TurboImageModule)
                       maxMemoryCost:static_cast<NSInteger>(maxMemoryCost)]);
 }
 
+- (void)getCachePath:(NSDictionary *)source
+             resolve:(RCTPromiseResolveBlock)resolve
+              reject:(RCTPromiseRejectBlock)reject {
+  id<TIImageLoading> loader = TIImageLoaderRegistry.sharedLoader;
+  // Policy doesn't affect the key; an invalid source has no file.
+  const auto built =
+      TIMakeImageRequest(coreRequest(sourceFields(source), turboimage::CachePolicy::Default));
+  // NSNull, not nil: a TurboModule resolves nil as `undefined`, and the
+  // spec promises `null`.
+  if (loader == nil || built.request == nil) {
+    resolve([NSNull null]);
+    return;
+  }
+  [loader cachedFilePathForRequest:built.request
+                        completion:^(NSString *path) {
+                          resolve(path ?: [NSNull null]);
+                        }];
+}
+
 - (void)dispose:(NSArray *)sources
         resolve:(RCTPromiseResolveBlock)resolve
          reject:(RCTPromiseRejectBlock)reject {

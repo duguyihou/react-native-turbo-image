@@ -36,6 +36,7 @@ jest.mock('../NativeTurboImageModule', () => ({
     clearMemoryCache: jest.fn(() => Promise.resolve()),
     clearDiskCache: jest.fn(() => Promise.resolve()),
     getSize: jest.fn(() => Promise.resolve({ width: 640, height: 480 })),
+    getCachePath: jest.fn(() => Promise.resolve('/caches/image')),
     configureCache: jest.fn(() => true),
   },
 }));
@@ -725,6 +726,13 @@ describe('cache statics', () => {
     module.configureCache.mockReturnValueOnce(false);
     expect(TurboImage.configureCache({ maxDiskSize: 1 })).toBe(false);
     expect(warn).toHaveBeenCalledWith(expect.stringMatching(/caches already exist/));
+  });
+
+  it('getCachePath normalises the source and passes the path through', async () => {
+    await expect(TurboImage.getCachePath({ uri: AVATAR.uri, cacheKey: 'user-42' })).resolves.toBe(
+      '/caches/image'
+    );
+    expect(module.getCachePath).toHaveBeenCalledWith({ uri: AVATAR.uri, cacheKey: 'user-42' });
   });
 
   it('dispose normalises sources', async () => {

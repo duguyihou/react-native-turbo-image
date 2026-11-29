@@ -20,6 +20,8 @@ export interface Spec extends TurboModule {
     source: CodegenTypes.UnsafeObject,
     cachePolicy: string
   ): Promise<CodegenTypes.UnsafeObject>;
+  // The disk cache's file for the source's key, or null. Never downloads.
+  getCachePath(source: CodegenTypes.UnsafeObject): Promise<string | null>;
   // Bytes; 0 keeps the default. False if the caches already exist.
   // Synchronous so it applies before the first image.
   configureCache(maxDiskSize: CodegenTypes.Double, maxMemoryCost: CodegenTypes.Double): boolean;

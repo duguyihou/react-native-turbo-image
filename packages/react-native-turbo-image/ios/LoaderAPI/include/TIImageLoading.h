@@ -71,6 +71,13 @@ typedef void (^TIImageLoadProgress)(int64_t completed, int64_t total);
 /// Memory-only lookup for the `memoryCacheKey` placeholder. Main thread, cheap.
 - (nullable UIImage *)memoryCachedImageForKey:(NSString *)cacheKey;
 
+/// `TurboImage.getCachePath`: the absolute path of the file the disk cache
+/// keeps for `cacheKey`, or nil if it has none. The keyed tier only: the
+/// `urlCache` policy's HTTP cache is not searched. Waits for staged disk
+/// writes, so an image that just loaded is found. `completion` once on main.
+- (void)cachedFilePathForRequest:(TIImageRequest *)request
+                      completion:(void (^)(NSString *_Nullable path))completion;
+
 /// `TurboImage.getSize`: caches like `prefetchRequest:`, then reports the
 /// oriented pixel size (from the header, not a decode) or the error.
 /// `completion` once on main, never after cancel.

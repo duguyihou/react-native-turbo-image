@@ -111,6 +111,7 @@ type Scenario = {
     | 'prefetch'
     | 'prefetchInvalid'
     | 'getSize'
+    | 'cachePath'
     | 'configureCache'
     | 'cookie'
     | 'dispose'
@@ -260,6 +261,17 @@ const SCENARIOS: Scenario[] = [
     kind: 'getSize',
   },
   {
+    // Loaded from `file://<path>`, so the file must be the whole image.
+    id: 'cachePath',
+    title: 'TurboImage.getCachePath gives the prefetched file (null if never cached)',
+    source: { uri: photo('cache-path') },
+    cachePolicy: 'noCache',
+    expect: 'load',
+    expectSize: { width: 600, height: 400 },
+    allowDownscaling: false,
+    kind: 'cachePath',
+  },
+  {
     // The placeholder's load is silent: one start, success and completion.
     id: 'imagePlaceholder',
     title: 'an image placeholder ({ uri }) while a slow image loads',
@@ -320,6 +332,7 @@ const SCENARIOS: Scenario[] = [
       'plainAfterProcessed',
       'disposeEvictsVariants',
       'fullSize',
+      'cachePath',
     ],
     kind: 'clearCaches',
   },
@@ -1051,6 +1064,29 @@ const GetSizeProbe = (p: { scenario: Scenario; settle: Settle }) => (
   />
 );
 
+// Prefetches, then shows the cache's own file through a view.
+function CachePathProbe({ scenario, settle }: { scenario: Scenario; settle: Settle }) {
+  const [path, setPath] = useState<string | null>(null);
+  useEffect(() => {
+    (async () => {
+      const unknown = await TurboImage.getCachePath({ uri: photo('cache-path-never-loaded') });
+      if (unknown !== null) throw new Error(`a never-loaded image has a path: ${unknown}`);
+      if (!(await TurboImage.prefetch([scenario.source]))) throw new Error('prefetch failed');
+      const cached = await TurboImage.getCachePath(scenario.source);
+      if (cached === null) throw new Error('no path after prefetch');
+      setPath(cached);
+    })().catch((e) => settle(scenario.id, false, 'error', String(e)));
+    // Run once per mount.
+    // oxlint-disable-next-line react/exhaustive-deps
+  }, []);
+  if (path === null) {
+    return <View style={styles.image} />;
+  }
+  return (
+    <PlainImage scenario={{ ...scenario, source: { uri: `file://${path}` } }} settle={settle} />
+  );
+}
+
 const CookieProbe = (p: { scenario: Scenario; settle: Settle }) => (
   <CacheThenView
     {...p}
@@ -1154,6 +1190,7 @@ const PROBES = {
   prefetch: PrefetchProbe,
   prefetchInvalid: PrefetchInvalidProbe,
   getSize: GetSizeProbe,
+  cachePath: CachePathProbe,
   configureCache: ConfigureCacheProbe,
   dispose: DisposeProbe,
   cookie: CookieProbe,

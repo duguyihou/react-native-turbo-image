@@ -53,6 +53,8 @@ Cache management:
 ```ts
 // Downloads into the disk cache; views decode it at their own size:
 await TurboImage.prefetch([{ uri: 'https://example.com/photo.jpg' }]);
+// The cached file, for other libraries (null if it isn't on disk):
+const path = await TurboImage.getCachePath({ uri: 'https://example.com/photo.jpg' });
 await TurboImage.dispose([{ uri: 'https://example.com/photo.jpg' }]);
 await TurboImage.clearMemoryCache();
 await TurboImage.clearDiskCache();

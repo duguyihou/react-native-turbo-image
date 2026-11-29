@@ -231,6 +231,20 @@ internal abstract class AdapterTest {
 
   protected fun clearMemoryCache() = onMain { adapter.clearMemoryCache() }
 
+  /** `TurboImage.getCachePath`: waits for the disk lookup. */
+  protected fun cachedFilePath(request: ResolvedRequest): String? {
+    val done = CountDownLatch(1)
+    var path: String? = null
+    onMain {
+      adapter.cachedFilePath(request) {
+        path = it
+        done.countDown()
+      }
+    }
+    assertTrue("The cache path lookup did not complete", done.await(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+    return path
+  }
+
   /** The `memoryCacheKey` placeholder lookup. */
   protected fun memoryCached(request: ResolvedRequest): Drawable? = onMain {
     adapter.memoryCachedDrawable(request.cacheKey, InstrumentationRegistry.getInstrumentation().targetContext.resources)

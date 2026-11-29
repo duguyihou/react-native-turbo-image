@@ -240,6 +240,28 @@ public final class NukeImageLoader: NSObject, TIImageLoading, @unchecked Sendabl
 
   // MARK: - Cache management (TurboImageModule)
 
+  @objc(cachedFilePathForRequest:completion:)
+  public func cachedFilePath(
+    for request: TIImageRequest, completion: @escaping (String?) -> Void
+  ) {
+    // The key `removeCachedImage` removes, so the two agree.
+    let key = pipeline.cache.makeDataCacheKey(for: Self.keyOnlyRequest(request.cacheKey))
+    let dataCache = pipeline.configuration.dataCache as? DataCache
+    let completionBox = UncheckedSendable(completion)
+    Task {
+      var path: String?
+      if let dataCache {
+        // `DataCache` stages writes in memory and drains them later, so the
+        // file of an image that just loaded may not exist yet.
+        await dataCache.flush()
+        if let url = dataCache.url(for: key), FileManager.default.fileExists(atPath: url.path) {
+          path = url.path
+        }
+      }
+      await MainActor.run { completionBox.value(path) }
+    }
+  }
+
   @objc(imageSizeForRequest:completion:)
   public func imageSize(
     for request: TIImageRequest,
@@ -296,10 +318,25 @@ public final class NukeImageLoader: NSObject, TIImageLoading, @unchecked Sendabl
     // Disk-only prefetch: fetch bytes, decode nothing.
     guard request.memoryCacheWrite else {
       let pipeline = pipeline(for: request)
+      // The keyed tier, under the key `getCachePath` and `dispose` use; not
+      // for `urlCache` (its HTTP cache) or a policy that writes no disk.
+      let dataCache =
+        request.httpCache || !request.diskCacheWrite ? nil : pipeline.configuration.dataCache
+      let key = pipeline.cache.makeDataCacheKey(for: Self.keyOnlyRequest(request.cacheKey))
       let task = Task { @MainActor in
-        let succeeded = (try? await pipeline.data(for: nukeRequest)) != nil
+        let data = try? await pipeline.data(for: nukeRequest).0
+        // With a pipeline delegate set (ours skips decompressing SVGs), Nuke
+        // stores the bytes from a task of its own. From iOS 26 that task runs
+        // inline and stores them before `data(for:)` returns; before iOS 26
+        // it runs after (Nuke's `willCache(data:image:for:then:)`). Stage
+        // them now, so a prefetch that reports success is in the disk cache
+        // for `getCachePath` on every version. The same bytes staged twice
+        // are written once.
+        if let data, let dataCache, !dataCache.containsData(for: key) {
+          dataCache.storeData(data, for: key)
+        }
         guard !Task.isCancelled else { return }
-        completionBox.value(succeeded)
+        completionBox.value(data != nil)
       }
       return AsyncTask(task: task)
     }

@@ -70,6 +70,14 @@ internal interface ImageLoaderAdapter {
    */
   fun remove(requests: List<ResolvedRequest>, onDone: (Throwable?) -> Unit)
 
+  /**
+   * `TurboImage.getCachePath`: the absolute path of the file the disk cache
+   * keeps for `cacheKey`, or null if it has none. The keyed tier only: the
+   * `urlCache` policy's entries are not returned. Same threading as
+   * [remove]; [onDone] once on the main thread.
+   */
+  fun cachedFilePath(request: ResolvedRequest, onDone: (String?) -> Unit)
+
   fun clearMemoryCache()
 
   /** Empties the disk cache and the HTTP cache. Same threading as [remove]. */
