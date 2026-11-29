@@ -23,7 +23,8 @@ TEST(IsRemoteSource, OnlyHttpAndHttpsAreFetched) {
 }
 
 TEST(SameOrigin, ComparesSchemeHostAndPort) {
-  EXPECT_TRUE(sameOrigin("https://cdn.example.com/a.jpg", "https://cdn.example.com/thumbs/a.jpg?w=20"));
+  EXPECT_TRUE(
+      sameOrigin("https://cdn.example.com/a.jpg", "https://cdn.example.com/thumbs/a.jpg?w=20"));
   EXPECT_TRUE(sameOrigin("HTTPS://CDN.example.com/a.jpg", "https://cdn.EXAMPLE.com/b.jpg"));
   EXPECT_TRUE(sameOrigin("https://cdn.example.com/a.jpg", "https://cdn.example.com:443/b.jpg"));
   EXPECT_TRUE(sameOrigin("http://cdn.example.com/a.jpg", "http://cdn.example.com:80/b.jpg"));
@@ -34,13 +35,15 @@ TEST(SameOrigin, ComparesSchemeHostAndPort) {
   EXPECT_FALSE(sameOrigin("https://cdn.example.com/a.jpg", "http://cdn.example.com/a.jpg"));
   EXPECT_FALSE(sameOrigin("https://cdn.example.com/a.jpg", "https://cdn.example.com:8443/a.jpg"));
   EXPECT_FALSE(sameOrigin("http://[::1]:8765/a.jpg", "http://[::1]/a.jpg"));
-  EXPECT_FALSE(sameOrigin("https://cdn.example.com.evil.test/a.jpg", "https://cdn.example.com/a.jpg"));
+  EXPECT_FALSE(
+      sameOrigin("https://cdn.example.com.evil.test/a.jpg", "https://cdn.example.com/a.jpg"));
   EXPECT_FALSE(sameOrigin("not a uri", "not a uri"));
 }
 
 TEST(SameOrigin, EndsTheHostWhereOkHttpDoes) {
   // OkHttp ends the host at a backslash, so this connects to evil.test.
-  EXPECT_FALSE(sameOrigin("https://cdn.example.com/a.jpg", "https://evil.test\\@cdn.example.com/t.jpg"));
+  EXPECT_FALSE(
+      sameOrigin("https://cdn.example.com/a.jpg", "https://evil.test\\@cdn.example.com/t.jpg"));
   EXPECT_FALSE(sameOrigin("https://cdn.example.com/a.jpg", "https://evil.test\\cdn.example.com"));
 }
 
@@ -50,8 +53,7 @@ TEST(CanonicalCacheKey, DropsFragment) {
 }
 
 TEST(CanonicalCacheKey, HandlesQueryDirectlyAfterHost) {
-  EXPECT_EQ(canonicalCacheKey("https://CDN.example.com?id=7"),
-            "https://cdn.example.com?id=7");
+  EXPECT_EQ(canonicalCacheKey("https://CDN.example.com?id=7"), "https://cdn.example.com?id=7");
 }
 
 TEST(CanonicalCacheKey, EndsTheHostWhereOkHttpDoes) {
@@ -108,17 +110,17 @@ TEST(ResolveRequest, RejectsUnsupportedScheme) {
 }
 
 TEST(ResolveRequest, ExplicitCacheKeyWins) {
-  const auto result = resolveRequest(
-      {.uri = "https://cdn.example.com/a.png?sig=123", .cacheKey = "user-42"});
+  const auto result =
+      resolveRequest({.uri = "https://cdn.example.com/a.png?sig=123", .cacheKey = "user-42"});
   ASSERT_TRUE(result.ok());
   EXPECT_EQ(result.request->cacheKey, "user-42");
   EXPECT_EQ(result.request->url, "https://cdn.example.com/a.png?sig=123");
 }
 
 TEST(ResolveRequestHeaders, PassesHeadersThroughInOrder) {
-  const auto result = resolveRequest(
-      {.uri = "https://cdn.example.com/a.png",
-       .headers = {{"Authorization", "Bearer abc.def"}, {"X-Trace", ""}}});
+  const auto result =
+      resolveRequest({.uri = "https://cdn.example.com/a.png",
+                      .headers = {{"Authorization", "Bearer abc.def"}, {"X-Trace", ""}}});
   ASSERT_TRUE(result.ok());
   EXPECT_EQ(result.request->headers,
             (std::vector<Header>{{"Authorization", "Bearer abc.def"}, {"X-Trace", ""}}));
@@ -126,8 +128,8 @@ TEST(ResolveRequestHeaders, PassesHeadersThroughInOrder) {
 
 TEST(ResolveRequestHeaders, HeadersAreNotPartOfTheCacheKey) {
   const auto plain = resolveRequest({.uri = "https://cdn.example.com/a.png"});
-  const auto authed = resolveRequest(
-      {.uri = "https://cdn.example.com/a.png", .headers = {{"Authorization", "x"}}});
+  const auto authed =
+      resolveRequest({.uri = "https://cdn.example.com/a.png", .headers = {{"Authorization", "x"}}});
   ASSERT_TRUE(plain.ok());
   ASSERT_TRUE(authed.ok());
   EXPECT_EQ(plain.request->cacheKey, authed.request->cacheKey);
@@ -135,17 +137,17 @@ TEST(ResolveRequestHeaders, HeadersAreNotPartOfTheCacheKey) {
 
 TEST(ResolveRequestHeaders, RejectsInjectionAndNonTokenNames) {
   const std::vector<Header> invalid = {
-      {"", "x"},                       // empty name
-      {"Bad Name", "x"},               // space
-      {"Bad:Name", "x"},               // separator
-      {"X-A", "ok\r\nX-Evil: 1"},       // CRLF injection
-      {"X-A", "line\nbreak"},          // bare LF
-      {"X-A", std::string("nul\0", 4)}, // NUL
+      {"", "x"},                         // empty name
+      {"Bad Name", "x"},                 // space
+      {"Bad:Name", "x"},                 // separator
+      {"X-A", "ok\r\nX-Evil: 1"},        // CRLF injection
+      {"X-A", "line\nbreak"},            // bare LF
+      {"X-A", std::string("nul\0", 4)},  // NUL
       // Outside tab and printable ASCII, which OkHttp throws on mid-fetch:
-      {"X-A", "caf\xc3\xa9"},          // UTF-8
-      {"X-A", "nul\xc0\x80"},          // NUL as JNI's modified UTF-8
-      {"X-A", "del\x7f"},              // DEL
-      {"X-A", "bell\x07"},             // other control
+      {"X-A", "caf\xc3\xa9"},  // UTF-8
+      {"X-A", "nul\xc0\x80"},  // NUL as JNI's modified UTF-8
+      {"X-A", "del\x7f"},      // DEL
+      {"X-A", "bell\x07"},     // other control
   };
   for (const auto& header : invalid) {
     const auto result = resolveRequest(
@@ -164,15 +166,14 @@ TEST(ResolveRequestHeaders, AcceptsEveryTokenCharacterAndPrintableAsciiValues) {
 TEST(ResolveRequestLocal, AcceptsLocalSchemes) {
   for (const char* uri : {"file:///var/mobile/Containers/Bundle/App.app/assets/logo.png",
                           "content://media/external/images/media/42",
-                          "android.resource://com.example.app/2131165270",
-                          "FILE:///tmp/a.png"}) {
+                          "android.resource://com.example.app/2131165270", "FILE:///tmp/a.png"}) {
     EXPECT_TRUE(resolveRequest({.uri = uri}).ok()) << uri;
   }
 }
 
 TEST(ResolveRequestLocal, StillRejectsOtherSchemes) {
-  for (const char* uri : {"data:image/png;base64,iVBOR", "asset:/logo.png", "ph://ABC",
-                          "src_assets_logo"}) {
+  for (const char* uri :
+       {"data:image/png;base64,iVBOR", "asset:/logo.png", "ph://ABC", "src_assets_logo"}) {
     EXPECT_EQ(resolveRequest({.uri = uri}).error, RequestError::UnsupportedScheme) << uri;
   }
 }
@@ -180,8 +181,7 @@ TEST(ResolveRequestLocal, StillRejectsOtherSchemes) {
 class ResolveRequestLocalPolicy : public ::testing::TestWithParam<CachePolicy> {};
 
 TEST_P(ResolveRequestLocalPolicy, NeverUsesDiskAndIsAlwaysReadable) {
-  const auto result =
-      resolveRequest({.uri = "file:///tmp/logo.png", .cachePolicy = GetParam()});
+  const auto result = resolveRequest({.uri = "file:///tmp/logo.png", .cachePolicy = GetParam()});
   ASSERT_TRUE(result.ok());
   EXPECT_EQ(result.request->disk, (TierAccess{.read = false, .write = false}));
   EXPECT_TRUE(result.request->allowNetwork);
@@ -199,8 +199,8 @@ INSTANTIATE_TEST_SUITE_P(AllPolicies, ResolveRequestLocalPolicy,
 
 TEST(ResolveRequestLocal, HasNoHttpCache) {
   // A local file has no HTTP response to take freshness from.
-  const auto result = resolveRequest(
-      {.uri = "file:///tmp/logo.png", .cachePolicy = CachePolicy::UrlCache});
+  const auto result =
+      resolveRequest({.uri = "file:///tmp/logo.png", .cachePolicy = CachePolicy::UrlCache});
   ASSERT_TRUE(result.ok());
   EXPECT_FALSE(result.request->httpCache);
 }
@@ -244,8 +244,8 @@ class ResolveRequestPolicy : public ::testing::TestWithParam<PolicyCase> {};
 
 TEST_P(ResolveRequestPolicy, MapsToTierAccess) {
   const auto& c = GetParam();
-  const auto result = resolveRequest(
-      {.uri = "https://cdn.example.com/a.png", .cachePolicy = c.policy});
+  const auto result =
+      resolveRequest({.uri = "https://cdn.example.com/a.png", .cachePolicy = c.policy});
   ASSERT_TRUE(result.ok());
   EXPECT_EQ(result.request->memory, c.memory);
   EXPECT_EQ(result.request->disk, c.disk);
@@ -257,14 +257,10 @@ INSTANTIATE_TEST_SUITE_P(
     AllPolicies, ResolveRequestPolicy,
     ::testing::Values(
         PolicyCase{CachePolicy::Default, {true, true}, {true, true}, true, false},
-        PolicyCase{CachePolicy::MemoryOnly, {true, true}, {false, false}, true,
-                   false},
-        PolicyCase{CachePolicy::NoCache, {false, false}, {false, false}, true,
-                   false},
-        PolicyCase{CachePolicy::CacheOnly, {true, false}, {true, false}, false,
-                   false},
-        PolicyCase{CachePolicy::UrlCache, {true, true}, {true, true}, true,
-                   true}));
+        PolicyCase{CachePolicy::MemoryOnly, {true, true}, {false, false}, true, false},
+        PolicyCase{CachePolicy::NoCache, {false, false}, {false, false}, true, false},
+        PolicyCase{CachePolicy::CacheOnly, {true, false}, {true, false}, false, false},
+        PolicyCase{CachePolicy::UrlCache, {true, true}, {true, true}, true, true}));
 
 // A prefetch writes memory only where no disk tier would keep the bytes.
 // {policy, uri, memory.write}; every other field matches a view's.
@@ -292,13 +288,12 @@ TEST_P(ResolvePrefetch, DecodesOnlyWhenNoDiskTierWrites) {
 
 INSTANTIATE_TEST_SUITE_P(
     AllPolicies, ResolvePrefetch,
-    ::testing::Values(
-        PrefetchCase{CachePolicy::Default, "https://cdn.example.com/a.png", false},
-        PrefetchCase{CachePolicy::UrlCache, "https://cdn.example.com/a.png", false},
-        PrefetchCase{CachePolicy::MemoryOnly, "https://cdn.example.com/a.png", true},
-        PrefetchCase{CachePolicy::NoCache, "https://cdn.example.com/a.png", false},
-        PrefetchCase{CachePolicy::CacheOnly, "https://cdn.example.com/a.png", false},
-        PrefetchCase{CachePolicy::Default, "file:///data/a.png", true}));
+    ::testing::Values(PrefetchCase{CachePolicy::Default, "https://cdn.example.com/a.png", false},
+                      PrefetchCase{CachePolicy::UrlCache, "https://cdn.example.com/a.png", false},
+                      PrefetchCase{CachePolicy::MemoryOnly, "https://cdn.example.com/a.png", true},
+                      PrefetchCase{CachePolicy::NoCache, "https://cdn.example.com/a.png", false},
+                      PrefetchCase{CachePolicy::CacheOnly, "https://cdn.example.com/a.png", false},
+                      PrefetchCase{CachePolicy::Default, "file:///data/a.png", true}));
 
 TEST(ResolveRequestHttpCache, KeepsTheExplicitKeyForTheMemoryTier) {
   // The HTTP cache is keyed by URL; `cacheKey` still names the memory entry.
@@ -339,14 +334,11 @@ TEST(ResolveDecodeSize, CenterDrawsOneToOneSoItNeedsTheOriginal) {
 }
 
 TEST(ResolveDecodeSize, OptOutDecodesTheOriginal) {
-  EXPECT_EQ(decodeOf({.uri = kPhoto, .allowDownscaling = false}).kind,
-            DecodeSize::Kind::Original);
+  EXPECT_EQ(decodeOf({.uri = kPhoto, .allowDownscaling = false}).kind, DecodeSize::Kind::Original);
   // Even with `resize`: the core then resizes from every source pixel.
-  EXPECT_EQ(decodeOf({.uri = kPhoto,
-                      .processing = {.resize = 120},
-                      .allowDownscaling = false})
-                .kind,
-            DecodeSize::Kind::Original);
+  EXPECT_EQ(
+      decodeOf({.uri = kPhoto, .processing = {.resize = 120}, .allowDownscaling = false}).kind,
+      DecodeSize::Kind::Original);
 }
 
 TEST(ResolveDecodeSize, ResizeNamesTheWidthInPixels) {
@@ -360,8 +352,7 @@ TEST(ResolveDecodeSize, ResizeNamesTheWidthInPixels) {
 
 TEST(ResolveDecodeSize, BlurAloneNeedsTheOriginal) {
   // Its radius is in image pixels: the view's size must not change the look.
-  EXPECT_EQ(decodeOf({.uri = kPhoto, .processing = {.blur = 8}}).kind,
-            DecodeSize::Kind::Original);
+  EXPECT_EQ(decodeOf({.uri = kPhoto, .processing = {.blur = 8}}).kind, DecodeSize::Kind::Original);
 }
 
 TEST(ResolveDecodeSize, PerPixelProcessorsStillDecodeAtTheViewSize) {
@@ -409,16 +400,13 @@ TEST(ResolveVectorDecodeSize, OptOutStillDrawsAtTheViewSize) {
 
 TEST(ResolveVectorDecodeSize, OptOutKeepsTheRulesAboutTheImagesOwnSize) {
   // `center` draws 1:1 and `blur`'s radius is in image pixels, opt-out or not.
-  EXPECT_EQ(vectorDecodeOf({.uri = kLogo,
-                            .allowDownscaling = false,
-                            .resizeMode = ResizeMode::Center})
-                .kind,
-            DecodeSize::Kind::Original);
-  EXPECT_EQ(vectorDecodeOf({.uri = kLogo,
-                            .processing = {.blur = 8},
-                            .allowDownscaling = false})
-                .kind,
-            DecodeSize::Kind::Original);
+  EXPECT_EQ(
+      vectorDecodeOf({.uri = kLogo, .allowDownscaling = false, .resizeMode = ResizeMode::Center})
+          .kind,
+      DecodeSize::Kind::Original);
+  EXPECT_EQ(
+      vectorDecodeOf({.uri = kLogo, .processing = {.blur = 8}, .allowDownscaling = false}).kind,
+      DecodeSize::Kind::Original);
   // `resize` names a width: draw at it, there is nothing larger to resize from.
   EXPECT_EQ(vectorDecodeOf({.uri = kLogo,
                             .processing = {.resize = 120},
@@ -513,8 +501,10 @@ TEST(PlaceImage, CoverOverflowsAndPositionChoosesTheCrop) {
 }
 
 TEST(PlaceImage, ContainLeavesSpaceThatPositionDistributes) {
-  EXPECT_EQ(placeImage({50, 50}, kBox, ResizeMode::Contain, kCentre), (PlacedRect{50, 0, 100, 100}));
-  EXPECT_EQ(placeImage({50, 50}, kBox, ResizeMode::Contain, kTopLeft), (PlacedRect{0, 0, 100, 100}));
+  EXPECT_EQ(placeImage({50, 50}, kBox, ResizeMode::Contain, kCentre),
+            (PlacedRect{50, 0, 100, 100}));
+  EXPECT_EQ(placeImage({50, 50}, kBox, ResizeMode::Contain, kTopLeft),
+            (PlacedRect{0, 0, 100, 100}));
   EXPECT_EQ(placeImage({50, 50}, kBox, ResizeMode::Contain, {.x = 0.25, .y = 0.5}),
             (PlacedRect{25, 0, 100, 100}));
 }
@@ -529,7 +519,8 @@ TEST(PlaceImage, CenterKeepsTheImagesOwnSize) {
 }
 
 TEST(PlaceImage, ScaleDownIsCenterWhenItFitsAndContainWhenNot) {
-  EXPECT_EQ(placeImage({50, 50}, kBox, ResizeMode::ScaleDown, kCentre), (PlacedRect{75, 25, 50, 50}));
+  EXPECT_EQ(placeImage({50, 50}, kBox, ResizeMode::ScaleDown, kCentre),
+            (PlacedRect{75, 25, 50, 50}));
   EXPECT_EQ(placeImage({400, 400}, kBox, ResizeMode::ScaleDown, kCentre),
             (PlacedRect{50, 0, 100, 100}));
   EXPECT_EQ(placeImage({400, 400}, kBox, ResizeMode::ScaleDown, kTopLeft),
@@ -552,10 +543,11 @@ TEST(PlaceImage, PositionIsClampedAndNanCentres) {
 
 TEST(ResolveDecodeSize, ScaleDownFitsLikeContain) {
   // It never draws the image larger than contain would, so it needs no more.
-  const auto resolved = resolveRequest({.uri = "https://cdn.example.com/a.jpg",
-                                        .resizeMode = ResizeMode::ScaleDown});
+  const auto resolved =
+      resolveRequest({.uri = "https://cdn.example.com/a.jpg", .resizeMode = ResizeMode::ScaleDown});
   ASSERT_TRUE(resolved.ok());
-  EXPECT_EQ(resolved.request->decode, (DecodeSize{.kind = DecodeSize::Kind::View, .width = 0, .fill = false}));
+  EXPECT_EQ(resolved.request->decode,
+            (DecodeSize{.kind = DecodeSize::Kind::View, .width = 0, .fill = false}));
 }
 
 }  // namespace

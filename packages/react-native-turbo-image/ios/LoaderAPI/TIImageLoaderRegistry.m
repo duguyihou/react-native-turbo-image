@@ -11,7 +11,8 @@ static id<TIImageLoading> sSharedLoader;
 static NSInteger sCacheMaxDiskSize;
 static NSInteger sCacheMaxMemoryCost;
 
-+ (BOOL)configureCacheWithMaxDiskSize:(NSInteger)maxDiskSize maxMemoryCost:(NSInteger)maxMemoryCost {
++ (BOOL)configureCacheWithMaxDiskSize:(NSInteger)maxDiskSize
+                        maxMemoryCost:(NSInteger)maxMemoryCost {
   @synchronized(self) {
     if (sSharedLoader != nil) {
       return NO;

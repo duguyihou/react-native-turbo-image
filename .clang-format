@@ -1,0 +1,8 @@
+# C, C++, Objective-C and Objective-C++ (scripts/format-native.sh).
+#
+# Google at 100 columns is the built-in style closest to the code as it was
+# first formatted: it changed ~8% of lines, against ~38% for LLVM at 160.
+# Include order is left alone, since Objective-C headers can depend on it.
+BasedOnStyle: Google
+ColumnLimit: 100
+SortIncludes: Never

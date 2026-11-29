@@ -24,12 +24,10 @@ struct RgbaImage {
 
 // Decodes a blurhash into an opaque image. `width`/`height` must be in
 // [1, 128]; the view upscales placeholders anyway.
-[[nodiscard]] std::optional<RgbaImage> decodeBlurhash(std::string_view hash,
-                                                      int width, int height);
+[[nodiscard]] std::optional<RgbaImage> decodeBlurhash(std::string_view hash, int width, int height);
 
 // Decodes a base64 thumbhash into a straight-alpha image, long edge 32 px.
-[[nodiscard]] std::optional<RgbaImage> decodeThumbhash(
-    std::string_view base64Hash);
+[[nodiscard]] std::optional<RgbaImage> decodeThumbhash(std::string_view base64Hash);
 
 // Straight to premultiplied alpha in place, as CGImage and Android
 // ARGB_8888 expect.
@@ -37,7 +35,7 @@ void premultiplyAlpha(RgbaImage& image);
 
 // What views call: decodes whichever hash is non-empty (blurhash wins) and
 // returns premultiplied pixels.
-[[nodiscard]] std::optional<RgbaImage> decodePlaceholder(
-    std::string_view blurhash, std::string_view thumbhash);
+[[nodiscard]] std::optional<RgbaImage> decodePlaceholder(std::string_view blurhash,
+                                                         std::string_view thumbhash);
 
 }  // namespace turboimage

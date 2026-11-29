@@ -111,7 +111,8 @@ public final class NukeImageLoader: NSObject, TIImageLoading, @unchecked Sendabl
       // Not sized by `configureCache`.
       // TODO: an option of its own if apps need to size it.
       diskCapacity: Self.diskCacheBytes,
-      directory: cachesDirectory?.appendingPathComponent("com.turboimage.URLCache", isDirectory: true))
+      directory: cachesDirectory?.appendingPathComponent(
+        "com.turboimage.URLCache", isDirectory: true))
     let sessionConfiguration = URLSessionConfiguration.default
     sessionConfiguration.urlCache = urlCache
     httpPipeline = Self.makePipeline(
@@ -345,7 +346,8 @@ public final class NukeImageLoader: NSObject, TIImageLoading, @unchecked Sendabl
         return removed
       }
     for variant in seen {
-      pipeline.cache.removeCachedImage(for: Self.request(for: variant, of: cacheKey), caches: .memory)
+      pipeline.cache.removeCachedImage(
+        for: Self.request(for: variant, of: cacheKey), caches: .memory)
     }
     // Keyed by URL alone; headers never key caches.
     urlCache.removeCachedResponse(for: URLRequest(url: request.url))
@@ -493,7 +495,8 @@ public final class NukeImageLoader: NSObject, TIImageLoading, @unchecked Sendabl
         size: CGSize(width: size.width, height: unboundedPixels), unit: .pixels,
         contentMode: .aspectFit)
     }
-    return .init(size: size, unit: .pixels, contentMode: request.decodeFill ? .aspectFill : .aspectFit)
+    return .init(
+      size: size, unit: .pixels, contentMode: request.decodeFill ? .aspectFill : .aspectFit)
   }
 
   /// Taller than any image; exact as a `Float`.
@@ -528,7 +531,9 @@ private struct CoreProcessor: ImageProcessing {
     processor.value(image)
   }
 
-  func process(_ container: ImageContainer, context: ImageProcessingContext) throws -> ImageContainer {
+  func process(_ container: ImageContainer, context: ImageProcessingContext) throws
+    -> ImageContainer
+  {
     var image = container.image
     if container.type == SVGDecoder.assetType {
       // No area: leave it to the processor to fail.

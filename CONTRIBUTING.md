@@ -16,6 +16,7 @@ There are no git hooks on `main` yet, so run the checks yourself:
 ```sh
 bun run lint
 bun run format:check
+bun run format:native:check   # C, C++, Objective-C(++), Swift; needs clang-format 23.1.4 and Xcode
 bun run typecheck
 bun run test
 ```

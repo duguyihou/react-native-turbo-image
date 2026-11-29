@@ -116,7 +116,9 @@ struct ViewLifecycle {
 
   // True while `token` is the load in flight. Guards progress, and whether
   // to keep the adapter's handle (not if the load already finished).
-  [[nodiscard]] bool isInFlight(std::int64_t token) const { return token != 0 && inFlight == token; }
+  [[nodiscard]] bool isInFlight(std::int64_t token) const {
+    return token != 0 && inFlight == token;
+  }
 
   // Adapter callbacks. Empty for a stale token. A `Network` failure of a
   // remote source (`isRemoteSource` of the failed load's URI) may be retried

@@ -101,7 +101,8 @@ struct ContentPosition {
 // (`DecodeSize::Kind::View` only). True when the view would draw the image
 // at more than 1.5x its pixels (a ratio, so animated resizes do not reload
 // every frame) and the image was actually downscaled for its old size.
-[[nodiscard]] bool needsLargerDecode(PixelSize decoded, PixelSize loadedFor, PixelSize now, bool fill);
+[[nodiscard]] bool needsLargerDecode(PixelSize decoded, PixelSize loadedFor, PixelSize now,
+                                     bool fill);
 
 // Read/write access to one cache tier. Two booleans because both Coil and
 // Nuke model reads and writes separately.
@@ -168,8 +169,7 @@ struct ResolvedRequest {
   // original to keep); `Original` here means its own size in points/dp.
   DecodeSize vectorDecode;
 
-  friend bool operator==(const ResolvedRequest&, const ResolvedRequest&) =
-      default;
+  friend bool operator==(const ResolvedRequest&, const ResolvedRequest&) = default;
 };
 
 enum class RequestError : std::int32_t {
@@ -239,9 +239,8 @@ enum class RequestPurpose : std::int32_t {
 };
 
 // Validates JS props and turns them into adapter instructions.
-[[nodiscard]] ResolveResult resolveRequest(
-    const ImageRequest& request,
-    RequestPurpose purpose = RequestPurpose::Display);
+[[nodiscard]] ResolveResult resolveRequest(const ImageRequest& request,
+                                           RequestPurpose purpose = RequestPurpose::Display);
 
 // Core version string, shown in the example app to prove the C++ is linked.
 [[nodiscard]] std::string_view coreVersion();

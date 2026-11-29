@@ -65,10 +65,8 @@ using Rgb = std::array<double, 3>;
 
 }  // namespace
 
-std::optional<RgbaImage> decodeBlurhash(std::string_view hash, int width,
-                                        int height) {
-  if (width < 1 || width > 128 || height < 1 || height > 128 ||
-      hash.size() < 6) {
+std::optional<RgbaImage> decodeBlurhash(std::string_view hash, int width, int height) {
+  if (width < 1 || width > 128 || height < 1 || height > 128 || hash.size() < 6) {
     return std::nullopt;
   }
 
@@ -102,17 +100,16 @@ std::optional<RgbaImage> decodeBlurhash(std::string_view hash, int width,
       const int quantR = *ac / 361;
       const int quantG = (*ac / 19) % 19;
       const int quantB = *ac % 19;
-      colours[static_cast<std::size_t>(i)] = {
-          signPow((quantR - 9) / 9.0, 2) * maximumValue,
-          signPow((quantG - 9) / 9.0, 2) * maximumValue,
-          signPow((quantB - 9) / 9.0, 2) * maximumValue};
+      colours[static_cast<std::size_t>(i)] = {signPow((quantR - 9) / 9.0, 2) * maximumValue,
+                                              signPow((quantG - 9) / 9.0, 2) * maximumValue,
+                                              signPow((quantB - 9) / 9.0, 2) * maximumValue};
     }
   }
 
-  RgbaImage image{.width = width,
-                  .height = height,
-                  .pixels = std::vector<std::uint8_t>(
-                      static_cast<std::size_t>(width * height * 4))};
+  RgbaImage image{
+      .width = width,
+      .height = height,
+      .pixels = std::vector<std::uint8_t>(static_cast<std::size_t>(width * height * 4))};
   // Cosines depend on one axis each, so precompute per column and row. Same
   // expressions as the reference, so output stays bit-identical.
   std::vector<double> cosX(static_cast<std::size_t>(width * numX));
@@ -230,15 +227,12 @@ std::optional<RgbaImage> decodeThumbhash(std::string_view base64Hash) {
   const double pScale = ((header16 >> 3) & 63) / 63.0;
   const double qScale = ((header16 >> 9) & 63) / 63.0;
   const bool isLandscape = (header16 >> 15) != 0;
-  const int lx = std::max(3, isLandscape ? (hasAlpha ? 5 : 7)
-                                         : static_cast<int>(header16 & 7));
-  const int ly = std::max(3, isLandscape ? static_cast<int>(header16 & 7)
-                                         : (hasAlpha ? 5 : 7));
+  const int lx = std::max(3, isLandscape ? (hasAlpha ? 5 : 7) : static_cast<int>(header16 & 7));
+  const int ly = std::max(3, isLandscape ? static_cast<int>(header16 & 7) : (hasAlpha ? 5 : 7));
 
   // Check length before reading AC nibbles (the reference does not).
   const std::size_t acStart = hasAlpha ? 6 : 5;
-  const int totalAc =
-      acCount(lx, ly) + 2 * acCount(3, 3) + (hasAlpha ? acCount(5, 5) : 0);
+  const int totalAc = acCount(lx, ly) + 2 * acCount(3, 3) + (hasAlpha ? acCount(5, 5) : 0);
   if (hash.size() < acStart + static_cast<std::size_t>((totalAc + 1) / 2)) {
     return std::nullopt;
   }
@@ -251,9 +245,7 @@ std::optional<RgbaImage> decodeThumbhash(std::string_view base64Hash) {
     for (int cy = 0; cy < ny; ++cy) {
       for (int cx = cy ? 0 : 1; cx * ny < nx * (ny - cy); ++cx) {
         const int nibble =
-            (hash[acStart + static_cast<std::size_t>(acIndex >> 1)] >>
-             ((acIndex & 1) << 2)) &
-            15;
+            (hash[acStart + static_cast<std::size_t>(acIndex >> 1)] >> ((acIndex & 1) << 2)) & 15;
         ++acIndex;
         ac.push_back((nibble / 7.5 - 1) * scale);
       }
@@ -285,8 +277,7 @@ std::optional<RgbaImage> decodeThumbhash(std::string_view base64Hash) {
 
   RgbaImage image{.width = w,
                   .height = h,
-                  .pixels = std::vector<std::uint8_t>(
-                      static_cast<std::size_t>(w * h * 4))};
+                  .pixels = std::vector<std::uint8_t>(static_cast<std::size_t>(w * h * 4))};
   std::array<double, 7> fy{};
   const int nx = std::max(lx, hasAlpha ? 5 : 3);
   const int ny = std::max(ly, hasAlpha ? 5 : 3);
@@ -359,8 +350,7 @@ void premultiplyAlpha(RgbaImage& image) {
   }
 }
 
-std::optional<RgbaImage> decodePlaceholder(std::string_view blurhash,
-                                           std::string_view thumbhash) {
+std::optional<RgbaImage> decodePlaceholder(std::string_view blurhash, std::string_view thumbhash) {
   std::optional<RgbaImage> image;
   if (!blurhash.empty()) {
     // 32x32; the view scales it up.

@@ -32,9 +32,9 @@ UIImage *TIProcessImageUnguarded(UIImage *image, const std::string &key) {
   const std::unique_ptr<CGColorSpace, void (*)(CGColorSpaceRef)> colorSpaceOwner(
       CGColorSpaceCreateWithName(kCGColorSpaceSRGB), CGColorSpaceRelease);
   CGColorSpaceRef colorSpace = colorSpaceOwner.get();
-  CGContextRef context = CGBitmapContextCreate(
-      rgba.pixels.data(), width, height, 8, static_cast<size_t>(width) * 4, colorSpace,
-      kCGBitmapByteOrder32Big | kCGImageAlphaPremultipliedLast);
+  CGContextRef context =
+      CGBitmapContextCreate(rgba.pixels.data(), width, height, 8, static_cast<size_t>(width) * 4,
+                            colorSpace, kCGBitmapByteOrder32Big | kCGImageAlphaPremultipliedLast);
   if (context == nullptr) {
     return nil;
   }
@@ -60,11 +60,11 @@ UIImage *TIProcessImageUnguarded(UIImage *image, const std::string &key) {
     delete pixels;
     return nil;
   }
-  CGImageRef cgImage = CGImageCreate(
-      static_cast<size_t>(processed->width), static_cast<size_t>(processed->height), 8, 32,
-      static_cast<size_t>(processed->width) * 4, colorSpace,
-      kCGBitmapByteOrder32Big | kCGImageAlphaPremultipliedLast, provider, nullptr, true,
-      kCGRenderingIntentDefault);
+  CGImageRef cgImage =
+      CGImageCreate(static_cast<size_t>(processed->width), static_cast<size_t>(processed->height),
+                    8, 32, static_cast<size_t>(processed->width) * 4, colorSpace,
+                    kCGBitmapByteOrder32Big | kCGImageAlphaPremultipliedLast, provider, nullptr,
+                    true, kCGRenderingIntentDefault);
   UIImage *result = cgImage ? [UIImage imageWithCGImage:cgImage
                                                   scale:scale
                                             orientation:UIImageOrientationUp]
@@ -161,23 +161,22 @@ TIRequestResult TIMakeImageRequest(const turboimage::ImageRequest &imageRequest,
     [headerPairs addObject:@[ TIStringFromStd(header.name), TIStringFromStd(header.value) ]];
   }
 
-  TIImageRequest *request = [[TIImageRequest alloc] initWithURL:url
-                                                       cacheKey:TIStringFromStd(resolved.cacheKey)
-                                                memoryCacheRead:resolved.memory.read
-                                               memoryCacheWrite:resolved.memory.write
-                                                  diskCacheRead:resolved.disk.read
-                                                 diskCacheWrite:resolved.disk.write
-                                                   allowNetwork:resolved.allowNetwork
-                                                   processorKey:TIStringFromStd(resolved.processorKey)
-                                                      processor:processor
-                                                        headers:headerPairs
-                                                      httpCache:resolved.httpCache
-                                                     decodeSize:TIDecodeSize(resolved.decode,
-                                                                             viewPixelSize)
-                                                     decodeFill:resolved.decode.fill
-                                               vectorDecodeSize:TIDecodeSize(resolved.vectorDecode,
-                                                                             viewPixelSize)
-                                               vectorDecodeFill:resolved.vectorDecode.fill
-                                                   displayScale:imageRequest.pixelRatio];
+  TIImageRequest *request =
+      [[TIImageRequest alloc] initWithURL:url
+                                 cacheKey:TIStringFromStd(resolved.cacheKey)
+                          memoryCacheRead:resolved.memory.read
+                         memoryCacheWrite:resolved.memory.write
+                            diskCacheRead:resolved.disk.read
+                           diskCacheWrite:resolved.disk.write
+                             allowNetwork:resolved.allowNetwork
+                             processorKey:TIStringFromStd(resolved.processorKey)
+                                processor:processor
+                                  headers:headerPairs
+                                httpCache:resolved.httpCache
+                               decodeSize:TIDecodeSize(resolved.decode, viewPixelSize)
+                               decodeFill:resolved.decode.fill
+                         vectorDecodeSize:TIDecodeSize(resolved.vectorDecode, viewPixelSize)
+                         vectorDecodeFill:resolved.vectorDecode.fill
+                             displayScale:imageRequest.pixelRatio];
   return {.request = request, .error = turboimage::LoadErrorCode::Unknown, .message = nil};
 }

@@ -33,9 +33,8 @@ SourceFields sourceFields(id source) {
     return {};
   }
   NSDictionary *dict = source;
-  SourceFields fields{.uri = stringField(dict, @"uri"),
-                      .cacheKey = stringField(dict, @"cacheKey"),
-                      .headers = {}};
+  SourceFields fields{
+      .uri = stringField(dict, @"uri"), .cacheKey = stringField(dict, @"cacheKey"), .headers = {}};
   id headers = dict[@"headers"];
   if ([headers isKindOfClass:[NSArray class]]) {
     for (id header in (NSArray *)headers) {
@@ -48,8 +47,7 @@ SourceFields sourceFields(id source) {
 }
 
 // The original image: the module has no view to size it for.
-turboimage::ImageRequest coreRequest(const SourceFields &fields,
-                                     turboimage::CachePolicy policy) {
+turboimage::ImageRequest coreRequest(const SourceFields &fields, turboimage::CachePolicy policy) {
   return {
       .uri = fields.uri,
       .cacheKey = TIOptionalCacheKey(fields.cacheKey),
@@ -162,7 +160,9 @@ RCT_EXPORT_MODULE(TurboImageModule)
   // Rejection code is the `LoadErrorCode` name, as in `onFailure.code`.
   auto rejectWith = ^(turboimage::LoadErrorCode code, NSString *message) {
     const auto name = turboimage::loadErrorCodeName(code);
-    reject([[NSString alloc] initWithBytes:name.data() length:name.size() encoding:NSUTF8StringEncoding],
+    reject([[NSString alloc] initWithBytes:name.data()
+                                    length:name.size()
+                                  encoding:NSUTF8StringEncoding],
            message, nil);
   };
   id<TIImageLoading> loader = TIImageLoaderRegistry.sharedLoader;
@@ -200,8 +200,9 @@ RCT_EXPORT_MODULE(TurboImageModule)
 
 // Sync on the JS thread so it applies before the first image renders.
 - (NSNumber *)configureCache:(double)maxDiskSize maxMemoryCost:(double)maxMemoryCost {
-  return @([TIImageLoaderRegistry configureCacheWithMaxDiskSize:static_cast<NSInteger>(maxDiskSize)
-                                                  maxMemoryCost:static_cast<NSInteger>(maxMemoryCost)]);
+  return @([TIImageLoaderRegistry
+      configureCacheWithMaxDiskSize:static_cast<NSInteger>(maxDiskSize)
+                      maxMemoryCost:static_cast<NSInteger>(maxMemoryCost)]);
 }
 
 - (void)dispose:(NSArray *)sources

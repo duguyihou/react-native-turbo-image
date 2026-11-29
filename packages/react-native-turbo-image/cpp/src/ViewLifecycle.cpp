@@ -6,9 +6,7 @@ namespace {
 
 using Kind = LifecycleEffect::Kind;
 
-std::int64_t toField(Showing showing) {
-  return static_cast<std::int64_t>(showing);
-}
+std::int64_t toField(Showing showing) { return static_cast<std::int64_t>(showing); }
 
 }  // namespace
 

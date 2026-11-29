@@ -27,7 +27,7 @@ using namespace facebook::react;
 namespace {
 
 // The seam's codes are cast to the core's, so they must match exactly.
-#define TI_ASSERT_SAME_CODE(seam, core)                                              \
+#define TI_ASSERT_SAME_CODE(seam, core)                                                      \
   static_assert(static_cast<int>(seam) == static_cast<int>(turboimage::LoadErrorCode::core), \
                 "TIImageLoadErrorCode and turboimage::LoadErrorCode disagree")
 TI_ASSERT_SAME_CODE(TIImageLoadErrorUnknown, Unknown);
@@ -84,7 +84,6 @@ UIViewContentMode toContentMode(TurboImageViewResizeMode mode) {
   }
 }
 
-
 // RN colour as 0xAARRGGBB, or nullopt if unset.
 std::optional<std::uint32_t> toArgb(const SharedColor &color) {
   if (!color) {
@@ -131,11 +130,11 @@ UIImage *imageFromRgba(const turboimage::RgbaImage &rgba) {
   CGDataProviderRef provider = CGDataProviderCreateWithCFData((__bridge CFDataRef)data);
   // blurhash/thumbhash are sRGB.
   CGColorSpaceRef colorSpace = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-  CGImageRef cgImage = CGImageCreate(
-      static_cast<size_t>(rgba.width), static_cast<size_t>(rgba.height), 8, 32,
-      static_cast<size_t>(rgba.width) * 4, colorSpace,
-      kCGBitmapByteOrder32Big | kCGImageAlphaPremultipliedLast, provider, nullptr,
-      true /* interpolate: placeholders are upscaled */, kCGRenderingIntentDefault);
+  CGImageRef cgImage =
+      CGImageCreate(static_cast<size_t>(rgba.width), static_cast<size_t>(rgba.height), 8, 32,
+                    static_cast<size_t>(rgba.width) * 4, colorSpace,
+                    kCGBitmapByteOrder32Big | kCGImageAlphaPremultipliedLast, provider, nullptr,
+                    true /* interpolate: placeholders are upscaled */, kCGRenderingIntentDefault);
   UIImage *image = cgImage ? [UIImage imageWithCGImage:cgImage] : nil;
   CGImageRelease(cgImage);
   CGColorSpaceRelease(colorSpace);
@@ -433,11 +432,11 @@ struct TIStepEffects {
   // `memoryCacheKey` wins if several kinds are passed.
   const auto kind = !props.placeholder.memoryCacheKey.empty()
                         ? turboimage::PlaceholderKind::MemoryCacheKey
-                        // An image placeholder arrives late, like a hash.
-                        : !props.placeholder.blurhash.empty() || !props.placeholder.thumbhash.empty() ||
-                                  !props.placeholder.uri.empty()
-                              ? turboimage::PlaceholderKind::Hash
-                              : turboimage::PlaceholderKind::None;
+                    // An image placeholder arrives late, like a hash.
+                    : !props.placeholder.blurhash.empty() || !props.placeholder.thumbhash.empty() ||
+                            !props.placeholder.uri.empty()
+                        ? turboimage::PlaceholderKind::Hash
+                        : turboimage::PlaceholderKind::None;
   return {.placeholder = kind, .showPlaceholderOnFailure = props.showPlaceholderOnFailure};
 }
 
@@ -565,39 +564,42 @@ struct TIStepEffects {
       }
     };
   }
-  id<TIImageLoadTask> task = [TIImageLoaderRegistry.sharedLoader loadImageWithRequest:request
-      progress:progress
-      completion:^(UIImage *image, id animation, BOOL fromMemoryCache, NSError *error) {
-        __typeof(self) strongSelf = weakSelf;
-        if (strongSelf == nil) {
-          return;
-        }
-        // nil `image` means failure; `error` says why.
-        TIStepEffects step;
-        if (image != nil) {
-          step.deliverSuccess = ^{
-            [strongSelf deliverSuccess:image
-                             animation:animation
-                       fromMemoryCache:fromMemoryCache
-                                source:source];
-            [strongSelf cancelPlaceholderLoad];
-            [strongSelf rememberImage:image animation:animation request:request];
-          };
-          [strongSelf perform:strongSelf->_lifecycle.loadSucceeded(token) step:step];
-        } else {
-          step.deliverFailure = ^{
-            [strongSelf deliverFailure:error];
-          };
-          [strongSelf perform:strongSelf->_lifecycle.loadFailed(token, [strongSelf lifecycleProps],
-                                                                TICoreErrorCode(error), remoteSource)
-                         step:step];
-          // Cut off by a trip to the background and back: retry now. Still
-          // in the background: `appWillEnterForeground` retries.
-          if (strongSelf->_backgroundTrips != tripsAtStart && !strongSelf->_inBackground) {
-            [strongSelf retryFailedLoad];
-          }
-        }
-      }];
+  id<TIImageLoadTask> task = [TIImageLoaderRegistry.sharedLoader
+      loadImageWithRequest:request
+                  progress:progress
+                completion:^(UIImage *image, id animation, BOOL fromMemoryCache, NSError *error) {
+                  __typeof(self) strongSelf = weakSelf;
+                  if (strongSelf == nil) {
+                    return;
+                  }
+                  // nil `image` means failure; `error` says why.
+                  TIStepEffects step;
+                  if (image != nil) {
+                    step.deliverSuccess = ^{
+                      [strongSelf deliverSuccess:image
+                                       animation:animation
+                                 fromMemoryCache:fromMemoryCache
+                                          source:source];
+                      [strongSelf cancelPlaceholderLoad];
+                      [strongSelf rememberImage:image animation:animation request:request];
+                    };
+                    [strongSelf perform:strongSelf->_lifecycle.loadSucceeded(token) step:step];
+                  } else {
+                    step.deliverFailure = ^{
+                      [strongSelf deliverFailure:error];
+                    };
+                    [strongSelf perform:strongSelf->_lifecycle.loadFailed(
+                                            token, [strongSelf lifecycleProps],
+                                            TICoreErrorCode(error), remoteSource)
+                                   step:step];
+                    // Cut off by a trip to the background and back: retry now. Still
+                    // in the background: `appWillEnterForeground` retries.
+                    if (strongSelf->_backgroundTrips != tripsAtStart &&
+                        !strongSelf->_inBackground) {
+                      [strongSelf retryFailedLoad];
+                    }
+                  }
+                }];
   // A memory hit may have completed synchronously; keep the task only if not.
   if (_lifecycle.isInFlight(token)) {
     _task = task;
@@ -657,8 +659,7 @@ struct TIStepEffects {
   [self updateLiveText];
   // In pixels, as on Android.
   const CGFloat scale = image.scale > 0 ? image.scale : 1;
-  [self emitSuccess:CGSizeMake(image.size.width * scale, image.size.height * scale)
-             source:source];
+  [self emitSuccess:CGSizeMake(image.size.width * scale, image.size.height * scale) source:source];
 }
 
 #pragma mark - Upgrades
@@ -716,44 +717,46 @@ struct TIStepEffects {
   }
   TIImageRequest *request = built.request;
   __weak __typeof(self) weakSelf = self;
-  id<TIImageLoadTask> task = [loader loadImageWithRequest:request
-      progress:nil
-      completion:^(UIImage *image, id animation, BOOL /* fromMemoryCache */, NSError *error) {
-        __typeof(self) strongSelf = weakSelf;
-        if (strongSelf == nil) {
-          return;
-        }
-        if (image == nil) {
-          if (!strongSelf->_lifecycle.isUpgrading(token)) {
-            return;
-          }
-          strongSelf->_lifecycle.upgradeFailed(token);
-          strongSelf->_task = nil;
-          // Don't retry at this size; a new source or reload starts over.
-          strongSelf->_upgradableLoadedFor = now;
-          return;
-        }
-        if (!strongSelf->_lifecycle.upgradeSucceeded(token)) {
-          return;  // superseded by a reload, recycle or drop
-        }
-        strongSelf->_task = nil;
-        // No fade: same picture, sharper.
-        [loader displayImage:image animation:animation inImageView:strongSelf->_imageView];
-        [strongSelf placeImage];
-        [strongSelf updateLiveText];
-        // Check again in case the view kept growing.
-        [strongSelf rememberImage:image animation:animation request:request];
-      }];
+  id<TIImageLoadTask> task =
+      [loader loadImageWithRequest:request
+                          progress:nil
+                        completion:^(UIImage *image, id animation, BOOL /* fromMemoryCache */,
+                                     NSError *error) {
+                          __typeof(self) strongSelf = weakSelf;
+                          if (strongSelf == nil) {
+                            return;
+                          }
+                          if (image == nil) {
+                            if (!strongSelf->_lifecycle.isUpgrading(token)) {
+                              return;
+                            }
+                            strongSelf->_lifecycle.upgradeFailed(token);
+                            strongSelf->_task = nil;
+                            // Don't retry at this size; a new source or reload starts over.
+                            strongSelf->_upgradableLoadedFor = now;
+                            return;
+                          }
+                          if (!strongSelf->_lifecycle.upgradeSucceeded(token)) {
+                            return;  // superseded by a reload, recycle or drop
+                          }
+                          strongSelf->_task = nil;
+                          // No fade: same picture, sharper.
+                          [loader displayImage:image
+                                     animation:animation
+                                   inImageView:strongSelf->_imageView];
+                          [strongSelf placeImage];
+                          [strongSelf updateLiveText];
+                          // Check again in case the view kept growing.
+                          [strongSelf rememberImage:image animation:animation request:request];
+                        }];
   // Keep the task only if it didn't complete synchronously.
   if (_lifecycle.isUpgrading(token)) {
     _task = task;
   }
 }
 
-
 - (void)deliverFailure:(NSError *)error {
-  [self emitFailure:TICoreErrorCode(error)
-            message:error.localizedDescription ?: @"Unknown error"];
+  [self emitFailure:TICoreErrorCode(error) message:error.localizedDescription ?: @"Unknown error"];
 }
 
 // Cross-fades from whatever is shown; memory hits appear instantly (like
@@ -804,10 +807,10 @@ struct TIStepEffects {
                             ? image.size
                             : CGSizeMake(image.size.width * image.scale / screenScale,
                                          image.size.height * image.scale / screenScale);
-  const auto placed = turboimage::placeImage(
-      {points.width, points.height}, {box.size.width, box.size.height},
-      toCoreResizeMode(props.resizeMode),
-      {.x = props.contentPositionX, .y = props.contentPositionY});
+  const auto placed =
+      turboimage::placeImage({points.width, points.height}, {box.size.width, box.size.height},
+                             toCoreResizeMode(props.resizeMode),
+                             {.x = props.contentPositionX, .y = props.contentPositionY});
   _imageView.contentMode = UIViewContentModeScaleToFill;
   _imageView.frame = CGRectMake(placed.x, placed.y, placed.width, placed.height);
 }
@@ -881,17 +884,19 @@ struct TIStepEffects {
   __weak __typeof(self) weakSelf = self;
   __block BOOL finished = NO;
   id<TIImageLoadTask> task = [loader loadImageWithRequest:built.request
-      progress:nil
-      completion:^(UIImage *image, id /* animation */, BOOL /* fromMemoryCache */, NSError *) {
-        finished = YES;
-        __typeof(self) strongSelf = weakSelf;
-        if (strongSelf == nil) {
-          return;
-        }
-        strongSelf->_placeholderTask = nil;
-        // A still, even if animated.
-        [strongSelf showPlaceholder:image generation:generation];
-      }];
+                                                 progress:nil
+                                               completion:^(UIImage *image, id /* animation */,
+                                                            BOOL /* fromMemoryCache */, NSError *) {
+                                                 finished = YES;
+                                                 __typeof(self) strongSelf = weakSelf;
+                                                 if (strongSelf == nil) {
+                                                   return;
+                                                 }
+                                                 strongSelf->_placeholderTask = nil;
+                                                 // A still, even if animated.
+                                                 [strongSelf showPlaceholder:image
+                                                                  generation:generation];
+                                               }];
   // Keep the task only if it didn't complete synchronously.
   if (!finished) {
     _placeholderTask = task;
@@ -978,8 +983,8 @@ typedef NS_OPTIONS(int, TILoadEvent) {
 
 - (void)emitProgress:(int64_t)completed total:(int64_t)total {
   if (auto emitter = [self emitter]) {
-    emitter->onProgress({.completed = static_cast<double>(completed),
-                         .total = static_cast<double>(total)});
+    emitter->onProgress(
+        {.completed = static_cast<double>(completed), .total = static_cast<double>(total)});
   }
 }
 

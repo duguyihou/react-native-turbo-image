@@ -52,9 +52,11 @@ struct Adapter {
     let results = Results(count: requests.count)
     return await withCheckedContinuation { continuation in
       for (index, request) in requests.enumerated() {
-        _ = loader.loadImage(with: request, progress: nil) { image, animation, fromMemoryCache, error in
+        _ = loader.loadImage(with: request, progress: nil) {
+          image, animation, fromMemoryCache, error in
           results.loaded[index] = Loaded(
-            image: image, animation: animation, fromMemoryCache: fromMemoryCache, error: error as NSError?)
+            image: image, animation: animation, fromMemoryCache: fromMemoryCache,
+            error: error as NSError?)
           let finished = results.loaded.compactMap { $0 }
           if finished.count == requests.count {
             continuation.resume(returning: finished)
@@ -106,7 +108,8 @@ struct Adapter {
       diskCacheRead: false, diskCacheWrite: false, allowNetwork: allowNetwork,
       processorKey: processorKey, processor: processor, headers: [], httpCache: false,
       decode: decodeSize, decodeFill: decodeFill,
-      vectorDecode: vectorSize ?? decodeSize, vectorDecodeFill: decodeFill, displayScale: displayScale)
+      vectorDecode: vectorSize ?? decodeSize, vectorDecodeFill: decodeFill,
+      displayScale: displayScale)
   }
 }
 

@@ -37,7 +37,8 @@ struct SVGTests {
       adapter.request(
         for: try Fixture.svg(), vectorSize: CGSize(width: 60, height: 40), processorKey: "record",
         processor: { image in
-          seen.value = CGSize(width: image.size.width * image.scale, height: image.size.height * image.scale)
+          seen.value = CGSize(
+            width: image.size.width * image.scale, height: image.size.height * image.scale)
           return image
         }))
 
@@ -63,7 +64,8 @@ struct SVGTests {
     let file = try Fixture.svg()
     let key = UUID().uuidString
     func request(drawnAt size: CGSize) -> TIImageRequest {
-      adapter.request(for: file, cacheKey: key, vectorSize: size, processorKey: "tint", processor: { $0 })
+      adapter.request(
+        for: file, cacheKey: key, vectorSize: size, processorKey: "tint", processor: { $0 })
     }
     _ = await adapter.load(request(drawnAt: CGSize(width: 60, height: 40)))
 

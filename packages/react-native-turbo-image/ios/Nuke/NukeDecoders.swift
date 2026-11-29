@@ -11,7 +11,9 @@ import UIKit
 enum TurboImageDecoders {
   /// `makeImageDecoder`. Nuke picks a task's decoder from the first chunk and
   /// keeps it, so return a dispatcher that decides on the complete bytes.
-  static func make(_ context: ImageDecodingContext, animations: AnimationSources) -> (any ImageDecoding)? {
+  static func make(_ context: ImageDecodingContext, animations: AnimationSources) -> (
+    any ImageDecoding
+  )? {
     ContentDecoder(
       fallback: ImageDecoders.Default(context: context),
       // The adapter sets `imageID` to the request's cache key.
@@ -48,7 +50,9 @@ struct ContentDecoder: ImageDecoding {
 
 /// Skips Nuke's decompression for SVG, which would rasterise the vector.
 final class TurboImagePipelineDelegate: ImagePipeline.Delegate {
-  func shouldDecompress(response: ImageResponse, for request: ImageRequest, pipeline: ImagePipeline) -> Bool {
+  func shouldDecompress(response: ImageResponse, for request: ImageRequest, pipeline: ImagePipeline)
+    -> Bool
+  {
     guard pipeline.configuration.isDecompressionEnabled else { return false }
     return response.container.type != SVGDecoder.assetType
   }
@@ -174,7 +178,8 @@ private enum CoreSVG {
   private typealias CreateFromData = @convention(c) (CFData, CFDictionary?) -> OpaquePointer?
   private typealias Release = @convention(c) (OpaquePointer) -> Void
   private typealias GetCanvasSize = @convention(c) (OpaquePointer) -> CGSize
-  private typealias ImageWithDocument = @convention(c) (AnyObject, Selector, OpaquePointer) -> UIImage?
+  private typealias ImageWithDocument =
+    @convention(c) (AnyObject, Selector, OpaquePointer) -> UIImage?
 
   private struct Symbols: @unchecked Sendable {
     let create: CreateFromData
@@ -184,7 +189,8 @@ private enum CoreSVG {
 
   // Resolved once. `@unchecked Sendable`: C function pointers are immutable.
   private static let symbols: Symbols? = {
-    guard let handle = dlopen("/System/Library/PrivateFrameworks/CoreSVG.framework/CoreSVG", RTLD_NOW),
+    guard
+      let handle = dlopen("/System/Library/PrivateFrameworks/CoreSVG.framework/CoreSVG", RTLD_NOW),
       let create = dlsym(handle, "CGSVGDocumentCreateFromData"),
       let release = dlsym(handle, "CGSVGDocumentRelease"),
       let canvasSize = dlsym(handle, "CGSVGDocumentGetCanvasSize")

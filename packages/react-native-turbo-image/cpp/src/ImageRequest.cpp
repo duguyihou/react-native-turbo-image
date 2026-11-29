@@ -14,19 +14,15 @@ constexpr std::array<std::string_view, 2> kRemoteSchemes = {"http", "https"};
 
 // Local sources (RFC §4.1). Always readable (even under `cacheOnly`) and
 // never disk-cached. Android-only schemes on iOS fail in the loader.
-constexpr std::array<std::string_view, 3> kLocalSchemes = {"file", "content",
-                                                           "android.resource"};
+constexpr std::array<std::string_view, 3> kLocalSchemes = {"file", "content", "android.resource"};
 
 template <std::size_t N>
-bool contains(const std::array<std::string_view, N>& schemes,
-              std::string_view scheme) {
+bool contains(const std::array<std::string_view, N>& schemes, std::string_view scheme) {
   return std::find(schemes.begin(), schemes.end(), scheme) != schemes.end();
 }
 
 // Not `std::tolower`: it is locale-dependent and can rewrite UTF-8 bytes.
-char toLowerAscii(char c) {
-  return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
-}
+char toLowerAscii(char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; }
 
 std::string lowerAscii(std::string_view s) {
   std::string out(s);
@@ -43,8 +39,7 @@ bool isTokenChar(char c) {
 }
 
 bool isValidHeader(const Header& header) {
-  if (header.name.empty() ||
-      !std::all_of(header.name.begin(), header.name.end(), isTokenChar)) {
+  if (header.name.empty() || !std::all_of(header.name.begin(), header.name.end(), isTokenChar)) {
     return false;
   }
   // Tab and printable ASCII only. That rejects CR and LF (header
@@ -64,27 +59,23 @@ bool isValidHeader(const Header& header) {
 //   3. `blur`: original, since its radius is in image pixels.
 //   4. `center`: original, since it draws 1:1.
 //   5. Otherwise the view's size.
-DecodeSize resolveDecodeSize(const ImageRequest& request,
-                             const ProcessingSpec& processing,
+DecodeSize resolveDecodeSize(const ImageRequest& request, const ProcessingSpec& processing,
                              bool hasPixels) {
-  const DecodeSize original{
-      .kind = DecodeSize::Kind::Original, .width = 0, .fill = false};
+  const DecodeSize original{.kind = DecodeSize::Kind::Original, .width = 0, .fill = false};
   if (hasPixels && !request.allowDownscaling) {
     return original;
   }
   if (processing.resizeWidth > 0) {
-    return {.kind = DecodeSize::Kind::Width,
-            .width = processing.resizeWidth,
-            .fill = false};
+    return {.kind = DecodeSize::Kind::Width, .width = processing.resizeWidth, .fill = false};
   }
   if (processing.blurRadius > 0 || request.resizeMode == ResizeMode::Center) {
     return original;
   }
   // Contain and scale-down fit inside the view; cover and stretch cover it.
-  return {.kind = DecodeSize::Kind::View,
-          .width = 0,
-          .fill = request.resizeMode == ResizeMode::Cover ||
-                  request.resizeMode == ResizeMode::Stretch};
+  return {
+      .kind = DecodeSize::Kind::View,
+      .width = 0,
+      .fill = request.resizeMode == ResizeMode::Cover || request.resizeMode == ResizeMode::Stretch};
 }
 
 }  // namespace
@@ -113,13 +104,12 @@ std::string canonicalCacheKey(std::string_view uri) {
   // may hold an unencoded one.
   const auto authority = uri.substr(authorityStart, authorityEnd - authorityStart);
   const auto at = authority.rfind('@');
-  const auto hostStart =
-      at == std::string_view::npos ? authorityStart : authorityStart + at + 1;
+  const auto hostStart = at == std::string_view::npos ? authorityStart : authorityStart + at + 1;
 
   std::string key;
   key.reserve(uri.size());
-  key += lowerAscii(uri.substr(0, authorityStart));          // scheme://
-  key += uri.substr(authorityStart, hostStart - authorityStart);  // userinfo@
+  key += lowerAscii(uri.substr(0, authorityStart));                    // scheme://
+  key += uri.substr(authorityStart, hostStart - authorityStart);       // userinfo@
   key += lowerAscii(uri.substr(hostStart, authorityEnd - hostStart));  // host:port
   key += uri.substr(authorityEnd);
   return key;
@@ -151,8 +141,8 @@ std::string originOf(std::string_view uri) {
   // A ':' after the last ']' is a port; an IPv6 literal holds colons too.
   const auto bracket = hostPort.rfind(']');
   const auto colon = hostPort.rfind(':');
-  const bool hasPort = colon != std::string_view::npos &&
-                       (bracket == std::string_view::npos || colon > bracket);
+  const bool hasPort =
+      colon != std::string_view::npos && (bracket == std::string_view::npos || colon > bracket);
   if (!hasPort) {
     if (scheme == "http") {
       origin += ":80";
@@ -186,19 +176,14 @@ namespace {
 // The lower-case scheme before "://", or empty without one.
 std::string schemeOf(std::string_view uri) {
   const auto schemeEnd = uri.find("://");
-  return schemeEnd == std::string_view::npos
-             ? std::string{}
-             : lowerAscii(uri.substr(0, schemeEnd));
+  return schemeEnd == std::string_view::npos ? std::string{} : lowerAscii(uri.substr(0, schemeEnd));
 }
 
 }  // namespace
 
-bool isRemoteSource(std::string_view uri) {
-  return contains(kRemoteSchemes, schemeOf(uri));
-}
+bool isRemoteSource(std::string_view uri) { return contains(kRemoteSchemes, schemeOf(uri)); }
 
-ResolveResult resolveRequest(const ImageRequest& request,
-                             RequestPurpose purpose) {
+ResolveResult resolveRequest(const ImageRequest& request, RequestPurpose purpose) {
   if (request.uri.empty()) {
     return {.request = std::nullopt, .error = RequestError::EmptyUri};
   }
@@ -208,13 +193,11 @@ ResolveResult resolveRequest(const ImageRequest& request,
   if (!isLocal && !contains(kRemoteSchemes, scheme)) {
     return {.request = std::nullopt, .error = RequestError::UnsupportedScheme};
   }
-  if (!std::all_of(request.headers.begin(), request.headers.end(),
-                   isValidHeader)) {
+  if (!std::all_of(request.headers.begin(), request.headers.end(), isValidHeader)) {
     return {.request = std::nullopt, .error = RequestError::InvalidHeader};
   }
 
-  const ProcessingSpec processing =
-      resolveProcessing(request.processing, request.pixelRatio);
+  const ProcessingSpec processing = resolveProcessing(request.processing, request.pixelRatio);
 
   // All fields spelled out for NDK clang's -Wmissing-field-initializers.
   ResolvedRequest resolved{
@@ -227,8 +210,7 @@ ResolveResult resolveRequest(const ImageRequest& request,
       .allowNetwork = true,
       .httpCache = false,
       .decode = resolveDecodeSize(request, processing, /*hasPixels=*/true),
-      .vectorDecode =
-          resolveDecodeSize(request, processing, /*hasPixels=*/false),
+      .vectorDecode = resolveDecodeSize(request, processing, /*hasPixels=*/false),
   };
 
   // Exhaustive (no `default:`) so a new policy fails to compile until handled.
@@ -312,7 +294,8 @@ bool needsLargerDecode(PixelSize decoded, PixelSize loadedFor, PixelSize now, bo
   constexpr double kRoundingSlack = 1;
   const bool shortOfWidth = loadedFor.width > decoded.width + kRoundingSlack;
   const bool shortOfHeight = loadedFor.height > decoded.height + kRoundingSlack;
-  const bool cappedBySource = fill ? (shortOfWidth || shortOfHeight) : (shortOfWidth && shortOfHeight);
+  const bool cappedBySource =
+      fill ? (shortOfWidth || shortOfHeight) : (shortOfWidth && shortOfHeight);
   if (cappedBySource) {
     return false;
   }
