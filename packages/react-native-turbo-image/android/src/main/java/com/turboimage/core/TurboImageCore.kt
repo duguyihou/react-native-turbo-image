@@ -26,17 +26,16 @@ object TurboImageCore {
   fun sameOrigin(a: String, b: String): Boolean = nativeSameOrigin(a, b)
 
   /** Resolves a view's [request]; [pixelRatio] converts `resize` from dp. */
-  fun resolve(request: ImageRequest, pixelRatio: Double): ResolveResult =
-    resolve(
-      request.uri,
-      request.cacheKey,
-      request.cachePolicy,
-      request.processing,
-      pixelRatio,
-      request.headers,
-      request.allowDownscaling,
-      request.resizeMode,
-    )
+  fun resolve(request: ImageRequest, pixelRatio: Double): ResolveResult = resolve(
+    request.uri,
+    request.cacheKey,
+    request.cachePolicy,
+    request.processing,
+    pixelRatio,
+    request.headers,
+    request.allowDownscaling,
+    request.resizeMode,
+  )
 
   /** [allowDownscaling] defaults to false: the cache module has no view size. */
   fun resolve(
@@ -49,22 +48,21 @@ object TurboImageCore {
     allowDownscaling: Boolean = false,
     resizeMode: ResizeMode = ResizeMode.CONTAIN,
     prefetch: Boolean = false,
-  ): ResolveResult =
-    nativeResolve(
-      uri,
-      cacheKey ?: "",
-      cachePolicy.nativeValue,
-      processing.resize,
-      processing.blur,
-      processing.monochrome.toNativeColor(),
-      processing.tint.toNativeColor(),
-      pixelRatio,
-      headers.flatMap { (name, value) -> listOf(name, value) }.toTypedArray(),
-      allowDownscaling,
-      resizeMode.nativeValue,
-      // `turboimage::RequestPurpose`: Display = 0, Prefetch = 1.
-      if (prefetch) 1 else 0,
-    )
+  ): ResolveResult = nativeResolve(
+    uri,
+    cacheKey ?: "",
+    cachePolicy.nativeValue,
+    processing.resize,
+    processing.blur,
+    processing.monochrome.toNativeColor(),
+    processing.tint.toNativeColor(),
+    pixelRatio,
+    headers.flatMap { (name, value) -> listOf(name, value) }.toTypedArray(),
+    allowDownscaling,
+    resizeMode.nativeValue,
+    // `turboimage::RequestPurpose`: Display = 0, Prefetch = 1.
+    if (prefetch) 1 else 0,
+  )
 
   /**
    * Resolves a source for the cache module, at original size. With [prefetch]
@@ -77,8 +75,7 @@ object TurboImageCore {
     cachePolicy: CachePolicy,
     headers: List<Pair<String, String>>,
     prefetch: Boolean = false,
-  ): ResolveResult =
-    resolve(uri, cacheKey, cachePolicy, headers = headers, allowDownscaling = false, prefetch = prefetch)
+  ): ResolveResult = resolve(uri, cacheKey, cachePolicy, headers = headers, allowDownscaling = false, prefetch = prefetch)
 
   // ARGB widened without sign extension; -1 means unset.
   private fun Int?.toNativeColor(): Long = this?.toLong()?.and(0xffffffffL) ?: -1L
@@ -87,8 +84,11 @@ object TurboImageCore {
   fun process(input: Bitmap, processorKey: String): Bitmap? {
     // The core needs ARGB_8888 (premultiplied RGBA8); copy other configs.
     val source =
-      if (input.config == Bitmap.Config.ARGB_8888) input
-      else input.copy(Bitmap.Config.ARGB_8888, false) ?: return null
+      if (input.config == Bitmap.Config.ARGB_8888) {
+        input
+      } else {
+        input.copy(Bitmap.Config.ARGB_8888, false) ?: return null
+      }
     // The core copies the bytes as they are, so the output must be read in
     // the input's colour space (Coil keeps a Display P3 photo in P3); in
     // sRGB a wide-gamut photo would look washed out. API 26 added both.
@@ -103,13 +103,12 @@ object TurboImageCore {
    * Decodes a blurhash or thumbhash; call off the main thread. Null on failure
    * or OOM: a throw on the executor thread would crash the app.
    */
-  fun decodePlaceholder(blurhash: String, thumbhash: String): PlaceholderPixels? =
-    try {
-      nativeDecodePlaceholder(blurhash, thumbhash)
-    } catch (e: OutOfMemoryError) {
-      Log.w("TurboImage", "Placeholder decode ran out of memory", e)
-      null
-    }
+  fun decodePlaceholder(blurhash: String, thumbhash: String): PlaceholderPixels? = try {
+    nativeDecodePlaceholder(blurhash, thumbhash)
+  } catch (e: OutOfMemoryError) {
+    Log.w("TurboImage", "Placeholder decode ran out of memory", e)
+    null
+  }
 
   // ---------------------------------------------------------------------
   // JNI declarations (TurboImageJni.cpp). `internal` ones need `@JvmName`,
@@ -231,8 +230,7 @@ object TurboImageCore {
     resizeMode: ResizeMode,
     positionX: Double,
     positionY: Double,
-  ): DoubleArray =
-    nativePlaceImage(imageWidth, imageHeight, boxWidth, boxHeight, resizeMode.nativeValue, positionX, positionY)
+  ): DoubleArray = nativePlaceImage(imageWidth, imageHeight, boxWidth, boxHeight, resizeMode.nativeValue, positionX, positionY)
 
   private external fun nativePlaceImage(
     imageWidth: Double,

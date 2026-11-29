@@ -19,9 +19,9 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.Options
 import coil3.svg.SvgDecoder
 import com.turboimage.core.TurboImageCore
-import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
 import okio.Path.Companion.toOkioPath
+import java.util.concurrent.TimeUnit
 
 // Builds TurboImage's single Coil `ImageLoader`: client, decoders, caches.
 
@@ -61,14 +61,17 @@ internal fun buildImageLoader(context: Context, cacheSizes: CacheSizes = CacheSi
           callFactory = buildOkHttpClient,
           cacheStrategy = { PolicyCacheStrategy() },
           concurrentRequestStrategy = { DeDupeConcurrentRequestStrategy() },
-        )
+        ),
       )
     }
     .memoryCache {
       MemoryCache.Builder()
         .apply {
-          if (cacheSizes.maxMemoryCost > 0) maxSizeBytes(cacheSizes.maxMemoryCost)
-          else maxSizePercent(context, 0.25)
+          if (cacheSizes.maxMemoryCost > 0) {
+            maxSizeBytes(cacheSizes.maxMemoryCost)
+          } else {
+            maxSizePercent(context, 0.25)
+          }
         }
         .build()
     }
@@ -100,8 +103,11 @@ private fun userAgentInterceptor(context: Context): okhttp3.Interceptor {
   return okhttp3.Interceptor { chain ->
     val request = chain.request()
     chain.proceed(
-      if (request.header("User-Agent") != null) request
-      else request.newBuilder().header("User-Agent", userAgent).build()
+      if (request.header("User-Agent") != null) {
+        request
+      } else {
+        request.newBuilder().header("User-Agent", userAgent).build()
+      },
     )
   }
 }

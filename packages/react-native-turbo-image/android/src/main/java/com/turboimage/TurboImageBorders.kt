@@ -68,8 +68,7 @@ internal object TurboImageBorders {
       return true
     }
     colors[propName]?.let { edge ->
-      BackgroundStyleApplicator.setBorderColor(
-        view, edge, ColorPropConverter.getColor(value, view.context))
+      BackgroundStyleApplicator.setBorderColor(view, edge, ColorPropConverter.getColor(value, view.context))
       return true
     }
     radii[propName]?.let { corner ->
@@ -80,8 +79,7 @@ internal object TurboImageBorders {
       return true
     }
     if (propName == "borderStyle") {
-      BackgroundStyleApplicator.setBorderStyle(
-        view, (value as? String)?.let { BorderStyle.fromString(it) })
+      BackgroundStyleApplicator.setBorderStyle(view, (value as? String)?.let { BorderStyle.fromString(it) })
       return true
     }
     return false

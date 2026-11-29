@@ -20,8 +20,7 @@ internal object TurboImageLoaders {
 
   /** The Coil adapter, created lazily (it needs a Context). */
   @Synchronized
-  fun get(context: Context): ImageLoaderAdapter =
-    adapter ?: CoilImageLoaderAdapter(context.applicationContext, cacheSizes).also { adapter = it }
+  fun get(context: Context): ImageLoaderAdapter = adapter ?: CoilImageLoaderAdapter(context.applicationContext, cacheSizes).also { adapter = it }
 }
 
 /** Cache sizes in bytes; 0 keeps the adapter's default. */

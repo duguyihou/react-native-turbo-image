@@ -45,10 +45,10 @@ internal class HeaderSizeDecoder(
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
     val orientation =
       runCatching {
-          result.source.source().peek().inputStream().use {
-            ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
-          }
+        result.source.source().peek().inputStream().use {
+          ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
         }
+      }
         .getOrDefault(ExifInterface.ORIENTATION_NORMAL)
     val turned =
       orientation == ExifInterface.ORIENTATION_ROTATE_90 ||
@@ -59,7 +59,6 @@ internal class HeaderSizeDecoder(
   }
 
   class Factory : Decoder.Factory {
-    override fun create(result: SourceFetchResult, options: Options, imageLoader: ImageLoader): Decoder =
-      HeaderSizeDecoder(result, options, imageLoader)
+    override fun create(result: SourceFetchResult, options: Options, imageLoader: ImageLoader): Decoder = HeaderSizeDecoder(result, options, imageLoader)
   }
 }

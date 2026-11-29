@@ -9,7 +9,8 @@ enum class CachePolicy(val nativeValue: Int) {
   MEMORY_ONLY(1),
   NO_CACHE(2),
   CACHE_ONLY(3),
-  URL_CACHE(4);
+  URL_CACHE(4),
+  ;
 
   companion object {
     /** Parses the JS spelling via the core. Unknown or null → DEFAULT. */
@@ -114,31 +115,28 @@ data class ResolvedRequest(
   val vectorDecode: DecodeSize
     get() = decodeSize(vectorDecodeKind, vectorDecodeWidth, vectorDecodeFill)
 
-  private fun decodeSize(kind: Int, width: Int, fill: Boolean): DecodeSize =
-    when (kind) {
-      DECODE_VIEW -> DecodeSize.View(fill)
-      DECODE_WIDTH -> DecodeSize.Width(width)
-      else -> DecodeSize.Original
-    }
+  private fun decodeSize(kind: Int, width: Int, fill: Boolean): DecodeSize = when (kind) {
+    DECODE_VIEW -> DecodeSize.View(fill)
+    DECODE_WIDTH -> DecodeSize.Width(width)
+    else -> DecodeSize.Original
+  }
 
   /** Request headers in order; never part of a cache key. */
   val headers: List<Pair<String, String>>
     get() = headerFields.toList().chunked(2) { (name, value) -> name to value }
 
   // A data class compares arrays by identity; compare their contents.
-  override fun equals(other: Any?): Boolean =
-    other is ResolvedRequest &&
-      url == other.url && cacheKey == other.cacheKey &&
-      memoryRead == other.memoryRead && memoryWrite == other.memoryWrite &&
-      diskRead == other.diskRead && diskWrite == other.diskWrite &&
-      allowNetwork == other.allowNetwork && processorKey == other.processorKey &&
-      httpCache == other.httpCache && decode == other.decode &&
-      vectorDecode == other.vectorDecode &&
-      headerFields.contentEquals(other.headerFields)
+  override fun equals(other: Any?): Boolean = other is ResolvedRequest &&
+    url == other.url && cacheKey == other.cacheKey &&
+    memoryRead == other.memoryRead && memoryWrite == other.memoryWrite &&
+    diskRead == other.diskRead && diskWrite == other.diskWrite &&
+    allowNetwork == other.allowNetwork && processorKey == other.processorKey &&
+    httpCache == other.httpCache && decode == other.decode &&
+    vectorDecode == other.vectorDecode &&
+    headerFields.contentEquals(other.headerFields)
 
-  override fun hashCode(): Int =
-    listOf(url, cacheKey, memoryRead, memoryWrite, diskRead, diskWrite, allowNetwork, processorKey, httpCache, decode, vectorDecode)
-      .hashCode() * 31 + headerFields.contentHashCode()
+  override fun hashCode(): Int = listOf(url, cacheKey, memoryRead, memoryWrite, diskRead, diskWrite, allowNetwork, processorKey, httpCache, decode, vectorDecode)
+    .hashCode() * 31 + headerFields.contentHashCode()
 }
 
 /** Constructed from JNI; `errorCode` mirrors `turboimage::RequestError`. */

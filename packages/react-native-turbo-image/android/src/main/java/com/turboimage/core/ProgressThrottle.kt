@@ -5,8 +5,7 @@ class ProgressThrottle {
   // lastPercent, lastReportedBytes, reportedCompletion (C++ defaults).
   private val state = longArrayOf(-1L, -1L, 0L)
 
-  fun shouldReport(completed: Long, total: Long): Boolean =
-    TurboImageCore.nativeShouldReportProgress(state, completed, total)
+  fun shouldReport(completed: Long, total: Long): Boolean = TurboImageCore.nativeShouldReportProgress(state, completed, total)
 
   /** True if a final {total, total} event must still be emitted on success. */
   fun finish(total: Long): Boolean = TurboImageCore.nativeFinishProgress(state, total)

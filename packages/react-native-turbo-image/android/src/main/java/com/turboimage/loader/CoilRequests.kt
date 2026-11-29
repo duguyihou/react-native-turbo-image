@@ -28,10 +28,10 @@ import coil3.transform.Transformation
 import coil3.transition.CrossfadeDrawable
 import com.turboimage.core.ResolvedRequest
 import com.turboimage.core.TurboImageCore
-import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.resume
 
 // Translates a resolved request into a Coil request, plus the Coil extension
 // points it uses (target, transformation, size resolver, vector decoder).
@@ -40,42 +40,41 @@ import kotlinx.coroutines.withContext
  * Mechanical translation; the core already decided policy, keys and size.
  * [view] is null for a prefetch.
  */
-internal fun ResolvedRequest.toCoilRequest(context: Context, view: View?): ImageRequest.Builder =
-  ImageRequest.Builder(context)
-    .data(url)
-    .memoryCacheKey(cacheKey)
-    .apply {
-      // An explicit memory key has no size, so tag original-size entries
-      // with Coil's size extra to keep them apart from view-sized ones.
-      // A processed SVG also keys by its vector size, or views of different
-      // sizes would share one drawing. Trade-off: an unprocessed one does not.
-      if (decode == ResolvedRequest.DecodeSize.Original) {
-        val vectorKey = if (processorKey.isEmpty() || vectorDecode == decode) "" else vectorKey(vectorDecode, view)
-        if (vectorKey != null) {
-          memoryCacheKeyExtra(COIL_SIZE_EXTRA, Size.ORIGINAL.toString())
-          if (vectorKey.isNotEmpty()) memoryCacheKeyExtra(VECTOR_SIZE_EXTRA, vectorKey)
-        }
+internal fun ResolvedRequest.toCoilRequest(context: Context, view: View?): ImageRequest.Builder = ImageRequest.Builder(context)
+  .data(url)
+  .memoryCacheKey(cacheKey)
+  .apply {
+    // An explicit memory key has no size, so tag original-size entries
+    // with Coil's size extra to keep them apart from view-sized ones.
+    // A processed SVG also keys by its vector size, or views of different
+    // sizes would share one drawing. Trade-off: an unprocessed one does not.
+    if (decode == ResolvedRequest.DecodeSize.Original) {
+      val vectorKey = if (processorKey.isEmpty() || vectorDecode == decode) "" else vectorKey(vectorDecode, view)
+      if (vectorKey != null) {
+        memoryCacheKeyExtra(COIL_SIZE_EXTRA, Size.ORIGINAL.toString())
+        if (vectorKey.isNotEmpty()) memoryCacheKeyExtra(VECTOR_SIZE_EXTRA, vectorKey)
       }
     }
-    .diskCacheKey(diskKey())
-    .memoryCachePolicy(tierPolicy(memoryRead, memoryWrite))
-    .diskCachePolicy(tierPolicy(diskRead, diskWrite))
-    .networkCachePolicy(if (allowNetwork) CachePolicy.ENABLED else CachePolicy.DISABLED)
-    .apply {
-      // Read by PolicyCacheStrategy to apply HTTP freshness.
-      if (httpCache) extras[PolicyCacheStrategy.HTTP_CACHE] = true
-      applyDecodeSize(decode, view)
-      // Only the decoder knows it's an SVG, so the vector size travels as an
-      // extra for VectorSizeDecoderFactory.
-      if (vectorDecode != decode) {
-        vectorTarget(vectorDecode, view)?.let { extras[VectorTarget.KEY] = it }
-      }
-      if (processorKey.isNotEmpty()) {
-        transformations(CoreProcessingTransformation(processorKey))
-        // The processor takes one bitmap, the first frame (as on iOS).
-        extras[ApngDecoder.STILL] = true
-      }
+  }
+  .diskCacheKey(diskKey())
+  .memoryCachePolicy(tierPolicy(memoryRead, memoryWrite))
+  .diskCachePolicy(tierPolicy(diskRead, diskWrite))
+  .networkCachePolicy(if (allowNetwork) CachePolicy.ENABLED else CachePolicy.DISABLED)
+  .apply {
+    // Read by PolicyCacheStrategy to apply HTTP freshness.
+    if (httpCache) extras[PolicyCacheStrategy.HTTP_CACHE] = true
+    applyDecodeSize(decode, view)
+    // Only the decoder knows it's an SVG, so the vector size travels as an
+    // extra for VectorSizeDecoderFactory.
+    if (vectorDecode != decode) {
+      vectorTarget(vectorDecode, view)?.let { extras[VectorTarget.KEY] = it }
     }
+    if (processorKey.isNotEmpty()) {
+      transformations(CoreProcessingTransformation(processorKey))
+      // The processor takes one bitmap, the first frame (as on iOS).
+      extras[ApngDecoder.STILL] = true
+    }
+  }
 
 /**
  * Coil's internal memory-key extra for an entry's size (3.6.3).
@@ -87,29 +86,32 @@ internal const val COIL_SIZE_EXTRA = "coil#size"
 private const val VECTOR_SIZE_EXTRA = "turboimage#vector"
 
 /** [vector] as a key part, in pixels; null if the view has no size yet. */
-private fun vectorKey(vector: ResolvedRequest.DecodeSize, view: View?): String? =
-  when (vector) {
-    ResolvedRequest.DecodeSize.Original -> ""
-    is ResolvedRequest.DecodeSize.Width -> "w=${vector.pixels}"
-    // The area inside the padding, which `LaidOutSizeResolver` draws for:
-    // two views of one size, one with a border, need different drawings.
-    is ResolvedRequest.DecodeSize.View ->
-      view?.let {
-        val width = it.width - it.paddingLeft - it.paddingRight
-        val height = it.height - it.paddingTop - it.paddingBottom
-        if (width > 0 && height > 0) "${width}x${height}" + if (vector.fill) ",fill" else "" else null
-      }
-  }
+private fun vectorKey(vector: ResolvedRequest.DecodeSize, view: View?): String? = when (vector) {
+  ResolvedRequest.DecodeSize.Original -> ""
+
+  is ResolvedRequest.DecodeSize.Width -> "w=${vector.pixels}"
+
+  // The area inside the padding, which `LaidOutSizeResolver` draws for:
+  // two views of one size, one with a border, need different drawings.
+  is ResolvedRequest.DecodeSize.View ->
+    view?.let {
+      val width = it.width - it.paddingLeft - it.paddingRight
+      val height = it.height - it.paddingTop - it.paddingBottom
+      if (width > 0 && height > 0) "${width}x$height" + if (vector.fill) ",fill" else "" else null
+    }
+}
 
 /** The core's decode target as Coil sizing (sampled while decoding). */
 private fun ImageRequest.Builder.applyDecodeSize(decode: ResolvedRequest.DecodeSize, view: View?) {
   when (decode) {
     ResolvedRequest.DecodeSize.Original -> size(Size.ORIGINAL)
+
     is ResolvedRequest.DecodeSize.View -> {
       // No view (prefetch): no bound. The core never asks for this anyway.
       if (view != null) size(LaidOutSizeResolver(view)) else size(Size.ORIGINAL)
       scale(if (decode.fill) Scale.FILL else Scale.FIT)
     }
+
     is ResolvedRequest.DecodeSize.Width -> {
       size(Dimension(decode.pixels), Dimension.Undefined)
       scale(Scale.FIT)
@@ -120,15 +122,16 @@ private fun ImageRequest.Builder.applyDecodeSize(decode: ResolvedRequest.DecodeS
 }
 
 /** The vector target, or null for the SVG's own size. */
-private fun vectorTarget(decode: ResolvedRequest.DecodeSize, view: View?): VectorTarget? =
-  when (decode) {
-    ResolvedRequest.DecodeSize.Original -> null
-    // A prefetch has no view.
-    is ResolvedRequest.DecodeSize.View ->
-      view?.let { VectorTarget(LaidOutSizeResolver(it), if (decode.fill) Scale.FILL else Scale.FIT) }
-    is ResolvedRequest.DecodeSize.Width ->
-      VectorTarget(SizeResolver(Size(Dimension(decode.pixels), Dimension.Undefined)), Scale.FIT)
-  }
+private fun vectorTarget(decode: ResolvedRequest.DecodeSize, view: View?): VectorTarget? = when (decode) {
+  ResolvedRequest.DecodeSize.Original -> null
+
+  // A prefetch has no view.
+  is ResolvedRequest.DecodeSize.View ->
+    view?.let { VectorTarget(LaidOutSizeResolver(it), if (decode.fill) Scale.FILL else Scale.FIT) }
+
+  is ResolvedRequest.DecodeSize.Width ->
+    VectorTarget(SizeResolver(Size(Dimension(decode.pixels), Dimension.Undefined)), Scale.FIT)
+}
 
 /** HTTP-cache entries share the DiskCache under their own URL-keyed prefix. */
 private fun ResolvedRequest.diskKey() = if (httpCache) httpDiskKey(url) else cacheKey
@@ -136,16 +139,14 @@ private fun ResolvedRequest.diskKey() = if (httpCache) httpDiskKey(url) else cac
 internal fun httpDiskKey(url: String) = "turboimage-http:$url"
 
 /** The request's headers, in order; `add` keeps repeated names. */
-internal fun ResolvedRequest.networkHeaders(): NetworkHeaders.Builder =
-  NetworkHeaders.Builder().apply { headers.forEach { (name, value) -> add(name, value) } }
+internal fun ResolvedRequest.networkHeaders(): NetworkHeaders.Builder = NetworkHeaders.Builder().apply { headers.forEach { (name, value) -> add(name, value) } }
 
-private fun tierPolicy(read: Boolean, write: Boolean): CachePolicy =
-  when {
-    read && write -> CachePolicy.ENABLED
-    read -> CachePolicy.READ_ONLY
-    write -> CachePolicy.WRITE_ONLY
-    else -> CachePolicy.DISABLED
-  }
+private fun tierPolicy(read: Boolean, write: Boolean): CachePolicy = when {
+  read && write -> CachePolicy.ENABLED
+  read -> CachePolicy.READ_ONLY
+  write -> CachePolicy.WRITE_ONLY
+  else -> CachePolicy.DISABLED
+}
 
 /**
  * Sets only the loaded image; Coil's default would wipe our placeholder on
@@ -177,7 +178,9 @@ internal class KeepCurrentImageTarget(view: ImageView) : ImageViewTarget(view) {
  * the old one is fitted or cropped into that box (Coil's `scale`) for the
  * length of the fade only.
  */
-private class SizedAsItsEnd(private val crossfade: CrossfadeDrawable) : DrawableWrapper(crossfade), Animatable {
+private class SizedAsItsEnd(private val crossfade: CrossfadeDrawable) :
+  DrawableWrapper(crossfade),
+  Animatable {
   override fun getIntrinsicWidth() = crossfade.end?.intrinsicWidth ?: -1
 
   override fun getIntrinsicHeight() = crossfade.end?.intrinsicHeight ?: -1
@@ -197,9 +200,8 @@ private class SizedAsItsEnd(private val crossfade: CrossfadeDrawable) : Drawable
 private class CoreProcessingTransformation(private val processorKey: String) : Transformation() {
   override val cacheKey: String = processorKey
 
-  override suspend fun transform(input: Bitmap, size: Size): Bitmap =
-    TurboImageCore.process(input, processorKey)
-      ?: throw IllegalStateException("TurboImage processing failed ($processorKey)")
+  override suspend fun transform(input: Bitmap, size: Size): Bitmap = TurboImageCore.process(input, processorKey)
+    ?: throw IllegalStateException("TurboImage processing failed ($processorKey)")
 }
 
 /**
@@ -228,8 +230,15 @@ private class LaidOutSizeResolver(private val view: View) : SizeResolver {
       val listener =
         object : View.OnLayoutChangeListener {
           override fun onLayoutChange(
-            v: View, left: Int, top: Int, right: Int, bottom: Int,
-            oldLeft: Int, oldTop: Int, oldRight: Int, oldBottom: Int,
+            v: View,
+            left: Int,
+            top: Int,
+            right: Int,
+            bottom: Int,
+            oldLeft: Int,
+            oldTop: Int,
+            oldRight: Int,
+            oldBottom: Int,
           ) = proceed.run()
         }
       stopWaiting = {

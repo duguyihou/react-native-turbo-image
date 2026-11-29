@@ -11,7 +11,9 @@ import expo.modules.ExpoReactHostFactory
 
 // Expo's host factory and lifecycle dispatcher, as in Expo's bare template:
 // expo-image is an Expo module and needs both.
-class MainApplication : Application(), ReactApplication {
+class MainApplication :
+  Application(),
+  ReactApplication {
 
   override val reactHost: ReactHost by lazy {
     ExpoReactHostFactory.getDefaultReactHost(

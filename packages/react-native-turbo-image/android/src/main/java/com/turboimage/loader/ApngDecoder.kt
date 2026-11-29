@@ -18,12 +18,12 @@ import com.github.penfeizhou.animation.apng.APNGDrawable
 import com.github.penfeizhou.animation.apng.decode.APNGDecoder
 import com.github.penfeizhou.animation.loader.ByteBufferLoader
 import com.github.penfeizhou.animation.loader.Loader
-import java.nio.ByteBuffer
-import kotlin.math.roundToInt
 import kotlinx.coroutines.runInterruptible
 import okio.BufferedSource
 import okio.ByteString.Companion.encodeUtf8
 import okio.ByteString.Companion.toByteString
+import java.nio.ByteBuffer
+import kotlin.math.roundToInt
 
 /**
  * APNG via APNG4Android; Android's ImageDecoder shows only the first frame.
@@ -76,10 +76,12 @@ internal class ApngDecoder private constructor(
     val open = if (options.scale == Scale.FIT) Int.MAX_VALUE else Int.MIN_VALUE
     val multiplier =
       DecodeUtils.computeSizeMultiplier(
-          width, height,
-          options.size.width.pxOrElse { open }, options.size.height.pxOrElse { open },
-          options.scale,
-        )
+        width,
+        height,
+        options.size.width.pxOrElse { open },
+        options.size.height.pxOrElse { open },
+        options.scale,
+      )
         .coerceAtMost(1.0)
     return (width * multiplier).roundToInt().coerceAtLeast(1) to
       (height * multiplier).roundToInt().coerceAtLeast(1)
@@ -93,8 +95,7 @@ internal class ApngDecoder private constructor(
    * native, +40 MB Java). The view still places it by this size, so
    * `contentFit` sees the image's aspect ratio.
    */
-  private class FittedApngDrawable(decoder: SampledApngDecoder, private val width: Int, private val height: Int) :
-    APNGDrawable(decoder) {
+  private class FittedApngDrawable(decoder: SampledApngDecoder, private val width: Int, private val height: Int) : APNGDrawable(decoder) {
     override fun getIntrinsicWidth() = width
 
     override fun getIntrinsicHeight() = height
@@ -148,8 +149,11 @@ internal class ApngDecoder private constructor(
       // size in image pixels. Rounded up, as BitmapFactory rounds down.
       val sampled = canvas == null || sample <= 1 ||
         (width == canvas.width() / sample && height == canvas.height() / sample)
-      return if (sampled) super.obtainBitmap(width, height)
-      else super.obtainBitmap((width + sample - 1) / sample, (height + sample - 1) / sample)
+      return if (sampled) {
+        super.obtainBitmap(width, height)
+      } else {
+        super.obtainBitmap((width + sample - 1) / sample, (height + sample - 1) / sample)
+      }
     }
   }
 
@@ -159,8 +163,7 @@ internal class ApngDecoder private constructor(
   }
 
   class Factory : Decoder.Factory {
-    override fun create(result: SourceFetchResult, options: Options, imageLoader: ImageLoader): Decoder? =
-      if (!options.getExtra(STILL) && isApng(result.source.source())) ApngDecoder(result, options) else null
+    override fun create(result: SourceFetchResult, options: Options, imageLoader: ImageLoader): Decoder? = if (!options.getExtra(STILL) && isApng(result.source.source())) ApngDecoder(result, options) else null
   }
 
   companion object {
@@ -191,7 +194,8 @@ internal class ApngDecoder private constructor(
           }
           peek.skip(length + 4) // data + CRC
         }
-        @Suppress("UNREACHABLE_CODE") false
+        @Suppress("UNREACHABLE_CODE")
+        false
       } catch (_: java.io.IOException) {
         false // truncated or not a PNG
       }

@@ -50,19 +50,45 @@ class TurboImageView internal constructor(
 
   // Placeholder props; a change re-applies the placeholder.
   var blurhash: String? = null
-    set(value) { if (field != value) { field = value; needsPlaceholder = true } }
+    set(value) {
+      if (field != value) {
+        field = value
+        needsPlaceholder = true
+      }
+    }
   var thumbhash: String? = null
-    set(value) { if (field != value) { field = value; needsPlaceholder = true } }
+    set(value) {
+      if (field != value) {
+        field = value
+        needsPlaceholder = true
+      }
+    }
   var memoryCacheKey: String? = null
-    set(value) { if (field != value) { field = value; needsPlaceholder = true } }
+    set(value) {
+      if (field != value) {
+        field = value
+        needsPlaceholder = true
+      }
+    }
+
   // `placeholder.uri`; see [loadPlaceholder].
   var placeholderUri: String? = null
-    set(value) { if (field != value) { field = value; needsPlaceholder = true } }
+    set(value) {
+      if (field != value) {
+        field = value
+        needsPlaceholder = true
+      }
+    }
 
   // Starts no load by itself; only affects how a load in the same
   // transaction treats the previous image.
   var recyclingKey: String? = null
-    set(value) { if (field != value) { field = value; recyclingKeyChanged = true } }
+    set(value) {
+      if (field != value) {
+        field = value
+        recyclingKeyChanged = true
+      }
+    }
 
   /**
    * A change to either starts a new load. [allowHardware] is not in the
@@ -76,15 +102,19 @@ class TurboImageView internal constructor(
   // The inputs the current load was started for; null before the first load.
   private var loadedFor: LoadInputs? = null
   private var needsPlaceholder = false
+
   // Ignored when [needsPlaceholder] re-applies anyway.
   private var showPlaceholderOnFailureChanged = false
   private var recyclingKeyChanged = false
+
   // The core decides what is shown and which events fire (shared with iOS);
   // this view reports what happened and runs the returned effects.
   private val lifecycle = ViewLifecycle()
+
   // Cancels the load in flight; null when there is none.
   private var handle: LoadHandle? = null
   private var progressThrottle = ProgressThrottle()
+
   // Last Content-Length seen, for the throttle's finish().
   private var lastProgressTotal = -1L
 
@@ -102,6 +132,7 @@ class TurboImageView internal constructor(
   )
 
   private var upgradable: Upgradable? = null
+
   // Cancels the image placeholder's load; null when there is none.
   private var placeholderHandle: LoadHandle? = null
 
@@ -111,7 +142,12 @@ class TurboImageView internal constructor(
    * [onTransactionEnd]).
    */
   var showPlaceholderOnFailure = false
-    set(value) { if (field != value) { field = value; showPlaceholderOnFailureChanged = true } }
+    set(value) {
+      if (field != value) {
+        field = value
+        showPlaceholderOnFailureChanged = true
+      }
+    }
 
   /** Cross-fade duration in ms; 0 disables it. */
   var fadeDuration = 300
@@ -130,10 +166,12 @@ class TurboImageView internal constructor(
   // (see `ViewLifecycle::retry`); any other network failure waits for the
   // next return to the foreground.
   private var backgroundTrips = 0L
+
   // The app context's state: a `ThemedReactContext` forwards listeners to it
   // but never resumes itself, so its own state is always `BEFORE_CREATE`.
   private var inForeground =
     reactContext.reactApplicationContext.lifecycleState == LifecycleState.RESUMED
+
   // RN calls `onHostResume` at once if the host is already resumed: harmless,
   // since nothing has failed yet.
   private val hostListener =
@@ -188,9 +226,19 @@ class TurboImageView internal constructor(
 
   // `contentPosition` as fractions of the free space (0.5 = centred).
   var contentPositionX = 0.5
-    set(value) { if (field != value) { field = value; updatePlacement() } }
+    set(value) {
+      if (field != value) {
+        field = value
+        updatePlacement()
+      }
+    }
   var contentPositionY = 0.5
-    set(value) { if (field != value) { field = value; updatePlacement() } }
+    set(value) {
+      if (field != value) {
+        field = value
+        updatePlacement()
+      }
+    }
 
   // False while ImageView's constructor runs (see [updatePlacement]).
   private var constructed = false
@@ -221,9 +269,14 @@ class TurboImageView internal constructor(
     }
     val (x, y, w, h) =
       TurboImageCore.placeImage(
-          image.intrinsicWidth.toDouble(), image.intrinsicHeight.toDouble(),
-          boxWidth.toDouble(), boxHeight.toDouble(),
-          request.resizeMode, contentPositionX, contentPositionY)
+        image.intrinsicWidth.toDouble(),
+        image.intrinsicHeight.toDouble(),
+        boxWidth.toDouble(),
+        boxHeight.toDouble(),
+        request.resizeMode,
+        contentPositionX,
+        contentPositionY,
+      )
         .map { it.toFloat() }
     placementMatrix.setScale(w / image.intrinsicWidth, h / image.intrinsicHeight)
     placementMatrix.postTranslate(x, y)
@@ -258,7 +311,6 @@ class TurboImageView internal constructor(
     // A thinner border or padding grows the area the image draws in.
     upgradeIfOutgrown()
   }
-
 
   /** Called once per Fabric transaction, after all props have landed. */
   fun onTransactionEnd() {
@@ -299,14 +351,15 @@ class TurboImageView internal constructor(
   }
 
   // `memoryCacheKey` wins if several kinds are set.
-  private fun placeholderKind() =
-    when {
-      !memoryCacheKey.isNullOrEmpty() -> PlaceholderKind.MEMORY_CACHE_KEY
-      // An image placeholder arrives async, like a decoded hash.
-      !blurhash.isNullOrEmpty() || !thumbhash.isNullOrEmpty() || !placeholderUri.isNullOrEmpty() ->
-        PlaceholderKind.HASH
-      else -> PlaceholderKind.NONE
-    }
+  private fun placeholderKind() = when {
+    !memoryCacheKey.isNullOrEmpty() -> PlaceholderKind.MEMORY_CACHE_KEY
+
+    // An image placeholder arrives async, like a decoded hash.
+    !blurhash.isNullOrEmpty() || !thumbhash.isNullOrEmpty() || !placeholderUri.isNullOrEmpty() ->
+      PlaceholderKind.HASH
+
+    else -> PlaceholderKind.NONE
+  }
 
   private fun reload() {
     // Nothing to upgrade until the new image arrives.
@@ -328,12 +381,13 @@ class TurboImageView internal constructor(
           object : StepEffects() {
             override fun startLoad(token: Long) = startLoad(result, token)
           }
+
         is ResolveFailure ->
           object : StepEffects() {
-            override fun deliverInvalidRequest() =
-              emitFailure(
-                LoadErrorCode.INVALID_REQUEST.nativeValue,
-                "Invalid request (core error ${result.errorCode})")
+            override fun deliverInvalidRequest() = emitFailure(
+              LoadErrorCode.INVALID_REQUEST.nativeValue,
+              "Invalid request (core error ${result.errorCode})",
+            )
           }
       },
     )
@@ -385,28 +439,36 @@ class TurboImageView internal constructor(
           handle?.cancel()
           handle = null
         }
+
         Effect.Kind.CLEAR_IMAGE -> setImageDrawable(null)
+
         Effect.Kind.EMIT_CANCELLED -> emitCompletion("cancelled")
+
         Effect.Kind.EMIT_COMPLETED -> emitCompletion("completed")
+
         Effect.Kind.DELIVER_INVALID_REQUEST -> step.deliverInvalidRequest()
+
         Effect.Kind.START_LOAD -> step.startLoad(token = effect.value)
+
         Effect.Kind.DELIVER_SUCCESS -> {
           handle = null
           step.deliverSuccess()
         }
+
         Effect.Kind.DELIVER_FAILURE -> {
           handle = null
           step.deliverFailure()
         }
+
         Effect.Kind.SHOW_CACHED_PLACEHOLDER -> showCachedPlaceholder()
+
         Effect.Kind.DECODE_PLACEHOLDER -> decodePlaceholder(generation = effect.value)
       }
     }
   }
 
   // `density` matches RN's PixelRatio, so `resize` (dp) matches JS layout.
-  private fun resolve(request: ImageRequest) =
-    TurboImageCore.resolve(request, resources.displayMetrics.density.toDouble())
+  private fun resolve(request: ImageRequest) = TurboImageCore.resolve(request, resources.displayMetrics.density.toDouble())
 
   private fun emitStart() = emit("topStart") { putString("state", "running") }
 
@@ -437,23 +499,24 @@ class TurboImageView internal constructor(
             emitProgress(completed, total)
           }
 
-          override fun onSuccess(width: Int, height: Int, animated: Boolean) =
-            perform(
-              lifecycle.loadSucceeded(token),
-              object : StepEffects() {
-                override fun deliverSuccess() {
-                  cancelPlaceholderLoad()
-                  deliverSuccess(width, height, request.url)
-                  remember(request, width, height, animated, sizeAtStart)
-                }
-              })
+          override fun onSuccess(width: Int, height: Int, animated: Boolean) = perform(
+            lifecycle.loadSucceeded(token),
+            object : StepEffects() {
+              override fun deliverSuccess() {
+                cancelPlaceholderLoad()
+                deliverSuccess(width, height, request.url)
+                remember(request, width, height, animated, sizeAtStart)
+              }
+            },
+          )
 
           override fun onError(code: Int, message: String) {
             perform(
               lifecycle.loadFailed(token, placeholderKind(), showPlaceholderOnFailure, code, request.url),
               object : StepEffects() {
                 override fun deliverFailure() = emitFailure(code, message)
-              })
+              },
+            )
             // Cut off by a trip to the background and back: retry now. Still
             // in the background: `onHostResume` retries.
             if (backgroundTrips != tripsAtStart && inForeground) retryFailedLoad()
@@ -471,7 +534,11 @@ class TurboImageView internal constructor(
 
   /** Records a view-sized image, then checks whether the view already outgrew it. */
   private fun remember(
-    request: ResolvedRequest, width: Int, height: Int, animated: Boolean, sizeAtStart: Pair<Int, Int>,
+    request: ResolvedRequest,
+    width: Int,
+    height: Int,
+    animated: Boolean,
+    sizeAtStart: Pair<Int, Int>,
   ) {
     val decode = request.decode as? ResolvedRequest.DecodeSize.View
     // Never upgrade an animation: the reload would restart it (as on iOS).
@@ -483,7 +550,10 @@ class TurboImageView internal constructor(
     val laidOut = startWidth > 0 && startHeight > 0
     upgradable =
       Upgradable(
-        request, decode.fill, width, height,
+        request,
+        decode.fill,
+        width,
+        height,
         loadedForWidth = if (laidOut) startWidth else contentWidth(),
         loadedForHeight = if (laidOut) startHeight else contentHeight(),
       )
@@ -501,9 +571,14 @@ class TurboImageView internal constructor(
     val nowHeight = contentHeight()
     val outgrown =
       ViewLifecycle.needsLargerDecode(
-        shown.decodedWidth, shown.decodedHeight,
-        shown.loadedForWidth, shown.loadedForHeight,
-        nowWidth, nowHeight, shown.fill)
+        shown.decodedWidth,
+        shown.decodedHeight,
+        shown.loadedForWidth,
+        shown.loadedForHeight,
+        nowWidth,
+        nowHeight,
+        shown.fill,
+      )
     if (!outgrown) return
     val upgradeRequest = shown.request
     val token = lifecycle.startUpgrade()
@@ -524,8 +599,11 @@ class TurboImageView internal constructor(
             upgradable =
               shown.copy(
                 request = upgradeRequest,
-                decodedWidth = width, decodedHeight = height,
-                loadedForWidth = nowWidth, loadedForHeight = nowHeight)
+                decodedWidth = width,
+                decodedHeight = height,
+                loadedForWidth = nowWidth,
+                loadedForHeight = nowHeight,
+              )
             // It may have kept growing meanwhile.
             upgradeIfOutgrown()
           }
@@ -560,7 +638,8 @@ class TurboImageView internal constructor(
   private fun showCachedPlaceholder() {
     setImageDrawable(
       TurboImageCore.memoryCacheKeyCandidates(memoryCacheKey.orEmpty())
-        .firstNotNullOfOrNull { loader.memoryCachedDrawable(it, resources) })
+        .firstNotNullOfOrNull { loader.memoryCachedDrawable(it, resources) },
+    )
   }
 
   private fun decodePlaceholder(generation: Long) {
@@ -596,8 +675,14 @@ class TurboImageView internal constructor(
     val placeholder =
       resolve(
         request.copy(
-          uri = uri, headers = headers, cacheKey = null, cachePolicy = CachePolicy.DEFAULT,
-          processing = Processing(), allowDownscaling = true))
+          uri = uri,
+          headers = headers,
+          cacheKey = null,
+          cachePolicy = CachePolicy.DEFAULT,
+          processing = Processing(),
+          allowDownscaling = true,
+        ),
+      )
         as? ResolvedRequest
     if (placeholder == null) {
       // An unusable URI shows no placeholder.
@@ -632,17 +717,15 @@ class TurboImageView internal constructor(
     placeholderHandle = null
   }
 
-  private fun emitFailure(code: Int, message: String) =
-    emit("topFailure") {
-      putString("code", TurboImageCore.loadErrorCodeName(code))
-      putString("error", message)
-    }
+  private fun emitFailure(code: Int, message: String) = emit("topFailure") {
+    putString("code", TurboImageCore.loadErrorCodeName(code))
+    putString("error", message)
+  }
 
-  private fun emitProgress(completed: Long, total: Long) =
-    emit("topProgress") {
-      putDouble("completed", completed.toDouble())
-      putDouble("total", if (total > 0) total.toDouble() else -1.0)
-    }
+  private fun emitProgress(completed: Long, total: Long) = emit("topProgress") {
+    putDouble("completed", completed.toDouble())
+    putDouble("total", if (total > 0) total.toDouble() else -1.0)
+  }
 
   private fun emitCompletion(state: String) = emit("topCompletion") { putString("state", state) }
 

@@ -242,8 +242,7 @@ internal class CacheTest : AdapterTest() {
   @Test
   fun aPrefetchWritesMemoryOnlyWithoutADiskTier() {
     val uri = photo()
-    fun prefetch(policy: CachePolicy) =
-      TurboImageCore.resolveForCache(uri, null, policy, emptyList(), prefetch = true) as ResolvedRequest
+    fun prefetch(policy: CachePolicy) = TurboImageCore.resolveForCache(uri, null, policy, emptyList(), prefetch = true) as ResolvedRequest
 
     assertFalse(prefetch(CachePolicy.DEFAULT).memoryWrite)
     assertTrue(prefetch(CachePolicy.DEFAULT).diskWrite)

@@ -32,8 +32,7 @@ class ProcessingTest {
     return (resolved as ResolvedRequest).processorKey
   }
 
-  private fun rows(bitmap: Bitmap): List<List<Int>> =
-    (0 until bitmap.height).map { y -> (0 until bitmap.width).map { x -> bitmap.getPixel(x, y) } }
+  private fun rows(bitmap: Bitmap): List<List<Int>> = (0 until bitmap.height).map { y -> (0 until bitmap.width).map { x -> bitmap.getPixel(x, y) } }
 
   @Test
   fun everyPixelComesBackInItsPlace() {

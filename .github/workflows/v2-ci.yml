@@ -66,6 +66,14 @@ jobs:
           python3 -m venv "${RUNNER_TEMP}/clang-format"
           "${RUNNER_TEMP}/clang-format/bin/pip" install --quiet "clang-format==${version}"
           echo "${RUNNER_TEMP}/clang-format/bin" >> "${GITHUB_PATH}"
+      # ktlint runs on Java; the script downloads the pinned jar into tmp/
+      # and checks its hash, cached or not.
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '${{ env.JAVA_VERSION }}' }
+      - uses: actions/cache@v6
+        with:
+          path: tmp/ktlint
+          key: ktlint-${{ hashFiles('scripts/format-native.sh') }}
       - run: bash scripts/format-native.sh --check
 
   core:
