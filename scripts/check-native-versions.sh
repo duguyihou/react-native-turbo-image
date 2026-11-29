@@ -40,6 +40,12 @@ expect "${pkg}/cpp/CMakeLists.txt" "googletest/archive/refs/tags/v${GOOGLETEST_V
 expect "${v2_root}/apps/example/package.json" "\"react-native\": \"${REACT_NATIVE_VERSION}\"" "example react-native ${REACT_NATIVE_VERSION}"
 expect "${v2_root}/apps/example/android/build.gradle" "kotlinVersion = \"${KOTLIN_VERSION}\"" "example Kotlin ${KOTLIN_VERSION}"
 
+# The core reports its own version (in the Android loader's User-Agent),
+# so it must move with the package's on every release.
+package_version="$(sed -n 's/^  "version": "\(.*\)",$/\1/p' "${pkg}/package.json")"
+expect "${pkg}/cpp/src/ImageRequest.cpp" "coreVersion() { return \"${package_version}\"; }" \
+  "core version ${package_version} (package.json)"
+
 # Package.swift and the podspec both link the vendored xcframeworks, so
 # their build is the one Nuke pin to check, when built locally.
 vendored="${pkg}/ios/vendor/Nuke.version"

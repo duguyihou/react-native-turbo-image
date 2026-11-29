@@ -55,8 +55,11 @@ so `npm install react-native-turbo-image` keeps giving 1.x.
 
 The workflow checks the tag against `package.json` and that `v2 CI` passed on
 the commit, builds the Nuke frameworks, and publishes with npm's trusted
-publishing, which adds a provenance attestation. To rehearse, run the workflow
-by hand from the Actions tab: that is a dry run unless told otherwise.
+publishing, which adds a provenance attestation. It then creates a GitHub
+pre-release for the tag, with notes GitHub writes from the pull requests
+merged since the previous `v2.*` tag, so pull request titles are the
+changelog. To rehearse, run the workflow by hand from the Actions tab: that
+is a dry run unless told otherwise.
 
 One-time setup on npmjs.com: react-native-turbo-image → Settings → Trusted
 publisher → GitHub Actions, repository `duguyihou/react-native-turbo-image`,
