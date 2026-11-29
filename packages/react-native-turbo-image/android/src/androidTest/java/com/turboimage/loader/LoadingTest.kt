@@ -57,7 +57,6 @@ internal class LoadingTest : AdapterTest() {
     assertNotNull(outcome.view.drawable)
   }
 
-  /** `loadPlaceholder` returns a view-sized image; the view decides whether to show it. */
   /** The view skips upgrades for animated images, so the adapter must say which they are. */
   @Test
   fun animatedImagesAreReportedAsAnimated() {
@@ -69,6 +68,7 @@ internal class LoadingTest : AdapterTest() {
     assertFalse("a still", load(resolve(photo())).animated)
   }
 
+  /** `loadPlaceholder` returns a view-sized image; the view decides whether to show it. */
   @Test
   fun aPlaceholderLoadReturnsTheImageWithoutPaintingTheView() {
     val view = addView()
