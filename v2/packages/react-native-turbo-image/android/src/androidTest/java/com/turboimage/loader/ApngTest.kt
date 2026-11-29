@@ -11,9 +11,22 @@ import android.view.PixelCopy
 import android.view.View
 import android.widget.ImageView
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import coil3.ImageLoader
+import coil3.decode.DataSource
+import coil3.decode.Decoder
+import coil3.decode.ImageSource
+import coil3.fetch.SourceFetchResult
+import coil3.request.Options
 import com.turboimage.core.Processing
+import java.net.URL
+import java.util.concurrent.CancellationException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.locks.LockSupport
+import kotlinx.coroutines.runBlocking
+import okio.Buffer
+import okio.FileSystem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
@@ -115,6 +128,51 @@ internal class ApngTest : AdapterTest() {
 
     val reds = List(6) { red(capture(shown), shown).also { settle(130) } }.toSet()
     assertTrue("frames shown: $reds", reds.size >= 3)
+  }
+
+  /**
+   * The library reads the header on its worker and parks the decoding
+   * thread once, so any permit already on that thread wakes it early. A
+   * cancelled decode can leave one on a pooled IO thread: the worker unparks
+   * the thread after it has moved on. The next APNG decoded there used to
+   * fail as `decode`.
+   */
+  @Test
+  fun anApngDecodesOnAThreadThatHoldsAStrayPermit() {
+    val decoder = apngDecoder()
+
+    // As a cancelled decode's late unpark would.
+    LockSupport.unpark(Thread.currentThread())
+    val image = checkNotNull(runBlocking { decoder.decode() }).image
+
+    assertEquals(1000 to 1000, image.width to image.height)
+  }
+
+  /** Cancellation interrupts the decoding thread; the decode ends there. */
+  @Test
+  fun anInterruptedApngDecodeIsCancelled() {
+    val decoder = apngDecoder()
+
+    Thread.currentThread().interrupt()
+    val outcome = try {
+      runCatching { runBlocking { decoder.decode() } }
+    } finally {
+      Thread.interrupted()
+    }
+
+    assertTrue("cancelled: $outcome", outcome.exceptionOrNull() is CancellationException)
+  }
+
+  /** Coil's APNG decoder for `/anim-large.png`, as Coil would create it. */
+  private fun apngDecoder(): Decoder {
+    val context = InstrumentationRegistry.getInstrumentation().targetContext
+    val bytes = URL(fixture("anim-large.png")).readBytes()
+    val fetched = SourceFetchResult(
+      ImageSource(Buffer().write(bytes), FileSystem.SYSTEM),
+      "image/png",
+      DataSource.NETWORK,
+    )
+    return checkNotNull(ApngDecoder.Factory().create(fetched, Options(context), ImageLoader(context)))
   }
 
   /** Native and Java heap in use, after collecting garbage (bitmaps free their pixels then). */
