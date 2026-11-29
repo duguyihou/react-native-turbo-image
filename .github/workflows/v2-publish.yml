@@ -7,11 +7,15 @@
 # npmjs.com for repository duguyihou/react-native-turbo-image and workflow
 # `v2-publish.yml`.
 #
-# Refuses: a tag that doesn't match package.json, a commit without a green
-# `v2 CI` run, and stable versions (pre-releases go to `next`, so `latest`
-# stays on 1.x). A tag push also creates a GitHub pre-release whose notes
-# GitHub writes from the pull requests merged since the previous v2 tag.
-# TODO: a stable path (dist-tag `latest`, and a full GitHub release).
+# Refuses: a tag that doesn't match package.json, and a commit without a
+# green `v2 CI` run.
+#
+# A pre-release (2.0.0-beta.2) goes to the `next` dist-tag, and a tag push
+# creates a GitHub pre-release. A stable version (2.0.0) goes to `latest`,
+# which is what `npm install react-native-turbo-image` installs, and a tag
+# push creates a full GitHub release marked latest. Release notes are
+# written by GitHub from the pull requests merged since the previous v2 tag
+# (pre-release) or the previous stable v2 tag (stable).
 name: v2 publish
 
 on:
@@ -81,9 +85,11 @@ jobs:
             echo "::error::Tag ${GITHUB_REF_NAME} does not match package.json version ${version} (expected v${version})."
             exit 1
           fi
-          if [[ "${version}" != *-* ]]; then
-            echo "::error::${version} is not a pre-release. This workflow publishes pre-releases only, under the 'next' dist-tag; see the TODO at the top of v2-publish.yml."
-            exit 1
+          # A hyphen marks a semver pre-release.
+          if [[ "${version}" == *-* ]]; then
+            echo "dist_tag=next" >> "$GITHUB_OUTPUT"
+          else
+            echo "dist_tag=latest" >> "$GITHUB_OUTPUT"
           fi
           # A tag push publishes; a manual run only when asked to.
           if [[ "${GITHUB_EVENT_NAME}" == "push" || "${{ inputs.dry-run }}" == "false" ]]; then
@@ -91,7 +97,7 @@ jobs:
           else
             echo "dry_run=true" >> "$GITHUB_OUTPUT"
           fi
-          echo "Publishing ${version} (dry run: $(grep -o 'dry_run=.*' "$GITHUB_OUTPUT" | cut -d= -f2))"
+          echo "Publishing ${version} to $(grep -o 'dist_tag=.*' "$GITHUB_OUTPUT" | cut -d= -f2) (dry run: $(grep -o 'dry_run=.*' "$GITHUB_OUTPUT" | cut -d= -f2))"
 
       - name: Require a green v2 CI run for this commit
         env:
@@ -124,24 +130,35 @@ jobs:
       - name: Publish
         working-directory: packages/react-native-turbo-image
         run: |
-          args=(--access public --tag next)
+          args=(--access public --tag "${{ steps.version.outputs.dist_tag }}")
           if [[ "${{ steps.version.outputs.dry_run }}" == "true" ]]; then
             args+=(--dry-run)
           fi
           npm publish "${args[@]}"
 
       # Only for a tag push: a manual run has no tag to attach a release to.
-      # The notes start at the previous v2 tag; left to itself, GitHub picks
-      # the newest release, which can be a 1.x tag on another branch. With
-      # no earlier v2 tag (the first beta) it falls back to the newest tag in
-      # this commit's history.
+      # GitHub writes the notes from the pull requests merged since a start
+      # tag. Left to itself it starts at the latest GitHub release, which can
+      # be a 1.x one on another branch, so the start is chosen here: the
+      # previous v2 tag, or for a stable release the previous stable one, so
+      # 2.1.0's notes cover everything since 2.0.0 and not just since its
+      # last beta. 2.0.0 has no stable v2 tag before it; its notes start at
+      # the newest 1.x tag in its history and cover all of v2.
       - name: Create the GitHub release
         if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          args=(--prerelease --generate-notes --verify-tag)
-          previous="$(git describe --tags --abbrev=0 --match 'v2.*' "${GITHUB_SHA}^" 2> /dev/null || true)"
+          args=(--generate-notes --verify-tag)
+          if [[ "${{ steps.version.outputs.dist_tag }}" == "next" ]]; then
+            args+=(--prerelease)
+            previous="$(git describe --tags --abbrev=0 --match 'v2.*' "${GITHUB_SHA}^" 2> /dev/null || true)"
+          else
+            # Also shown as the repository's latest release, over any 1.x one.
+            args+=(--latest)
+            previous="$(git describe --tags --abbrev=0 --match 'v2.*' --exclude 'v2.*-*' "${GITHUB_SHA}^" 2> /dev/null \
+              || git describe --tags --abbrev=0 --match 'v1.*' "${GITHUB_SHA}^" 2> /dev/null || true)"
+          fi
           if [[ -n "${previous}" ]]; then
             args+=(--notes-start-tag "${previous}")
           fi
