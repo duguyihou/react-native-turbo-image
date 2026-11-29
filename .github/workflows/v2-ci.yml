@@ -49,6 +49,25 @@ jobs:
       - run: bash scripts/check-native-versions.sh
       - run: shellcheck -x scripts/*.sh
 
+  # macOS for `swift format`, which comes with Xcode; the Xcode pin above
+  # therefore pins its output too.
+  native-format:
+    name: Native format
+    runs-on: xcode-27
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"
+      # The version the script requires, read from the script so it is
+      # pinned in one place.
+      - name: Install the pinned clang-format
+        run: |
+          version="$(sed -n 's/^clang_format_version=//p' scripts/format-native.sh)"
+          python3 -m venv "${RUNNER_TEMP}/clang-format"
+          "${RUNNER_TEMP}/clang-format/bin/pip" install --quiet "clang-format==${version}"
+          echo "${RUNNER_TEMP}/clang-format/bin" >> "${GITHUB_PATH}"
+      - run: bash scripts/format-native.sh --check
+
   core:
     name: C++ core (${{ matrix.os }}, ${{ matrix.cc }}, ${{ matrix.build }})
     needs: versions
