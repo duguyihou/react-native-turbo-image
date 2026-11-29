@@ -1,6 +1,7 @@
 package com.turboimage.loader
 
 import android.graphics.Bitmap
+import android.graphics.Rect
 import coil3.Extras
 import coil3.ImageLoader
 import coil3.asImage
@@ -49,7 +50,7 @@ internal class ApngDecoder private constructor(
     val decoder = SampledApngDecoder(BytesLoader(bytes))
     // Reads the header on the decoder's worker, so the main thread never
     // waits for it when the view first asks for the size.
-    val image = decoder.bounds
+    val image = decoder.awaitBounds()
     if (image.isEmpty) throw IllegalStateException("Not a decodable APNG")
     val (width, height) = fitted(image.width(), image.height())
     // Picks the frame sample now, so playback never starts at full size.
@@ -119,6 +120,27 @@ internal class ApngDecoder private constructor(
    * TODO: drop once APNG4Android samples that request itself.
    */
   private class SampledApngDecoder(loader: Loader) : APNGDecoder(loader, null) {
+    /**
+     * The canvas, read on the worker; empty if the header could not be read.
+     * 3.0.5's `getBounds()` parks this thread once, and any permit already on
+     * it ends the wait before the worker has read anything. Our own decodes
+     * can leave such permits: a cancelled one is interrupted out of the park,
+     * and the worker unparks the thread later, by when it is back in the pool.
+     * The worker sets `fullRect` (to the canvas or `RECT_EMPTY`) before it
+     * unparks, so null means woken early. Each retry posts another read,
+     * which finds the canvas set and only unparks.
+     */
+    fun awaitBounds(): Rect {
+      while (true) {
+        fullRect?.let { return it }
+        // `park` returns at once on an interrupted thread: without this, a
+        // cancelled decode would spin, posting a read each pass, until the
+        // worker finished.
+        if (Thread.interrupted()) throw InterruptedException()
+        bounds
+      }
+    }
+
     override fun obtainBitmap(width: Int, height: Int): Bitmap? {
       val canvas = fullRect
       val sample = sampleSize
