@@ -2,10 +2,10 @@ package com.turboimage.loader
 
 import android.content.Context
 import android.content.res.Resources
-import android.graphics.drawable.Animatable
 import android.graphics.ImageDecoder
-import android.os.Build
+import android.graphics.drawable.Animatable
 import android.graphics.drawable.Drawable
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
@@ -35,6 +35,7 @@ import java.util.concurrent.Executors
  */
 internal class CoilImageLoaderAdapter(context: Context, cacheSizes: CacheSizes = CacheSizes()) : ImageLoaderAdapter {
   private val appContext = context.applicationContext
+
   // Internal for instrumented tests.
   internal val imageLoader: ImageLoader = buildImageLoader(appContext, cacheSizes)
 
@@ -48,13 +49,16 @@ internal class CoilImageLoaderAdapter(context: Context, cacheSizes: CacheSizes =
     var finished = false
     // Null when nothing listens: no token header, no byte counting.
     val token =
-      if (!options.reportProgress) null
-      else ProgressInterceptor.register { completed, total ->
-        // Asynchronous like Coil's own callbacks, so progress stays ordered
-        // before onSuccess; a plain `post` waits behind the sync barrier.
-        val message = Message.obtain(mainHandler) { if (!finished) listener.onProgress(completed, total) }
-        message.isAsynchronous = true
-        mainHandler.sendMessage(message)
+      if (!options.reportProgress) {
+        null
+      } else {
+        ProgressInterceptor.register { completed, total ->
+          // Asynchronous like Coil's own callbacks, so progress stays ordered
+          // before onSuccess; a plain `post` waits behind the sync barrier.
+          val message = Message.obtain(mainHandler) { if (!finished) listener.onProgress(completed, total) }
+          message.isAsynchronous = true
+          mainHandler.sendMessage(message)
+        }
       }
     fun finish() {
       finished = true
@@ -78,7 +82,7 @@ internal class CoilImageLoaderAdapter(context: Context, cacheSizes: CacheSizes =
         .httpHeaders(
           request.networkHeaders()
             .apply { if (token != null) set(ProgressInterceptor.TOKEN_HEADER, token.toString()) }
-            .build()
+            .build(),
         )
         .target(KeepCurrentImageTarget(target))
         // Skips memory hits and fades from the current drawable.
@@ -185,8 +189,18 @@ internal class CoilImageLoaderAdapter(context: Context, cacheSizes: CacheSizes =
           if (!request.memoryWrite) decoderFactory(HeaderSizeDecoder.Factory())
         }
         .listener(
-          onSuccess = { _, _ -> if (!finished) { finished = true; onDone(true) } },
-          onError = { _, _ -> if (!finished) { finished = true; onDone(false) } },
+          onSuccess = { _, _ ->
+            if (!finished) {
+              finished = true
+              onDone(true)
+            }
+          },
+          onError = { _, _ ->
+            if (!finished) {
+              finished = true
+              onDone(false)
+            }
+          },
         )
         .build()
     val disposable = imageLoader.enqueue(coilRequest)
@@ -198,8 +212,7 @@ internal class CoilImageLoaderAdapter(context: Context, cacheSizes: CacheSizes =
 
   // Coil keys entries by key and extras, so match on the key string alone
   // to find every variant.
-  private fun memoryKeysFor(cacheKey: String) =
-    imageLoader.memoryCache?.keys?.filter { it.key == cacheKey }.orEmpty()
+  private fun memoryKeysFor(cacheKey: String) = imageLoader.memoryCache?.keys?.filter { it.key == cacheKey }.orEmpty()
 
   override fun remove(requests: List<ResolvedRequest>, onDone: (Throwable?) -> Unit) {
     onDiskThread(
@@ -266,20 +279,23 @@ internal class CoilImageLoaderAdapter(context: Context, cacheSizes: CacheSizes =
    * `ImageDecoder.DecodeException` is an `IOException`, so check it first.
    * Anything else non-transport is a decode failure.
    */
-  private fun classify(error: Throwable, request: ResolvedRequest): Int =
-    when {
-      error is HttpException && error.response.code == 504 && !request.allowNetwork ->
-        LoadErrorCode.NOT_CACHED.nativeValue
-      error is HttpException && error.response.code == 504 -> LoadErrorCode.NETWORK.nativeValue
-      error is HttpException -> LoadErrorCode.HTTP.nativeValue
-      Build.VERSION.SDK_INT >= 28 && error is ImageDecoder.DecodeException -> LoadErrorCode.DECODE.nativeValue
-      error is IOException -> LoadErrorCode.NETWORK.nativeValue
-      else -> LoadErrorCode.DECODE.nativeValue
-    }
+  private fun classify(error: Throwable, request: ResolvedRequest): Int = when {
+    error is HttpException && error.response.code == 504 && !request.allowNetwork ->
+      LoadErrorCode.NOT_CACHED.nativeValue
+
+    error is HttpException && error.response.code == 504 -> LoadErrorCode.NETWORK.nativeValue
+
+    error is HttpException -> LoadErrorCode.HTTP.nativeValue
+
+    Build.VERSION.SDK_INT >= 28 && error is ImageDecoder.DecodeException -> LoadErrorCode.DECODE.nativeValue
+
+    error is IOException -> LoadErrorCode.NETWORK.nativeValue
+
+    else -> LoadErrorCode.DECODE.nativeValue
+  }
 
   // A still is a BitmapImage; animated formats decode to an Animatable drawable.
-  private fun isAnimated(image: Image, view: ImageView): Boolean =
-    image !is BitmapImage && image.asDrawable(view.resources) is Animatable
+  private fun isAnimated(image: Image, view: ImageView): Boolean = image !is BitmapImage && image.asDrawable(view.resources) is Animatable
 
   companion object {
     private const val LOG_TAG = "TurboImage"

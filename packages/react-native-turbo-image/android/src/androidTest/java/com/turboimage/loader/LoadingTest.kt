@@ -13,10 +13,6 @@ import com.turboimage.core.LoadErrorCode
 import com.turboimage.core.Processing
 import com.turboimage.core.ResizeMode
 import com.turboimage.core.ResolvedRequest
-import java.io.File
-import java.util.UUID
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -25,6 +21,10 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
+import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * A load through the adapter: the decode size, the failure codes, progress,

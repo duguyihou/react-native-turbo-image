@@ -12,10 +12,9 @@ class MainActivity : ReactActivity() {
 
   // Wrapped so Expo modules (expo-image) receive the activity's lifecycle,
   // as in Expo's bare template.
-  override fun createReactActivityDelegate(): ReactActivityDelegate =
-      ReactActivityDelegateWrapper(
-          this,
-          BuildConfig.IS_NEW_ARCHITECTURE_ENABLED,
-          object : DefaultReactActivityDelegate(this, mainComponentName, fabricEnabled) {},
-      )
+  override fun createReactActivityDelegate(): ReactActivityDelegate = ReactActivityDelegateWrapper(
+    this,
+    BuildConfig.IS_NEW_ARCHITECTURE_ENABLED,
+    object : DefaultReactActivityDelegate(this, mainComponentName, fabricEnabled) {},
+  )
 }

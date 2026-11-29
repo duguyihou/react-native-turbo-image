@@ -21,8 +21,7 @@ import com.turboimage.loader.TurboImageLoaders
  * Cache-management TurboModule. Sources resolve through the C++ core like a
  * view's, so prefetched entries match the keys a view will hit.
  */
-class TurboImageModule(private val context: ReactApplicationContext) :
-  NativeTurboImageModuleSpec(context) {
+class TurboImageModule(private val context: ReactApplicationContext) : NativeTurboImageModuleSpec(context) {
 
   // In-flight prefetches, kept alive until they settle. Main thread only.
   private val prefetches = mutableSetOf<LoadHandle>()
@@ -112,7 +111,8 @@ class TurboImageModule(private val context: ReactApplicationContext) :
                 Arguments.createMap().apply {
                   putDouble("width", width.toDouble())
                   putDouble("height", height.toDouble())
-                })
+                },
+              )
             },
             onError = { code, message ->
               settled()
@@ -124,8 +124,7 @@ class TurboImageModule(private val context: ReactApplicationContext) :
   }
 
   // Runs on the JS thread; TurboImageLoaders is synchronised for it.
-  override fun configureCache(maxDiskSize: Double, maxMemoryCost: Double): Boolean =
-    TurboImageLoaders.configureCache(CacheSizes(maxDiskSize.toLong(), maxMemoryCost.toLong()))
+  override fun configureCache(maxDiskSize: Double, maxMemoryCost: Double): Boolean = TurboImageLoaders.configureCache(CacheSizes(maxDiskSize.toLong(), maxMemoryCost.toLong()))
 
   override fun dispose(sources: ReadableArray, promise: Promise) {
     UiThreadUtil.runOnUiThread {
@@ -151,8 +150,11 @@ class TurboImageModule(private val context: ReactApplicationContext) :
 
   // Only a failed disk-cache write rejects (Android only).
   private fun settle(promise: Promise, failure: Throwable?) {
-    if (failure == null) promise.resolve(null)
-    else promise.reject("disk", failure.message ?: "Disk cache operation failed", failure)
+    if (failure == null) {
+      promise.resolve(null)
+    } else {
+      promise.reject("disk", failure.message ?: "Disk cache operation failed", failure)
+    }
   }
 
   // Cancel prefetches on teardown. Promises stay unsettled on purpose: their

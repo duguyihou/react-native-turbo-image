@@ -14,7 +14,8 @@ import com.turboimage.loader.TurboImageLoaders
 /** Codegen-backed view manager; an unimplemented spec prop is a compile error. */
 @ReactModule(name = TurboImageViewManager.NAME)
 class TurboImageViewManager :
-  SimpleViewManager<TurboImageView>(), TurboImageViewManagerInterface<TurboImageView> {
+  SimpleViewManager<TurboImageView>(),
+  TurboImageViewManagerInterface<TurboImageView> {
 
   // The generated delegate, extended with the border style props.
   private val delegate = TurboImagePropsDelegate(this)
@@ -127,10 +128,9 @@ class TurboImageViewManager :
     super.onDropViewInstance(view)
   }
 
-  override fun getExportedCustomDirectEventTypeConstants(): Map<String, Any> =
-    listOf("Start", "Progress", "Success", "Failure", "Completion").associate {
-      "top$it" to mapOf("registrationName" to "on$it")
-    }
+  override fun getExportedCustomDirectEventTypeConstants(): Map<String, Any> = listOf("Start", "Progress", "Success", "Failure", "Completion").associate {
+    "top$it" to mapOf("registrationName" to "on$it")
+  }
 
   companion object {
     const val NAME = "TurboImageView"

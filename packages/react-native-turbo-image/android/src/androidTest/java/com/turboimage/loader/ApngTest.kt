@@ -19,11 +19,6 @@ import coil3.decode.ImageSource
 import coil3.fetch.SourceFetchResult
 import coil3.request.Options
 import com.turboimage.core.Processing
-import java.net.URL
-import java.util.concurrent.CancellationException
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.locks.LockSupport
 import kotlinx.coroutines.runBlocking
 import okio.Buffer
 import okio.FileSystem
@@ -33,6 +28,11 @@ import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.net.URL
+import java.util.concurrent.CancellationException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.locks.LockSupport
 
 /**
  * APNGs play, each view on its own, and a view costs memory for its own
@@ -191,7 +191,10 @@ internal class ApngTest : AdapterTest() {
     val bitmap = Bitmap.createBitmap(size.first, size.second, Bitmap.Config.ARGB_8888)
     val done = CountDownLatch(1)
     var result = -1
-    PixelCopy.request(window, bitmap, { result = it; done.countDown() }, Handler(Looper.getMainLooper()))
+    PixelCopy.request(window, bitmap, {
+      result = it
+      done.countDown()
+    }, Handler(Looper.getMainLooper()))
     assertTrue("PixelCopy timed out", done.await(TIMEOUT_SECONDS, TimeUnit.SECONDS))
     assertEquals("PixelCopy", PixelCopy.SUCCESS, result)
     return bitmap
@@ -225,6 +228,7 @@ internal class ApngTest : AdapterTest() {
     const val TAG = "ApngTest"
     const val VIEWS = 5
     const val SMALL_VIEW = 100
+
     /** A decoded ARGB frame at twice [SMALL_VIEW]'s side. */
     const val VIEW_FRAME_BYTES = 2L * SMALL_VIEW * 2 * SMALL_VIEW * 4
   }

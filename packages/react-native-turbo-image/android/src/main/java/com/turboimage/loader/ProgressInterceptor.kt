@@ -1,7 +1,5 @@
 package com.turboimage.loader
 
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicLong
 import okhttp3.Interceptor
 import okhttp3.MediaType
 import okhttp3.Response
@@ -10,6 +8,8 @@ import okio.Buffer
 import okio.BufferedSource
 import okio.ForwardingSource
 import okio.buffer
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Routes OkHttp download progress to its load. Coil has no progress API, so
@@ -42,17 +42,17 @@ internal class ProgressInterceptor : Interceptor {
   ) : ResponseBody() {
     private val source: BufferedSource by lazy {
       object : ForwardingSource(body.source()) {
-          var completed = 0L
+        var completed = 0L
 
-          override fun read(sink: Buffer, byteCount: Long): Long {
-            val read = super.read(sink, byteCount)
-            if (read > 0) {
-              completed += read
-              listener.onBytes(completed, body.contentLength())
-            }
-            return read
+        override fun read(sink: Buffer, byteCount: Long): Long {
+          val read = super.read(sink, byteCount)
+          if (read > 0) {
+            completed += read
+            listener.onBytes(completed, body.contentLength())
           }
+          return read
         }
+      }
         .buffer()
     }
 
@@ -70,8 +70,7 @@ internal class ProgressInterceptor : Interceptor {
     private val listeners = ConcurrentHashMap<Long, Listener>()
 
     /** Registers [listener] and returns the token to send with the request. */
-    fun register(listener: Listener): Long =
-      nextToken.getAndIncrement().also { listeners[it] = listener }
+    fun register(listener: Listener): Long = nextToken.getAndIncrement().also { listeners[it] = listener }
 
     fun unregister(token: Long) {
       listeners.remove(token)

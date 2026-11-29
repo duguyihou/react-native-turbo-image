@@ -38,10 +38,7 @@ class ViewLifecycle {
     requestValid: Boolean,
     placeholder: PlaceholderKind,
     showPlaceholderOnFailure: Boolean,
-  ): List<Effect> =
-    effects(
-      TurboImageCore.nativeLifecycleReload(
-        state, recyclingKeyChanged, imageOnScreen, requestValid, placeholder.nativeValue, showPlaceholderOnFailure))
+  ): List<Effect> = effects(TurboImageCore.nativeLifecycleReload(state, recyclingKeyChanged, imageOnScreen, requestValid, placeholder.nativeValue, showPlaceholderOnFailure))
 
   fun isInFlight(token: Long): Boolean = TurboImageCore.nativeLifecycleIsInFlight(state, token)
 
@@ -57,29 +54,20 @@ class ViewLifecycle {
     showPlaceholderOnFailure: Boolean,
     code: Int,
     sourceUri: String,
-  ): List<Effect> =
-    effects(
-      TurboImageCore.nativeLifecycleLoadFailed(
-        state, token, placeholder.nativeValue, showPlaceholderOnFailure, code, sourceUri))
+  ): List<Effect> = effects(TurboImageCore.nativeLifecycleLoadFailed(state, token, placeholder.nativeValue, showPlaceholderOnFailure, code, sourceUri))
 
   /** Whether [retry] would start a load; a plain read, for the many views that won't. */
   fun mayRetry(): Boolean = state[5] != 0L
 
   /** The failed load again, as a new load with events; empty if it may not retry. */
-  fun retry(placeholder: PlaceholderKind, showPlaceholderOnFailure: Boolean): List<Effect> =
-    effects(TurboImageCore.nativeLifecycleRetry(state, placeholder.nativeValue, showPlaceholderOnFailure))
+  fun retry(placeholder: PlaceholderKind, showPlaceholderOnFailure: Boolean): List<Effect> = effects(TurboImageCore.nativeLifecycleRetry(state, placeholder.nativeValue, showPlaceholderOnFailure))
 
-  fun applyPlaceholder(placeholder: PlaceholderKind, showPlaceholderOnFailure: Boolean): List<Effect> =
-    effects(TurboImageCore.nativeLifecycleApplyPlaceholder(state, placeholder.nativeValue, showPlaceholderOnFailure))
+  fun applyPlaceholder(placeholder: PlaceholderKind, showPlaceholderOnFailure: Boolean): List<Effect> = effects(TurboImageCore.nativeLifecycleApplyPlaceholder(state, placeholder.nativeValue, showPlaceholderOnFailure))
 
   /** `showPlaceholderOnFailure` alone changed: re-applies only over a failure. */
-  fun showPlaceholderOnFailureChanged(placeholder: PlaceholderKind, showPlaceholderOnFailure: Boolean): List<Effect> =
-    effects(
-      TurboImageCore.nativeLifecycleShowPlaceholderOnFailureChanged(
-        state, placeholder.nativeValue, showPlaceholderOnFailure))
+  fun showPlaceholderOnFailureChanged(placeholder: PlaceholderKind, showPlaceholderOnFailure: Boolean): List<Effect> = effects(TurboImageCore.nativeLifecycleShowPlaceholderOnFailureChanged(state, placeholder.nativeValue, showPlaceholderOnFailure))
 
-  fun placeholderDecoded(generation: Long, placeholder: PlaceholderKind, showPlaceholderOnFailure: Boolean): Boolean =
-    TurboImageCore.nativeLifecyclePlaceholderDecoded(state, generation, placeholder.nativeValue, showPlaceholderOnFailure)
+  fun placeholderDecoded(generation: Long, placeholder: PlaceholderKind, showPlaceholderOnFailure: Boolean): Boolean = TurboImageCore.nativeLifecyclePlaceholderDecoded(state, generation, placeholder.nativeValue, showPlaceholderOnFailure)
 
   fun drop(): List<Effect> = effects(TurboImageCore.nativeLifecycleDrop(state))
 
@@ -103,14 +91,17 @@ class ViewLifecycle {
       nowWidth: Int,
       nowHeight: Int,
       fill: Boolean,
-    ): Boolean =
-      TurboImageCore.nativeNeedsLargerDecode(
-        decodedWidth.toDouble(), decodedHeight.toDouble(),
-        loadedForWidth.toDouble(), loadedForHeight.toDouble(),
-        nowWidth.toDouble(), nowHeight.toDouble(), fill)
+    ): Boolean = TurboImageCore.nativeNeedsLargerDecode(
+      decodedWidth.toDouble(),
+      decodedHeight.toDouble(),
+      loadedForWidth.toDouble(),
+      loadedForHeight.toDouble(),
+      nowWidth.toDouble(),
+      nowHeight.toDouble(),
+      fill,
+    )
   }
 
   // (kind, value) pairs, as the JNI bridge returns them.
-  private fun effects(flat: LongArray): List<Effect> =
-    List(flat.size / 2) { i -> Effect(Effect.Kind.entries[flat[2 * i].toInt()], flat[2 * i + 1]) }
+  private fun effects(flat: LongArray): List<Effect> = List(flat.size / 2) { i -> Effect(Effect.Kind.entries[flat[2 * i].toInt()], flat[2 * i + 1]) }
 }

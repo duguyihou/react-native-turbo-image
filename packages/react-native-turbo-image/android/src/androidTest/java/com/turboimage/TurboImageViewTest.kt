@@ -1,9 +1,9 @@
 package com.turboimage
 
 import android.content.res.Resources
+import android.graphics.Matrix
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
-import android.graphics.Matrix
 import android.view.View
 import android.widget.ImageView
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -17,13 +17,13 @@ import com.turboimage.core.Processing
 import com.turboimage.core.ResolvedRequest
 import com.turboimage.loader.ImageLoaderAdapter
 import com.turboimage.loader.LoadHandle
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
-import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,6 +40,7 @@ class TurboImageViewTest {
   private val instrumentation = InstrumentationRegistry.getInstrumentation()
   private lateinit var loader: FakeLoader
   private lateinit var view: TurboImageView
+
   // Drives the host lifecycle the view listens to (pause = background).
   private lateinit var host: BridgeReactContext
   private val events = mutableListOf<Pair<String, JavaOnlyMap>>()
@@ -589,7 +590,8 @@ class TurboImageViewTest {
   private fun resize(width: Int, height: Int) {
     view.measure(
       View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-      View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+      View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
+    )
     view.layout(0, 0, width, height)
   }
 

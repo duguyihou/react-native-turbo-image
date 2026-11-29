@@ -14,15 +14,15 @@ import com.turboimage.core.Processing
 import com.turboimage.core.ResizeMode
 import com.turboimage.core.ResolvedRequest
 import com.turboimage.core.TurboImageCore
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertTrue
+import org.junit.Before
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import org.json.JSONObject
-import org.junit.After
-import org.junit.Assert.assertTrue
-import org.junit.Before
 
 // Shared setup for the loader tests: the real Coil adapter driven through the
 // seam, the real core, a real window, and images from scripts/fixture-server.py.
@@ -153,13 +153,17 @@ internal abstract class AdapterTest {
   protected inner class Pending(val view: ImageView) : ImageLoaderAdapter.Listener {
     lateinit var handle: LoadHandle
     private val done = CountDownLatch(1)
+
     // Only touched on the main thread.
     private var result = Outcome(view)
 
     override fun onProgress(completed: Long, total: Long) {
       result =
-        if (result.completed) result.copy(progressAfterCompletion = true)
-        else result.copy(progress = result.progress + (completed to total))
+        if (result.completed) {
+          result.copy(progressAfterCompletion = true)
+        } else {
+          result.copy(progress = result.progress + (completed to total))
+        }
     }
 
     override fun onSuccess(width: Int, height: Int, animated: Boolean) {
@@ -261,15 +265,14 @@ internal abstract class AdapterTest {
   private fun fixtureServerAnswers(): Boolean = httpGet("$BASE/__ping") == "ok"
 
   /** The body of a GET, or null if the server cannot be reached. */
-  private fun httpGet(url: String): String? =
-    try {
-      val connection = URL(url).openConnection() as HttpURLConnection
-      connection.connectTimeout = 3000
-      connection.readTimeout = 3000
-      connection.inputStream.use { it.readBytes().decodeToString() }
-    } catch (e: java.io.IOException) {
-      null
-    }
+  private fun httpGet(url: String): String? = try {
+    val connection = URL(url).openConnection() as HttpURLConnection
+    connection.connectTimeout = 3000
+    connection.readTimeout = 3000
+    connection.inputStream.use { it.readBytes().decodeToString() }
+  } catch (e: java.io.IOException) {
+    null
+  }
 
   // MARK: Threads
 

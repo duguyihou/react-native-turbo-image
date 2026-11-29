@@ -14,8 +14,7 @@ internal fun readHeaders(source: ReadableMap?): List<Pair<String, String>> {
   val array = source.getArray("headers") ?: return emptyList()
   return (0 until array.size()).map { i ->
     val header = if (array.getType(i) == ReadableType.Map) array.getMap(i) else null
-    fun field(key: String) =
-      if (header?.hasKey(key) == true && header.getType(key) == ReadableType.String) header.getString(key).orEmpty() else ""
+    fun field(key: String) = if (header?.hasKey(key) == true && header.getType(key) == ReadableType.String) header.getString(key).orEmpty() else ""
     field("name") to field("value")
   }
 }
