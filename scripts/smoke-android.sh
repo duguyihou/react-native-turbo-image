@@ -30,6 +30,23 @@ trap 'kill ${fixture_server_pid} 2> /dev/null || true' EXIT
 start_fixture_server
 
 "${adb}" wait-for-device
+# Coil treats a device without an active network as offline and loads from
+# cache only, which OkHttp answers with a 504, and a freshly booted CI
+# emulator gets its first network seconds after it reports booted. Wait for
+# one, as a phone in use has. A captured string, not a pipe into `grep -q`,
+# which pipefail would fail when grep exits early.
+network_wait_s=60
+for ((waited = 0; ; waited++)); do
+  connectivity="$("${adb}" shell dumpsys connectivity 2> /dev/null || true)"
+  if [[ "${connectivity}" =~ Active\ default\ network:\ [0-9]+ ]]; then
+    break
+  fi
+  if ((waited >= network_wait_s)); then
+    echo "FAIL: the device had no active network after ${network_wait_s}s" >&2
+    exit 1
+  fi
+  sleep 1
+done
 "${adb}" reverse "tcp:${fixture_server_port}" "tcp:${fixture_server_port}" > /dev/null
 # Uninstall rather than `install -r`: it also frees the old APK first, so a
 # nearly full emulator /data doesn't fail the install or evict app caches.
