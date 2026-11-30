@@ -59,7 +59,7 @@ internal object NetworkReturns {
     // comes up between this read and the registration is reported as one
     // too, which at worst retries a load that had not failed.
     val offline = connectivity.activeNetwork == null
-    connectivity.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+    val callback = object : ConnectivityManager.NetworkCallback() {
       // On the callback's own thread. Registration reports the current
       // network as available; only one that follows a loss is a return.
       // A switch between networks can report the new one before losing
@@ -76,6 +76,23 @@ internal object NetworkReturns {
           main.post { networkReturned() }
         }
       }
-    })
+    }
+    tryRegister(connectivity, callback)
+  }
+
+  /**
+   * False when the system refuses the callback. It allows an app about 100
+   * of them, counted across every library in it, and throws past that
+   * (`TooManyRequestsException`, a `RuntimeException`). This runs in the
+   * first view's constructor, so the throw would crash the app as its first
+   * image mounts. A refused app retries on the return to the foreground
+   * only, like one without the permission.
+   */
+  @VisibleForTesting
+  fun tryRegister(connectivity: ConnectivityManager, callback: ConnectivityManager.NetworkCallback): Boolean = try {
+    connectivity.registerDefaultNetworkCallback(callback)
+    true
+  } catch (_: RuntimeException) {
+    false
   }
 }
