@@ -23,6 +23,19 @@ import type { ComponentType } from 'react';
 import { Image as RNImage } from 'react-native';
 import { TurboImage } from 'react-native-turbo-image';
 
+// Empties both libraries' memory and disk caches: a cold run for a phone,
+// where the scripts cannot reinstall the app (iOS forgets its local-network
+// permission with it). Both are cleared whichever library runs, so each
+// starts from the same state. React Native's own cache has no such call.
+export async function clearAllCaches() {
+  await Promise.all([
+    TurboImage.clearMemoryCache(),
+    TurboImage.clearDiskCache(),
+    ExpoImage.clearMemoryCache(),
+    ExpoImage.clearDiskCache(),
+  ]);
+}
+
 export type BenchImageProps = {
   uri: string;
   size: number;

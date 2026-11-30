@@ -2,8 +2,7 @@
 
 How `apps/bench` and `scripts/bench-{android,ios}.sh` compare
 react-native-turbo-image with expo-image, and what their numbers can and
-cannot support. No result has been published yet: that needs five runs
-per library on a physical phone, which have not been done.
+cannot support. The results are in [RESULTS.md](RESULTS.md).
 
 ## What is compared
 
@@ -203,21 +202,44 @@ phone did not reproduce.
 
 ### iOS on a device
 
-`bench-ios.sh` drives a **simulator** only (`simctl`). A simulator shares
-the Mac's CPU, GPU and memory and has no jetsam limit. Its numbers are good
-for catching regressions and large differences, but not for claims about
-iPhones. On a device:
+`bench-ios.sh` drives a simulator by default. A simulator shares the Mac's
+CPU, GPU and memory and has no jetsam limit, so its numbers are good for
+catching regressions and large differences, but not for claims about
+iPhones.
 
-1. Build the bench for the device in Release and install it from Xcode.
-2. Open the menu, pick a run, and record it with Instruments: Animation
-   Hitches for frames, Allocations or VM Tracker for memory, Network for
-   requests. The fixture server must be reachable from the phone (start it
-   with `--host 0.0.0.0`, and set `BASE` in `apps/bench/App.tsx` to the
-   Mac's LAN address).
-3. Repeat five times per library, alternating.
+Given a physical iPhone's UDID it drives the phone with `devicectl`
+instead:
 
-TODO: drive a device with `xcrun devicectl` (install, launch with
-`-launchURL`, read the log) once one is available to test against.
+    xcodebuild -workspace apps/bench/ios/TurboImageBench.xcworkspace \
+      -scheme TurboImageBench -configuration Release -sdk iphoneos \
+      -destination 'generic/platform=iOS' -derivedDataPath apps/bench/ios/build \
+      -allowProvisioningUpdates DEVELOPMENT_TEAM=<team> build
+    RUNS=5 bash scripts/bench-ios.sh "" <device-udid>
+
+What differs from a simulator run, and why:
+
+| | Simulator | Phone |
+|---|---|---|
+| Fixture server | loopback, port 8765 | every interface, port 8766; the app is told the Mac's LAN address (`base=` in the launch link) |
+| A cold run | uninstall and reinstall | the app empties both libraries' memory and disk caches at launch (`fresh=1`) |
+| Memory | `footprint`, sampled from the host | not collected |
+| Frame times | not collected | not collected |
+
+- **The phone needs local-network permission** for the bench app
+  (Settings > Privacy & Security > Local Network), on the same network as
+  the Mac, unlocked for the whole run.
+- **A cold run does not reinstall** because iOS forgets that permission
+  with the app, and every load then fails as "offline". Clearing the caches
+  in the app is a narrower reset than a reinstall: anything a library keeps
+  outside its image caches survives.
+- **Cold times include the Wi-Fi hop** to the Mac. They compare libraries
+  on one phone; they do not compare with Android's, which reach the server
+  through `adb reverse` over USB.
+- **Memory and frame times need Instruments** on a phone (Allocations or VM
+  Tracker, Animation Hitches), run by hand from the app's menu.
+- Each run waits two seconds before the app is ended, on both simulator
+  and phone. Nuke stages disk-cache writes and flushes them a second later;
+  without the wait the warm run that follows downloads some images again.
 
 ## Known asymmetries
 
