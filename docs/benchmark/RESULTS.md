@@ -14,6 +14,11 @@ works, and what its numbers can and cannot support, is in
 Versions: TurboImage `2.0.0-beta.3` plus the fixes of #477 (Nuke 14.0.0,
 Coil 3.6.3), expo-image 58.0.18, React Native 0.88.1, release builds.
 
+Three cases were measured on 2026-12-01 with the fixes of #479, on the
+same phones: `cancel` and `repeated` on the Galaxy S25 (60 launches, none
+failed) and `repeated` on the iPhone 17 (30 launches, one unusable). Their
+sections say so. Every other number is from 2026-11-30.
+
 Three libraries run in every case: `turbo`, `expo` (expo-image's defaults,
 which skip its memory cache) and `expoMem` (expo-image with
 `cachePolicy="memory-disk"`). A difference counts only when it passes the
@@ -35,8 +40,9 @@ apart. Everything else is reported as no difference.
   about twice as fast at 500 and 1,000. On the iPhone, no difference in the
   time to the last image.
 - **Against TurboImage:** on Android it had a higher share of janky frames
-  in the remount preset, and in the cancel preset it sent more requests and
-  appears to close none of the abandoned downloads.
+  in the remount and repeated presets. In the first run it also closed none
+  of the downloads a jump abandoned; that was a defect, since fixed, and the
+  second run shows it closing all of them.
 
 ## Android (Galaxy S25)
 
@@ -99,27 +105,54 @@ measures disagree: more of TurboImage's frames miss their deadline, but its
 slow frames are 46 ms where expo-image's are over a second. Where the
 remount time goes has not been profiled.
 
-### Cancelled downloads (`cancel`, cold)
+### Cancelled downloads (`cancel`)
 
-| | turbo | expo | expoMem |
+A screen of 33 slow downloads is abandoned by a jump to the list's end.
+Measured twice: on 2026-11-30, and on 2026-12-01 after a cancelled load was
+made to close its download (#479).
+
+| Cold, per run | turbo | expo | expoMem |
 |---|---|---|---|
-| Requests sent (median) | 66 | **54** | **54** |
-| Downloads closed early, per run | 0, 21, 0, 21, 0 | 21, 54, 21, 54, 33 | 54, 21, 42, 28, 42 |
+| Downloads closed early, 2026-11-30 | 0, 21, 0, 21, 0 | 21, 54, 21, 54, 33 | 54, 21, 42, 28, 42 |
+| Downloads closed early, 2026-12-01 | 33, 33, 33, 33, 33 | 21, 21, 33, 21, 21 | 21, 33, 21, 33, 33 |
+| Requests sent, 2026-12-01 | 66, 66, 66, 66, 66 | 54, 54, 66, 54, 54 | 54, 66, 54, 66, 66 |
 
-A screen of slow downloads is abandoned by a jump to the list's end.
-TurboImage sent a request for every abandoned view in every run;
-expo-image sent fewer. The server counts a download as closed when it
-notices, which can be during the next launch, so the per-library split of
-closed downloads is approximate. TurboImage's count is 0 in the three
-iterations where it ran first and 21 in the two where it ran straight
-after expo-image, which suggests it closed none. The time to show the
-destination screen was the same for all three. On the iPhone all three
-behaved identically here (39 requests, 6 closed).
+- **Before the fix TurboImage closed none.** The first run's counts leaked
+  between consecutive launches (the server notices a closed connection
+  late), which is why TurboImage shows 21 in the two iterations where it
+  ran straight after expo-image. The scripts were fixed with the library.
+- **After it, TurboImage closes all 33, in every run.** expo-image closes
+  21 or 33 and sends 54 or 66 requests, so in most runs 12 of its 66 loads
+  never reach the server.
+- **The destination screen is no faster for it.** Its last image arrived
+  at 2555 ms for TurboImage against 2570 and 2558, no difference.
 
-Both the behaviour and the count have been fixed since these runs: a
-cancelled load now closes its download on Android, and the scripts read
-the counts only when the server has finished noticing closed connections.
-The table is what was measured before either change.
+Warm, the fix has a cost. An image abandoned mid-download is no longer
+stored, so the second launch asks for the first screen's 33 again and
+closes them again (expo-image: 21 or 33). The destination screen, which is
+on disk, still showed first for TurboImage: 430 ms against **568** and
+**572**.
+
+### Twelve images over 900 cells (`repeated`, 2026-12-01)
+
+The fast grid, with 12 URLs repeated across all its cells. The first run
+could not measure this preset; the harness fix of #479 made it possible.
+
+| Cache | Metric | turbo | expo | expoMem |
+|---|---|---|---|---|
+| cold | last image | 2594 ms | 2557 ms | 2601 ms |
+| cold | requests | 12 | 12 | 12 |
+| cold | peak memory | 119 MB | **156 MB** | 123 MB |
+| cold | janky frames | 6.9% | **1.8%** | **5.5%** |
+| cold | frame p95 | 15 ms | **11 ms** | **12 ms** |
+| warm | last image | 2593 ms | 2602 ms | 2589 ms |
+| warm | requests | 0 | 0 | 0 |
+| warm | peak memory | 119 MB | **156 MB** | 122 MB |
+| warm | janky frames | 5.6% | 2.0% | 9.3% |
+
+Every library makes one request per distinct image and none when warm.
+Times are level. TurboImage's frames are worse than both when cold, and no
+different when warm.
 
 ## iOS (iPhone 17)
 
@@ -159,6 +192,28 @@ Mac, so they compare the libraries on this phone and nothing else.
 With many images mounted, TurboImage's first image arrives two to four
 times sooner, while the last arrives at the same time.
 
+### Twelve images over 900 cells (`repeated`, 2026-12-01)
+
+The first run could not measure this preset on the iPhone; the harness fix
+of #479 made it possible.
+
+| Cache | Metric | turbo | expo | expoMem |
+|---|---|---|---|---|
+| cold | median image | 2542 ms | 2585 ms | 2471 ms |
+| cold | last image | 2889 ms | 2922 ms | 2852 ms |
+| cold | requests | 12 | 12 | 12 |
+| warm | median image | 2442 ms | 2456 ms | 2409 ms |
+| warm | last image | 2790 ms | 2798 ms | 2790 ms |
+| warm | requests | 0 | 0 | 0 |
+
+No difference between the libraries, cold or warm, and none timed out.
+
+TurboImage's figures are from four runs, not five. Its first launch, the
+first of the whole pass, failed every load as "offline" (`-1009`) straight
+after the app was installed; the launch after it made the 12 requests. That
+iteration is left out for TurboImage, cold and warm. The other 28 launches
+were clean.
+
 ## What these results do not show
 
 - **Memory on iOS.** A host cannot read a phone's footprint. The one
@@ -166,12 +221,9 @@ times sooner, while the last arrives at the same time.
   sources, and the source explains why (expo-image decodes the full image
   on iOS). That is a lead, not a measurement on a phone.
 - **Frame times on iOS.** They need Instruments.
-- **The `repeated` preset.** It reported a timeout in most Android runs for
-  every library, and in every iPhone run for TurboImage only. The likely
-  cause on iOS is the harness: it counts a cell as settled when a load event
-  arrives, and TurboImage sends none when a recycled cell is given the image
-  it already shows. The harness now counts such a cell as shown, but these
-  runs predate that, so the preset's numbers are left out.
+- **The other Android presets after #479.** A cancelled load now closes its
+  download, which could move the scrolling presets a little. They were not
+  run again.
 - **Other devices, and real networks.** One phone per platform, a local
   server, one host. Per-host connection limits shape every cold number here
   for every library.
@@ -180,6 +232,9 @@ times sooner, while the last arrives at the same time.
 
 ## Raw data
 
-`tmp/bench/android-20261130-205951.jsonl` and
-`tmp/bench/ios-20261130-222755.jsonl`, one line per launch, with a
+`tmp/bench/android-20261130-205951.jsonl`,
+`tmp/bench/android-20261201-072534.jsonl` (the second Android run),
+`tmp/bench/ios-20261130-222755.jsonl` and
+`tmp/bench/ios-20261201-073741.jsonl` (`repeated` on the iPhone), one line
+per launch, with a
 `.summary.json` beside each. They are not in the repository.
