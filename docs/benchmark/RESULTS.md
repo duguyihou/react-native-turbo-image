@@ -126,8 +126,24 @@ janky frames turns out to compare two different numbers of frames:
 - **The difference is where views are created, not what they cost.** A
   TurboImage view takes 0.31 ms to create and an expo-image view 0.40 ms.
   But React Native created about 8 of expo-image's 21 views ahead of the
-  frame (its view preallocation), and TurboImage's in only 2 of 13 mounts.
-  Why preallocation applies to one and seldom to the other was not found.
+  frame (its view preallocation), and TurboImage's in only 1 or 2 of 13
+  mounts.
+- **TurboImage misses preallocation because its JS render is faster.**
+  React Native preallocates a view only if a frame tick falls between the
+  moment JS creates the node and the commit. Rendering the screen took the
+  JS thread about 7.5 ms with TurboImage and about 12 ms with expo-image.
+  At 120 Hz a frame is 8.3 ms, so expo-image's render always spans a tick
+  and TurboImage's usually fits between two. In the mounts where
+  TurboImage's render happened to run long (10 to 11 ms), its views were
+  preallocated and the mount took 4 to 5 ms: less than expo-image's, and
+  inside the frame.
+
+So the missed deadlines come from how this preset meets React Native's
+preallocation, not from the cost of TurboImage's views. A screen of
+nothing but images is the best case for a fast render and so the worst
+case for preallocation; a screen with more on it renders longer and gets
+it more often. On a 60 Hz display the whole mount fits in one frame
+either way.
 
 These are single runs, read from traces. They explain the table above;
 they are not a second measurement of it.
