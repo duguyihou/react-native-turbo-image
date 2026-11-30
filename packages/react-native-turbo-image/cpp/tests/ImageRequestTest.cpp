@@ -56,6 +56,15 @@ TEST(SameOrigin, AnEmptyHostSharesNone) {
   EXPECT_FALSE(sameOrigin("https://:443/a.jpg", "https://:443/a.jpg"));
 }
 
+TEST(SameOrigin, ASchemeSeparatorPastThePathStartIsNotTheSchemes) {
+  // Only a "://" before any '/', '?' or '#' ends a scheme. Without one a
+  // URI has no origin, as its cache key (which drops the fragment) has none.
+  EXPECT_FALSE(sameOrigin("cdn.example.com/a.jpg#://b", "cdn.example.com/a.jpg#://b"));
+  EXPECT_FALSE(sameOrigin("cdn.example.com?next=https://b", "cdn.example.com?next=https://b"));
+  EXPECT_FALSE(sameOrigin("/a/b://c", "/a/b://c"));
+  EXPECT_TRUE(sameOrigin("https://cdn.example.com/a?next=https://b", "https://cdn.example.com/c"));
+}
+
 TEST(CanonicalCacheKey, DropsFragment) {
   EXPECT_EQ(canonicalCacheKey("https://cdn.example.com/a.png#thumb"),
             "https://cdn.example.com/a.png");

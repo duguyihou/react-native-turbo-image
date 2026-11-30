@@ -1,6 +1,6 @@
 # Migrating from 1.x to 2.0
 
-For app developers. The reasons behind each change are in the [RFC](rfc/0001-turbo-image-2-native-toolchain.md); how the port was staged is in the [migration plan](migration-plan.md).
+For app developers. The reasons behind each change are in the [RFC](rfc/0001-turbo-image-2-native-toolchain.md).
 
 2.0 keeps the 1.x JavaScript API: every 1.x prop, event, static method and exported type still exists, so most apps need to change very little code. What changes is the platform underneath, a few defaults, and some behaviour that 1.x got wrong or left platform-specific.
 

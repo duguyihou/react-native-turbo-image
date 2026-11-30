@@ -13,7 +13,7 @@ decision stands.
 
 The in-app mode had problems:
 
-- React Native marks that integration as a preview, and the in-app mode depends on the app's build layout (`docs/spm-assessment.md`).
+- React Native marks that integration as a preview, and the in-app mode depends on the app's build layout (RFC §6.3).
 - The project never recommended it for production.
 - It had its own CI job (`ios-spm-app`), and it was a second app-integration path to support for every iOS change.
 
@@ -29,6 +29,6 @@ The in-app mode had problems:
 - One iOS integration path to support, test and document.
 - Rule 6 still holds, for the sources both manifests build: `Package.swift` still has to build the same native layers with the same Nuke, because the adapter tests run through it.
 - An app converted with `npx react-native spm add` cannot use TurboImage 2.0.
-- Revisit when React Native references library packages with `.package(url:)`, which `spm-assessment.md` names as the condition. The TODO is in `Package.swift`.
+- Revisit when React Native references library packages with `.package(url:)`. The TODO is in `Package.swift`.
 
-More: `docs/audit/V2_SIMPLIFICATION_PLAN.md` (S2); `docs/spm-assessment.md`.
+More: RFC §6.3.

@@ -1,6 +1,6 @@
 // Decoders picked by content:
 //   * animated GIF/APNG/WebP: Nuke's still plus an attached animation,
-//   * SVG: private CoreSVG (App Review risk accepted, see migration-plan.md),
+//   * SVG: private CoreSVG (App Review risk accepted, see ADR 0008),
 //   * everything else: Nuke's default.
 
 import Foundation

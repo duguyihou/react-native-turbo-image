@@ -14,7 +14,7 @@ on iOS, `TurboImageLoaders.set` on Android. Nothing used it.
 - It left two behaviour gaps. A view made under a replaced loader keeps that loader's image view.
 - Each public method on the seam would be a compatibility promise for the life of 2.x.
 
-The v2 audit (`docs/audit/`) named this the largest source of speculative
+The v2 audit of 2026-11-25 named this the largest source of speculative
 complexity.
 
 ## Decision
@@ -36,5 +36,3 @@ It is no longer an extension point:
 - The headers in `ios/LoaderAPI/include` are still public module headers, because SwiftPM's adapter target and the tests import them. They are documented as internal; nothing in Objective-C can enforce that.
 - An app that wants a different loader has to fork. That is accepted: no one has asked.
 - The default loader is still found with `NSClassFromString`, as 0003 decided. Referencing it directly would need the registry to move out of the seam target. Not done; it is a run-time check the example app exercises on every CI run.
-
-More: `docs/audit/V2_SIMPLIFICATION_PLAN.md` (S1).

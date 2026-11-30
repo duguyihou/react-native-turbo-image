@@ -73,7 +73,6 @@ await TurboImage.clearDiskCache();
 - [Decision records](https://github.com/duguyihou/react-native-turbo-image/blob/main/docs/adr/README.md)
 - [Detailed behaviour (RFC 0001)](https://github.com/duguyihou/react-native-turbo-image/blob/main/docs/rfc/0001-turbo-image-2-native-toolchain.md)
 - [Migrating from 1.x](https://github.com/duguyihou/react-native-turbo-image/blob/main/docs/migration-guide.md)
-- [Migration plan from 1.x](https://github.com/duguyihou/react-native-turbo-image/blob/main/docs/migration-plan.md)
 - [Compatibility matrix](https://github.com/duguyihou/react-native-turbo-image/blob/main/docs/compatibility-matrix.md)
 
 ## License

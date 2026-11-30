@@ -2,8 +2,10 @@ package com.turboimage
 
 import android.content.res.Resources
 import android.graphics.Matrix
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
+import android.net.ConnectivityManager
 import android.view.View
 import android.widget.ImageView
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -25,6 +27,7 @@ import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,7 +37,7 @@ import org.junit.runner.RunWith
  * what it asks for, and which events JS hears. Runs on the main thread with
  * no window; `layout()` stands in for Fabric setting the frame.
  *
- * TODO: hash placeholders, `recyclingKey` and progress.
+ * TODO: `recyclingKey` and progress.
  */
 @RunWith(AndroidJUnit4::class)
 class TurboImageViewTest {
@@ -258,6 +261,31 @@ class TurboImageViewTest {
     view.onTransactionEnd()
 
     assertTrue("the hash replaced it", thumb.cancelled)
+  }
+
+  /**
+   * Fabric sets props before it attaches a view, and a hash decodes on a
+   * worker thread. Its result must reach the view without waiting for a
+   * window: `View.post` on an unattached view queues until attach, and
+   * called from the worker it races the attach that drains that queue.
+   */
+  @Test
+  fun aHashPlaceholderShowsOnAViewThatIsNotAttached() {
+    onMain {
+      resize(300, 200)
+      view.blurhash = "LEHV6nWB2yk8pyo0adR*.7kCMdnj"
+      view.request = ImageRequest(uri = URL)
+      view.onTransactionEnd()
+    }
+
+    var shown: Drawable? = null
+    val deadline = System.nanoTime() + 5_000_000_000
+    while (shown == null && System.nanoTime() < deadline) {
+      Thread.sleep(10)
+      onMain { shown = view.drawable }
+    }
+
+    assertTrue("the decoded hash never reached the view", shown is BitmapDrawable)
   }
 
   @Test
@@ -571,6 +599,34 @@ class TurboImageViewTest {
     view.drop()
 
     assertEquals(listening - 1, NetworkReturns.listenerCount)
+  }
+
+  /**
+   * The system allows an app about 100 network callbacks, counted across
+   * every library in it, and throws past that. The registration runs in the
+   * first view's constructor, so a throw there would crash the app as its
+   * first image mounts.
+   */
+  @Test
+  fun aNetworkCallbackTheSystemRefusesIsNotRegisteredAndDoesNotThrow() {
+    val connectivity = instrumentation.targetContext.getSystemService(ConnectivityManager::class.java)
+    val held = mutableListOf<ConnectivityManager.NetworkCallback>()
+    try {
+      // Use up this process's allowance.
+      val refused =
+        runCatching {
+          repeat(200) {
+            val callback = object : ConnectivityManager.NetworkCallback() {}
+            connectivity.registerDefaultNetworkCallback(callback)
+            held += callback
+          }
+        }.isFailure
+      assumeTrue("this system did not limit network callbacks", refused)
+
+      assertFalse(NetworkReturns.tryRegister(connectivity, object : ConnectivityManager.NetworkCallback() {}))
+    } finally {
+      held.forEach(connectivity::unregisterNetworkCallback)
+    }
   }
 
   @Test
