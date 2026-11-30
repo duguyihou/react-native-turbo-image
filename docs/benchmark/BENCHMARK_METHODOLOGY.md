@@ -2,8 +2,7 @@
 
 How `apps/bench` and `scripts/bench-{android,ios}.sh` compare
 react-native-turbo-image with expo-image, and what their numbers can and
-cannot support. No result has been published yet: that needs five runs
-per library on a physical phone, which have not been done.
+cannot support. The results are in [RESULTS.md](RESULTS.md).
 
 ## What is compared
 
