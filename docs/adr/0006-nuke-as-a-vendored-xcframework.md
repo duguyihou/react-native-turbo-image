@@ -29,4 +29,4 @@ supported opt-in with its own CI job.
 - Nuke 14 needs iOS and tvOS 16.0, so TurboImage does too: above React Native's 15.1, and an app has to raise its deployment target. Accepted on 2026-11-23, while 2.0 is an alpha, over staying on 13.x.
 - Nuke 14 needs Swift 6.4, so building TurboImage needs Xcode 27 on either path.
 
-More: RFC §6.1, §6.3, §7; `docs/spm-assessment.md`.
+More: RFC §6.1, §6.3, §7.

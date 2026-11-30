@@ -49,7 +49,7 @@ Non-goals:
 The 1.x feature set (placeholders, processors, GIF/APNG/SVG, prefetch,
 cache-management APIs, progress events) was a non-goal of the toolchain
 milestone this RFC started as. It was ported once the gate was met and is now
-in scope: §4.2a, §4.4–§4.5c, and Phase 2 of `docs/migration-plan.md`. Six
+in scope: §4.2a and §4.4–§4.5c. Six
 things went beyond 1.x parity along the way, each recorded where it is
 specified: `require()` sources (§4.1), the `memoryOnly` / `noCache` /
 `cacheOnly` policies (§4.1), `urlCache` honouring HTTP headers on Android as
@@ -351,7 +351,7 @@ sees. The core picks the target (`ResolvedRequest.decode`), in this order:
 - **Caching.** The disk keeps the original bytes; each decode size is its own memory entry. The smoke scenario `fullSize` reads all 3000×2000 pixels with `cacheOnly` after `downscaled` loaded the same URL at the card's size.
 - **A view that grows gets a sharper copy (an upgrade).** The size is taken when the load starts. When the view's layout later needs the image drawn at more than 1.5× its decoded pixels, the view loads the same request again at its new size: the core decides (`needsLargerDecode`), and the lifecycle runs it as an upgrade (`ViewLifecycle::startUpgrade`). It is silent: no `onStart`, progress or `onSuccess`, because the props did not change. The image stays on screen until the sharper one replaces it, and a failed upgrade leaves it there. The 1.5× ratio bounds the reloads of a view that animates its size; an image already at the source's own size is never reloaded. Not upgraded: requests whose decode does not follow the view (`allowDownscaling={false}`, `resize`, `center`, `blur`), animated images (on iOS Nuke's player sizes its frames itself; on Android a reload would restart the animation), SVG on iOS (drawn sharp at any size). A zoom by `transform` does not change the layout, so a zoomable image still needs `allowDownscaling={false}`. Why silent, and the alternatives: ADR 0013.
 - **No view, no bound.** A view laid out with no area decodes the original. `prefetch` decodes nothing: the core resolves it with `RequestPurpose::Prefetch`, which turns memory writes off whenever a disk tier keeps the bytes. Only under `memoryOnly` does it decode, at the original size, because memory is then the only place to keep them.
-- **Source sets: removed before 2.0.0** (2026-11-25). `source` was briefly an array of `{ uri, width, height }` (expo-image's form), chosen per view by the core. It had no recorded demand and added a pre-layout start path on Android and candidate state to both views; apps can pick a URL in JS. See `docs/audit/V2_SIMPLIFICATION_PLAN.md` (S7).
+- **Source sets: removed before 2.0.0** (2026-11-25). `source` was briefly an array of `{ uri, width, height }` (expo-image's form), chosen per view by the core. It had no recorded demand and added a pre-layout start path on Android and candidate state to both views; apps can pick a URL in JS.
 - **SVG has no pixels to keep**, so it gets a target of its own (`ResolvedRequest.vectorDecode`): the table above without its first row. Only the loader learns from the bytes that a source is an SVG, so the core always resolves both targets.
   - *Own size.* Where the table says "full size", an SVG is drawn at its own size read as points/dp (120×80 is 315×210 px on a 2.6× screen), so `center` draws it as large on every screen and `blur` is as strong. Android: `SvgDecoder.Factory(scaleToDensity = true)`. Before, a 120×80 SVG was 120×80 px on Android, a thumbnail under `center`.
   - *`allowDownscaling={false}`* does not apply: the SVG is still drawn for the view. Its own size is usually smaller than the view, and scaling that bitmap up is what the opt-out exists to prevent (measured on Android: 315×210 stretched over 630×420). The Coil request still says `Size.ORIGINAL`, which is right if the bytes turn out to be a bitmap; `VectorSizeDecoderFactory` wraps the SVG decoder and swaps in the vector target.
@@ -466,7 +466,7 @@ consume it. RN 0.89 moves to Kotlin 2.3.21, which would be enough. Decisions:
 
 ### 6.3 React Native SwiftPM integration
 
-See `docs/spm-assessment.md`. In short, RN 0.88's `npx react-native spm` works
+RN 0.88's `npx react-native spm` works
 with our hand-written `Package.swift` (verified: Debug simulator build, app
 runs). However, the manifest has to point at React Native through paths
 relative to the app's build directory, and the tooling is marked preview. So
