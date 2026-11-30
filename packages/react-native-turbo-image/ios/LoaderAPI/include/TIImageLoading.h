@@ -23,7 +23,7 @@ typedef NS_ERROR_ENUM(TIImageLoadErrorDomain, TIImageLoadErrorCode){
 };
 
 /// `onSuccess`'s `cacheType`: which of TurboImage's caches served an image.
-/// `Uncached`: downloaded, read from a local file, an asset or a data URI,
+/// `Uncached`: downloaded, read from a local file or an asset,
 /// or served by the `urlCache` policy's HTTP cache, which can't tell a hit
 /// from a download. (Not `None`, which Swift would confuse with `nil`.)
 typedef NS_ENUM(NSInteger, TIImageCacheType) {

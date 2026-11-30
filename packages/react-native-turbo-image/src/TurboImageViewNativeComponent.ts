@@ -42,7 +42,8 @@ export type StartEvent = Readonly<{
 }>;
 
 export type ProgressEvent = Readonly<{
-  // Bytes; `total` is -1 without Content-Length. ~100 events per load at most.
+  // Bytes; `total` is -1 without Content-Length. One event per whole percent
+  // (~100 per load at most), or per 64 KB when the total is unknown.
   completed: CodegenTypes.Double;
   total: CodegenTypes.Double;
 }>;
@@ -53,7 +54,7 @@ export type SuccessEvent = Readonly<{
   // The URL that was loaded.
   source: string;
   // Which cache served it: 'memory' | 'disk' | 'none' (downloaded, or read
-  // from a local file, an asset or a data URI).
+  // from a local file or an asset).
   cacheType: string;
   // Whether it plays (GIF, APNG, animated WebP). A processed one is a still.
   animated: boolean;

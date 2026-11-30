@@ -117,7 +117,7 @@ internal enum class CacheType(val jsName: String) {
   MEMORY("memory"),
   DISK("disk"),
 
-  /** Downloaded, or read from a local file, an asset or a data URI. */
+  /** Downloaded, or read from a local file or an asset. */
   NONE("none"),
 }
 

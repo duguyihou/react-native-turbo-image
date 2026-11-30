@@ -32,7 +32,7 @@ export type LoadErrorCode =
   | 'unknown';
 /**
  * `onSuccess`'s `cacheType`: which cache served the image. `'none'` when it
- * was downloaded, or read from a local file, a bundled asset or a data URI.
+ * was downloaded, or read from a local file or a bundled asset.
  */
 export type CacheType = 'memory' | 'disk' | 'none';
 export type StartEvent = Readonly<{ state: 'running' }>;
@@ -502,7 +502,10 @@ type CacheSource = Source;
  * only views with `allowDownscaling={false}` read.
  */
 export type PrefetchOptions = {
-  /** As the `cachePolicy` prop; `'default'` when unset. */
+  /**
+   * As the `cachePolicy` prop; `'default'` when unset. `'noCache'` keeps
+   * nothing, so a prefetch under it downloads and discards.
+   */
   cachePolicy?: TurboImageProps['cachePolicy'];
 };
 
