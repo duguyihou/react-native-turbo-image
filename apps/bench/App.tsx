@@ -31,14 +31,17 @@ import {
   Text,
   View,
 } from 'react-native';
-import { LIBRARIES, isLibraryName } from './adapters';
+import { LIBRARIES, clearAllCaches, isLibraryName } from './adapters';
 import type { LibraryName } from './adapters';
 
 // RN has `performance.now()` at runtime, but its types don't declare it.
 declare const performance: { now(): number };
 
+// Where the fixture server is unless the deep link says otherwise (`base`).
+// A simulator and `adb reverse` reach the Mac as localhost; a physical
+// iPhone has no such tunnel and is given the Mac's LAN address.
 // Must match fixture_server_port in scripts/fixture-server.sh.
-const BASE = 'http://localhost:8765';
+const DEFAULT_BASE = 'http://localhost:8765';
 
 // --- Datasets ------------------------------------------------------------
 //
@@ -61,7 +64,7 @@ const REPEATED_URLS = 12;
 
 function imageUrl(run: Run, index: number) {
   const name = run.urls === 'repeated' ? `r${index % REPEATED_URLS}` : String(index);
-  return `${BASE}/${SOURCE_PATH[run.source]}/${run.scenario}-${name}.jpg`;
+  return `${run.base}/${SOURCE_PATH[run.source]}/${run.scenario}-${name}.jpg`;
 }
 
 const COLUMNS = 3;
@@ -82,6 +85,10 @@ type Run = {
   // flicking. `fast`: one screen per frame, not animated, a fling that
   // outruns every loader.
   speed: 'paced' | 'fast';
+  // The fixture server's origin (deep link `base`).
+  base: string;
+  // Clear every image cache before the run (deep link `fresh=1`).
+  fresh: boolean;
 };
 
 // Fail rather than hang when an image never settles.
@@ -462,7 +469,7 @@ function OfflineScenario({ run }: { run: Run }) {
       const online = await new Promise<boolean>((resolve) => {
         const poll = () => {
           if (cancelled) return resolve(false);
-          fetch(`${BASE}/__ping`).then(
+          fetch(`${run.base}/__ping`).then(
             (r) => (r.ok ? resolve(true) : setTimeout(poll, 100)),
             () => setTimeout(poll, 100)
           );
@@ -525,7 +532,16 @@ function parseRun(url: string | null): Run | null {
   if (urls !== 'unique' && urls !== 'repeated') return null;
   if (speed !== 'paced' && speed !== 'fast') return null;
   if (!Number.isInteger(count) || count < 1) return null;
-  return { lib, scenario, source, urls, count, speed };
+  return {
+    lib,
+    scenario,
+    source,
+    urls,
+    count,
+    speed,
+    base: param('base') ?? DEFAULT_BASE,
+    fresh: param('fresh') === '1',
+  };
 }
 
 export default function App() {
@@ -537,8 +553,16 @@ export default function App() {
     // domain, read through RN's Settings): `simctl openurl` asks to confirm.
     const launchArgument = Platform.OS === 'ios' ? Settings.get('launchURL') : undefined;
     Linking.getInitialURL().then(
-      (url) =>
-        setRun(parseRun(url ?? (typeof launchArgument === 'string' ? launchArgument : null))),
+      async (url) => {
+        const parsed = parseRun(
+          url ?? (typeof launchArgument === 'string' ? launchArgument : null)
+        );
+        // Before anything mounts, so the run's first load is the first
+        // thing either cache sees. A clear that fails leaves the run to
+        // show it in its numbers (requests it should not have saved).
+        if (parsed?.fresh) await clearAllCaches().catch(() => {});
+        setRun(parsed);
+      },
       () => setRun(null)
     );
   }, []);
@@ -571,6 +595,8 @@ function Menu({ onPick }: { onPick: (run: Run) => void }) {
         urls: 'unique',
         count: 30,
         speed: 'paced',
+        base: DEFAULT_BASE,
+        fresh: false,
         ...extra,
       });
     }

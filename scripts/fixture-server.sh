@@ -2,13 +2,17 @@
 # Starts fixture-server.py. Sourced by the smoke, bench and test scripts.
 #
 # Usage: start_fixture_server
+# Env:   FIXTURE_SERVER_HOST  address to bind (default 127.0.0.1). A physical
+#                             iPhone has no tunnel to the Mac and needs
+#                             0.0.0.0.
+#        FIXTURE_SERVER_PORT  default 8765, which the apps assume.
 # Sets:  fixture_server_pid  pid of the started server; empty if one was
 #                            already running (it is reused)
 #        fixture_server_log  its request log (empty with the pid)
 # The caller kills ${fixture_server_pid} in its EXIT trap.
 
 # Must match BASE in apps/example/src/fixtures.ts.
-fixture_server_port=8765
+fixture_server_port="${FIXTURE_SERVER_PORT:-8765}"
 fixture_server_pid=""
 fixture_server_log=""
 
@@ -31,6 +35,7 @@ start_fixture_server() {
 
   fixture_server_log="${v2_root}/tmp/fixture-server.log"
   python3 "${script_dir}/fixture-server.py" \
+    --host "${FIXTURE_SERVER_HOST:-127.0.0.1}" \
     --port "${fixture_server_port}" --log "${fixture_server_log}" &
   fixture_server_pid=$!
   # So the caller's `kill` does not print "Terminated".
