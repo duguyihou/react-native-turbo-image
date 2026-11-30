@@ -95,6 +95,11 @@ public final class NukeImageLoader: NSObject, TIImageLoading, @unchecked Sendabl
       ? TIImageLoaderRegistry.cacheMaxDiskSize : Self.diskCacheBytes
     let imageCache =
       maxMemoryCost > 0 ? ImageCache(costLimit: maxMemoryCost) : ImageCache()
+    // Nuke's default (0.1) silently refuses an entry costing a tenth of the
+    // limit or more: under a 64 MB `maxMemoryCost` a full-screen 3x image
+    // (14 MB) was decoded again on every mount. Coil keeps an entry up to the
+    // whole limit, so this does too (RFC rule 3).
+    imageCache.entryCostLimit = 1
     // Shared too: a key names one image whatever the policy.
     let animations = AnimationSources()
     pipeline = Self.makePipeline(

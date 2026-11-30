@@ -204,6 +204,20 @@ struct MemoryCacheTests {
     #expect(TIImageLoaderRegistry.cacheMaxMemoryCost == 0)
   }
 
+  /// Nuke's default refuses an entry costing a tenth of the limit or more;
+  /// Coil keeps one up to the whole limit (RFC rule 3). Without this, a
+  /// full-screen image under a small `maxMemoryCost` was decoded again on
+  /// every mount.
+  @Test func anImageOverATenthOfTheLimitIsStillCached() async throws {
+    let memory = try #require(adapter.loader.pipeline.configuration.imageCache as? ImageCache)
+    // The 40×30 fixture costs 4,800 bytes: about a quarter of this limit.
+    memory.costLimit = 20_000
+    let request = adapter.request(for: try Fixture.png())
+    _ = await adapter.load(request)
+
+    #expect(await adapter.load(request).fromMemoryCache)
+  }
+
   @Test func clearingTheMemoryCacheEvictsEverything() async throws {
     let request = adapter.request(for: try Fixture.png(), decodeSize: bound)
     _ = await adapter.load(request)
