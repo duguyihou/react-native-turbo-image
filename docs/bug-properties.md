@@ -43,7 +43,7 @@ checks all its rules after every step.
 | #412, #387, #286 `dc44e26` | Without `resize`, Android decoded every image at full size | A request decodes the original only for `allowDownscaling={false}`, `blur` without `resize`, or `center` | core `DecodeTargetsFollowTheirPrecedence` |
 | PR #426 `107284d` | A thumbhash that decoded to a zero side crashed bitmap creation | A decoded hash has both sides at least 1 px and a buffer of exactly its size | core `ThumbhashesDecodeWithin32PixelsOrNothing`, `BlurhashesDecodeToTheAskedSizeOrNothing` |
 | `85e7d64` | `sameOrigin` matched two empty hosts; a monochrome under an opaque tint split the cache; an invalid request decoded its placeholder twice | Headers never go to another host; same pixels, same spec; one placeholder request per transaction | core `SameOriginNeverSendsHeadersToAnotherHost`, `AnOpaqueTintHidesMonochromeSoTheSpecDropsIt`, Lifecycle |
-| `84b2c06` | A URI whose only `://` is in its query or fragment had an origin, and its cache key none | Canonicalising a URI never changes whether it has an origin | core `CanonicalisingKeepsTheOrigin` |
+| PR #477 | A URI whose only `://` is in its query or fragment had an origin, and its cache key none | Canonicalising a URI never changes whether it has an origin | core `CanonicalisingKeepsTheOrigin` |
 | #236 `ccac91a` | JS always sent an `indicator` object, so a spinner showed on every image | The spinner shows exactly while an asked-for indicator's load has run 150 ms, with no placeholder and no remount | JS "spins exactly while a load it was asked to show has run for 150 ms" |
 | #284 `ed981db` | `style` went to the inner view, so borders drew nothing on Android | The app's style lands whole on the outermost view | JS "puts the app's style on the outermost view, whatever else is set" |
 | #312, #347 `c29ec9e` | An unset or unknown `resizeMode` reached native | Native receives a value of the spec, or nothing | JS "send native a value of the spec, or nothing" |
@@ -68,10 +68,10 @@ above: a platform object, a build, or a promise held by the native module.
 | #165 `8e8987d` (Android), #340 `c0cae80` (payload) | `onFailure` registered under another name; `onSuccess` used the wrong key | Event names and payloads are Codegen's now | smoke `network`, `lifecycle` |
 | #126 `d1b0670` | `clearDiskCache` left the keyed disk cache | Needs both real disk caches | smoke `clearCaches` |
 | #292 `38127c1` | A release build's bare resource name reached the loader | Resolved in Kotlin (`SourceUris.kt`) | smoke `requireAsset` |
-| `264e86c` | A non-string `uri` passed to the Android cache module threw on the main thread | The promise is the native module's | `TurboImageModuleTest` |
-| `fc430a5` | A network callback the system refused threw in the first view's constructor | Needs the system's callback limit | `aNetworkCallbackTheSystemRefusesIsNotRegisteredAndDoesNotThrow` |
-| `8069d3f` | A decoded hash placeholder was posted to an unattached view from a worker thread | Needs an Android view | `aHashPlaceholderShowsOnAViewThatIsNotAttached` |
-| `44107ff` | Nuke kept any image costing a tenth of the memory limit or more out of the cache | Needs Nuke's cache | `anImageOverATenthOfTheLimitIsStillCached` |
+| PR #477 | A non-string `uri` passed to the Android cache module threw on the main thread | The promise is the native module's | `TurboImageModuleTest` |
+| PR #477 | A network callback the system refused threw in the first view's constructor | Needs the system's callback limit | `aNetworkCallbackTheSystemRefusesIsNotRegisteredAndDoesNotThrow` |
+| PR #477 | A decoded hash placeholder was posted to an unattached view from a worker thread | Needs an Android view | `aHashPlaceholderShowsOnAViewThatIsNotAttached` |
+| PR #477 | Nuke kept any image costing a tenth of the memory limit or more out of the cache | Needs Nuke's cache | `anImageOverATenthOfTheLimitIsStillCached` |
 | #216 `eaeb15d` | `fadeDuration` in milliseconds read as seconds | Native animation timing | none found |
 | #210 `3ff9fd8`, #162 `dc7f6ca`, PR #420 `e562921`, #440 `65d2c2b`, PR #441 `ab97690` | State shared by every view, a process-wide decoder, retain cycles, a loader per image, a pipeline per access | Structure, not a function of inputs | none found |
 | #405 `6aaa728` | NukeUI's default placeholder covered `backgroundColor` | Needs a drawn iOS view | none found |
