@@ -14,9 +14,10 @@ works, and what its numbers can and cannot support, is in
 Versions: TurboImage `2.0.0-beta.3` plus the fixes of #477 (Nuke 14.0.0,
 Coil 3.6.3), expo-image 58.0.18, React Native 0.88.1, release builds.
 
-Two Android presets, `cancel` and `repeated`, were measured again on
-2026-12-01 with the fixes of #479 (60 launches on the same Galaxy S25, none
-failed). Their sections say so. Every other number is from 2026-11-30.
+Three cases were measured on 2026-12-01 with the fixes of #479, on the
+same phones: `cancel` and `repeated` on the Galaxy S25 (60 launches, none
+failed) and `repeated` on the iPhone 17 (30 launches, one unusable). Their
+sections say so. Every other number is from 2026-11-30.
 
 Three libraries run in every case: `turbo`, `expo` (expo-image's defaults,
 which skip its memory cache) and `expoMem` (expo-image with
@@ -191,6 +192,28 @@ Mac, so they compare the libraries on this phone and nothing else.
 With many images mounted, TurboImage's first image arrives two to four
 times sooner, while the last arrives at the same time.
 
+### Twelve images over 900 cells (`repeated`, 2026-12-01)
+
+The first run could not measure this preset on the iPhone; the harness fix
+of #479 made it possible.
+
+| Cache | Metric | turbo | expo | expoMem |
+|---|---|---|---|---|
+| cold | median image | 2542 ms | 2585 ms | 2471 ms |
+| cold | last image | 2889 ms | 2922 ms | 2852 ms |
+| cold | requests | 12 | 12 | 12 |
+| warm | median image | 2442 ms | 2456 ms | 2409 ms |
+| warm | last image | 2790 ms | 2798 ms | 2790 ms |
+| warm | requests | 0 | 0 | 0 |
+
+No difference between the libraries, cold or warm, and none timed out.
+
+TurboImage's figures are from four runs, not five. Its first launch, the
+first of the whole pass, failed every load as "offline" (`-1009`) straight
+after the app was installed; the launch after it made the 12 requests. That
+iteration is left out for TurboImage, cold and warm. The other 28 launches
+were clean.
+
 ## What these results do not show
 
 - **Memory on iOS.** A host cannot read a phone's footprint. The one
@@ -198,10 +221,6 @@ times sooner, while the last arrives at the same time.
   sources, and the source explains why (expo-image decodes the full image
   on iOS). That is a lead, not a measurement on a phone.
 - **Frame times on iOS.** They need Instruments.
-- **The `repeated` preset on the iPhone.** The first run's harness counted
-  a cell as settled only when a load event arrived, and TurboImage sends
-  none when a recycled cell is given the image it already shows, so the
-  preset timed out. It has been measured again on Android only.
 - **The other Android presets after #479.** A cancelled load now closes its
   download, which could move the scrolling presets a little. They were not
   run again.
@@ -214,6 +233,8 @@ times sooner, while the last arrives at the same time.
 ## Raw data
 
 `tmp/bench/android-20261130-205951.jsonl`,
-`tmp/bench/android-20261201-072534.jsonl` (the second Android run) and
-`tmp/bench/ios-20261130-222755.jsonl`, one line per launch, with a
+`tmp/bench/android-20261201-072534.jsonl` (the second Android run),
+`tmp/bench/ios-20261130-222755.jsonl` and
+`tmp/bench/ios-20261201-073741.jsonl` (`repeated` on the iPhone), one line
+per launch, with a
 `.summary.json` beside each. They are not in the repository.
