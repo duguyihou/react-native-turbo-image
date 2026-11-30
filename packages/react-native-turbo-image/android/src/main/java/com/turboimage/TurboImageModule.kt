@@ -36,8 +36,13 @@ class TurboImageModule(private val context: ReactApplicationContext) : NativeTur
 
   // See `TurboImageCore.resolveForCache`.
   private fun resolve(source: ReadableMap, policy: CachePolicy, prefetch: Boolean = false): ResolvedRequest? {
-    val uri = resolveSourceUri(context, if (source.hasKey("uri")) source.getString("uri").orEmpty() else "")
-    val cacheKey = if (source.hasKey("cacheKey")) source.getString("cacheKey") else null
+    // Untyped JS may put anything in a field, and `getString` throws on a
+    // non-string. That would be on the main thread: a crash, with the promise
+    // left unsettled. A missing or mistyped `uri` reads as empty, which the
+    // core rejects as an invalid request (as on iOS).
+    fun string(key: String) = if (source.hasKey(key) && source.getType(key) == ReadableType.String) source.getString(key) else null
+    val uri = resolveSourceUri(context, string("uri").orEmpty())
+    val cacheKey = string("cacheKey")
     return TurboImageCore.resolveForCache(
       uri,
       cacheKey,
