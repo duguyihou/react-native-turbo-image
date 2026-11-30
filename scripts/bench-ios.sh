@@ -253,6 +253,7 @@ run_once() {
     bench_stop_server
     before='{"count":0,"conditional":0,"aborted":0}'
   else
+    bench_wait_server_idle
     before="$(bench_server_hits)"
   fi
 
@@ -279,6 +280,12 @@ run_once() {
   if [[ "${on_device}" == false ]]; then
     memory="$(stop_memory_sampler "${pid}")"
   fi
+  # Read while the app is alive: ending it closes what it was still
+  # downloading, which belongs to no run.
+  if [[ -z "${failed}" ]]; then
+    bench_wait_server_idle
+    after="$(bench_server_hits)"
+  fi
   # Nuke stages disk-cache writes and flushes them a second later
   # (`DataCache.flushInterval`). Ending the app with its result would lose
   # the last of them, and the warm run after it would download them again.
@@ -290,7 +297,6 @@ run_once() {
     echo "FAIL: ${lib} ${preset} ${cache}: ${failed}" >&2
     return 1
   fi
-  after="$(bench_server_hits)"
 
   printf '{"platform":"ios","device":%s,"preset":"%s","lib":"%s","cache":"%s","iteration":%s,"memory":%s,"gfx":null,"serverBefore":%s,"serverAfter":%s,"app":%s}\n' \
     "${device_json}" "${preset}" "${lib}" "${cache}" "${iteration}" "${memory}" \

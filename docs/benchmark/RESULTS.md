@@ -116,6 +116,11 @@ after expo-image, which suggests it closed none. The time to show the
 destination screen was the same for all three. On the iPhone all three
 behaved identically here (39 requests, 6 closed).
 
+Both the behaviour and the count have been fixed since these runs: a
+cancelled load now closes its download on Android, and the scripts read
+the counts only when the server has finished noticing closed connections.
+The table is what was measured before either change.
+
 ## iOS (iPhone 17)
 
 Load times and request counts only. Cold times include the Wi-Fi hop to the
@@ -165,7 +170,8 @@ times sooner, while the last arrives at the same time.
   every library, and in every iPhone run for TurboImage only. The likely
   cause on iOS is the harness: it counts a cell as settled when a load event
   arrives, and TurboImage sends none when a recycled cell is given the image
-  it already shows. Its numbers are left out until the preset is fixed.
+  it already shows. The harness now counts such a cell as shown, but these
+  runs predate that, so the preset's numbers are left out.
 - **Other devices, and real networks.** One phone per platform, a local
   server, one host. Per-host connection limits shape every cold number here
   for every library.

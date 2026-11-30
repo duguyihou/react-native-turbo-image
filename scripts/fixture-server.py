@@ -24,7 +24,9 @@ Routes (<name> is free, so each scenario gets its own URL and cache entry):
   /cache/fresh/<name>.jpg      Cache-Control: max-age=3600
   /cache/nostore/<name>.jpg    Cache-Control: no-store
   /cache/revalidate/<name>.jpg Cache-Control: no-cache + ETag (304 when matched)
-  /__hits?path=<path>          JSON {"count", "conditional", "aborted"} for that path
+  /__hits?path=<path>          JSON {"count", "conditional", "aborted"} for that path,
+                               plus "inFlight": slow bodies being sent right now
+                               (server-wide, whatever the path)
   /__hits?prefix=<prefix>      the same, summed over every path under prefix
   /__ping                      200, for the smoke scripts' readiness check
 
@@ -84,6 +86,10 @@ hits_lock = threading.Lock()
 #          "aborted": of those, closed by the client before the body was sent}
 hits = {}
 EMPTY_HITS = {"count": 0, "conditional": 0, "aborted": 0}
+# Slow bodies being written now. A client that closes its connection is only
+# noticed on a later write, so "aborted" lags the close; a reader that wants
+# final counts waits for this to reach zero.
+slow_in_flight = 0
 log_file = None
 
 
@@ -114,6 +120,7 @@ class Handler(BaseHTTPRequestHandler):
                 for entry in matching:
                     for key in counts:
                         counts[key] += entry[key]
+                counts["inFlight"] = slow_in_flight
             return self.reply(200, json.dumps(counts).encode(), "application/json")
 
         validator = self.headers.get("If-None-Match")
@@ -165,10 +172,16 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
-        try:
-            if not slow:
+        global slow_in_flight
+        if not slow:
+            try:
                 self.wfile.write(body)
-                return
+            except (BrokenPipeError, ConnectionResetError):
+                self.close_connection = True
+            return
+        with hits_lock:
+            slow_in_flight += 1
+        try:
             for start in range(0, len(body), SLOW_CHUNK):
                 self.wfile.write(body[start : start + SLOW_CHUNK])
                 self.wfile.flush()
@@ -178,6 +191,9 @@ class Handler(BaseHTTPRequestHandler):
             self.close_connection = True
             with hits_lock:
                 hits[urlsplit(self.path).path]["aborted"] += 1
+        finally:
+            with hits_lock:
+                slow_in_flight -= 1
 
     def log_message(self, fmt, *args):
         if log_file is None:
