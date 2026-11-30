@@ -46,6 +46,23 @@ bench_server_hits() {
     echo '{"count":null,"conditional":null,"aborted":null}'
 }
 
+# Waits (up to 10 s) until the server is sending no slow body. A download
+# the app closed, or that ended with the app, is counted as aborted only
+# when the server's next write fails, up to a second or so later. Read
+# before that, the count misses it and the next run's count gains it: on
+# the Galaxy S25 TurboImage's aborted count was 0 when it ran first and 21
+# when it ran straight after expo-image. Called before each reading.
+bench_wait_server_idle() {
+  local attempt reply
+  for ((attempt = 0; attempt < 100; attempt++)); do
+    reply="$(curl -s -m 2 "http://127.0.0.1:${fixture_server_port}/__hits?prefix=/__none" || true)"
+    # No server (the offline preset stops it), or one without the count.
+    [[ "${reply}" == *'"inFlight": 0'* || "${reply}" != *'"inFlight"'* ]] && return 0
+    sleep 0.1
+  done
+  echo "WARN: the fixture server was still sending after 10 s; request counts may leak into the next run" >&2
+}
+
 # `offline` needs a server this script started, so it can stop it.
 bench_can_stop_server() {
   [[ -n "${fixture_server_pid}" ]]

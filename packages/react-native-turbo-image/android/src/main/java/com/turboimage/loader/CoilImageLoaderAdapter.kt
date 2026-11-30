@@ -49,12 +49,12 @@ internal class CoilImageLoaderAdapter(context: Context, cacheSizes: CacheSizes =
   ): LoadHandle {
     // No progress after success/failure/cancel; checked on the main thread.
     var finished = false
-    // Null when nothing listens: no token header, no byte counting.
-    val token =
+    // Null when nothing listens: no byte counting.
+    val progress =
       if (!options.reportProgress) {
         null
       } else {
-        ProgressInterceptor.register { completed, total ->
+        LoadCallInterceptor.Listener { completed, total ->
           // Asynchronous like Coil's own callbacks, so progress stays ordered
           // before onSuccess; a plain `post` waits behind the sync barrier.
           val message = Message.obtain(mainHandler) { if (!finished) listener.onProgress(completed, total) }
@@ -62,9 +62,11 @@ internal class CoilImageLoaderAdapter(context: Context, cacheSizes: CacheSizes =
           mainHandler.sendMessage(message)
         }
       }
+    // Every load has a token, so that cancelling it can close its download.
+    val token = LoadCallInterceptor.register(progress)
     fun finish() {
       finished = true
-      token?.let(ProgressInterceptor::unregister)
+      LoadCallInterceptor.unregister(token)
     }
 
     // Coil re-enqueues a view's last request on every reattach. Fine while in
@@ -83,7 +85,7 @@ internal class CoilImageLoaderAdapter(context: Context, cacheSizes: CacheSizes =
       request.toCoilRequest(target.context, target)
         .httpHeaders(
           request.networkHeaders()
-            .apply { if (token != null) set(ProgressInterceptor.TOKEN_HEADER, token.toString()) }
+            .apply { set(LoadCallInterceptor.TOKEN_HEADER, token.toString()) }
             .build(),
         )
         .target(KeepCurrentImageTarget(target))
@@ -115,8 +117,12 @@ internal class CoilImageLoaderAdapter(context: Context, cacheSizes: CacheSizes =
     if (completed) enqueued.dispose()
     // `dispose()` stops all listeners; safe after completion.
     return LoadHandle {
-      finish()
+      finished = true
       enqueued.dispose()
+      // Coil's `dispose()` alone lets a download in flight run to its end.
+      // After it, so the closed connection reaches a request that is
+      // already cancelled and can only end as a cancel, never as an error.
+      LoadCallInterceptor.cancel(token)
     }
   }
 

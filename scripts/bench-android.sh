@@ -146,6 +146,7 @@ run_once() {
     bench_stop_server
     before='{"count":0,"conditional":0,"aborted":0}'
   else
+    bench_wait_server_idle
     before="$(bench_server_hits)"
   fi
 
@@ -179,6 +180,7 @@ run_once() {
   fi
   gfx="$(gfx_json)"
   memory="$(stop_memory_sampler)"
+  bench_wait_server_idle
   after="$(bench_server_hits)"
 
   printf '{"platform":"android","device":%s,"preset":"%s","lib":"%s","cache":"%s","iteration":%s,"memory":%s,"gfx":%s,"serverBefore":%s,"serverAfter":%s,"app":%s}\n' \

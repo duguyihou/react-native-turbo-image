@@ -280,6 +280,9 @@ internal abstract class AdapterTest {
   /** Of those, how many were conditional (`If-None-Match`). */
   protected fun conditionalRequestsReceived(uri: String): Int = hits(uri).getInt("conditional")
 
+  /** Of those, how many the client closed before the whole body was sent. */
+  protected fun downloadsClosedEarly(uri: String): Int = hits(uri).getInt("aborted")
+
   private fun hits(uri: String): JSONObject = JSONObject(httpGet("$BASE/__hits?path=${URL(uri).path}")!!)
 
   private fun fixtureServerAnswers(): Boolean = httpGet("$BASE/__ping") == "ok"
@@ -301,6 +304,18 @@ internal abstract class AdapterTest {
     var result: Result<T>? = null
     InstrumentationRegistry.getInstrumentation().runOnMainSync { result = runCatching(block) }
     return result!!.getOrThrow()
+  }
+
+  /** Waits until [condition] holds, or [seconds] pass. */
+  protected fun awaitUntil(seconds: Long, condition: () -> Boolean) {
+    val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds)
+    while (!condition() && System.nanoTime() < deadline) Thread.sleep(20)
+  }
+
+  /** Waits until [pending]'s download has reported progress: it is in flight. */
+  protected fun awaitFirstProgress(pending: Pending) {
+    awaitUntil(TIMEOUT_SECONDS) { pending.outcome().progress.isNotEmpty() }
+    assertTrue("the download never reported progress", pending.outcome().progress.isNotEmpty())
   }
 
   /** Lets the main thread run for a while, for things that must *not* happen. */

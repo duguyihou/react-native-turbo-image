@@ -131,6 +131,13 @@ function useLoadTimes() {
       events.current.errors++;
       if (!failures.current.has(index)) failures.current.set(index, message);
     },
+    // `index` was given to a view that already showed its image at
+    // `shownAt`, and no load followed: it has been on screen since then.
+    onShownWithoutLoad: (index: number, shownAt: number) => {
+      if (!startAt.current.has(index) && !loadAt.current.has(index)) {
+        loadAt.current.set(index, shownAt);
+      }
+    },
     settled: (indices?: number[]) =>
       indices === undefined
         ? loadAt.current.size + failures.current.size
@@ -202,15 +209,41 @@ const indicesFrom = (first: number, count: number) =>
   Array.from({ length: count }, (_, i) => first + i);
 
 // One cell of every scenario: the library's image with handlers by index.
+// How long a recycled cell waits for a library to start a load before its
+// image counts as already shown.
+const REUSE_GRACE_MS = 100;
+
 function Cell({ run, index, times }: { run: Run; index: number; times: LoadTimes }) {
   const Image = LIBRARIES[run.lib];
+  const uri = imageUrl(run, index);
+  // The image this cell's view last finished loading.
+  const shown = useRef<string | null>(null);
+
+  // A list reuses a cell for another index. When the new index has the
+  // image the view already shows (`repeated` has 12 over 900 cells), a
+  // library may rightly load nothing and send no event, and the index
+  // would never count as settled: the preset timed out for exactly the
+  // libraries that skip the load. A library that does reload sends a start
+  // within the grace period and is timed by its own events.
+  useEffect(() => {
+    if (shown.current !== uri) return;
+    const shownAt = performance.now();
+    const timer = setTimeout(() => times.onShownWithoutLoad(index, shownAt), REUSE_GRACE_MS);
+    return () => clearTimeout(timer);
+    // `times` is a new object each render over the same refs.
+    // oxlint-disable-next-line react/exhaustive-deps
+  }, [index, uri]);
+
   return (
     <Image
-      uri={imageUrl(run, index)}
+      uri={uri}
       size={CELL}
       recyclingKey={String(index)}
       onStart={() => times.onStart(index)}
-      onLoad={() => times.onLoad(index)}
+      onLoad={() => {
+        shown.current = uri;
+        times.onLoad(index);
+      }}
       onError={(message) => times.onError(index, message)}
     />
   );

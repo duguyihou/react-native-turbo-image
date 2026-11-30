@@ -72,6 +72,7 @@ above: a platform object, a build, or a promise held by the native module.
 | PR #477 | A network callback the system refused threw in the first view's constructor | Needs the system's callback limit | `aNetworkCallbackTheSystemRefusesIsNotRegisteredAndDoesNotThrow` |
 | PR #477 | A decoded hash placeholder was posted to an unattached view from a worker thread | Needs an Android view | `aHashPlaceholderShowsOnAViewThatIsNotAttached` |
 | PR #477 | Nuke kept any image costing a tenth of the memory limit or more out of the cache | Needs Nuke's cache | `anImageOverATenthOfTheLimitIsStillCached` |
+| PR #479 | A cancelled load on Android kept downloading to its last byte: Coil reads the response body in a call nothing interrupts | Needs a real connection and a server that sees it close | `aCancelledLoadClosesItsDownload`, `cancellingOneOfTwoLoadsOfAnImageLeavesTheOtherToLoad` |
 | #216 `eaeb15d` | `fadeDuration` in milliseconds read as seconds | Native animation timing | none found |
 | #210 `3ff9fd8`, #162 `dc7f6ca`, PR #420 `e562921`, #440 `65d2c2b`, PR #441 `ab97690` | State shared by every view, a process-wide decoder, retain cycles, a loader per image, a pipeline per access | Structure, not a function of inputs | none found |
 | #405 `6aaa728` | NukeUI's default placeholder covered `backgroundColor` | Needs a drawn iOS view | none found |
