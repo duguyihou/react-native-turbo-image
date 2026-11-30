@@ -6,6 +6,10 @@
 //
 // Generators use raw `std::mt19937_64` output only, so a seed reproduces the
 // same case with any standard library.
+//
+// A property that names an issue or a commit ("#356", "1f4c356") states the
+// invariant that bug broke; docs/bug-properties.md lists every fixed bug and
+// the property, or other test, that now holds it.
 
 #include <gtest/gtest.h>
 
@@ -452,6 +456,55 @@ TEST(Property, HeadersNeverChangeWhatIsCached) {
   });
 }
 
+// #356 (1f4c356): Android read `source.headers` with a cast that always gave
+// null, so no header was ever sent. Whatever passes validation reaches the
+// loader as written, in order, for a view and for a prefetch.
+TEST(Property, ValidHeadersReachTheLoaderUnchangedAndInOrder) {
+  forAll([](Gen& gen) {
+    auto request = arbitraryRequest(gen);
+    request.uri = "https://example.com/a.png";
+    for (const auto purpose : {RequestPurpose::Display, RequestPurpose::Prefetch}) {
+      const auto result = resolveRequest(request, purpose);
+      if (result.ok()) {
+        EXPECT_EQ(result.request->headers, request.headers);
+      }
+    }
+  });
+}
+
+// #314 (ca18d2c), #317 (d7fe16d): 1.x chose the SVG decoder by how the URL
+// ended, so Metro's "logo.svg?platform=ios&hash=..." and a release build's
+// file URL fell through to the bitmap decoder. The core never reads a path:
+// two URIs on one origin differ only in the URL and the key they resolve to,
+// so what is decoded, and how, is left to the bytes.
+TEST(Property, HowAURIIsSpelledNeverChangesHowItIsLoaded) {
+  forAll([](Gen& gen) {
+    static const std::vector<std::string> origins = {
+        "https://cdn.example.com", "http://127.0.0.1:8081", "file://", "content://media",
+        "android.resource://com.example.app"};
+    static const std::vector<std::string> paths = {
+        "/logo.svg",        "/logo.svg?platform=ios&hash=9f2c",
+        "/logo.SVG#top",    "/logo",
+        "/a.png",           "/drawable/logo",
+        "/anim.gif?as=.svg"};
+    auto request = arbitraryRequest(gen);
+    request.headers.clear();
+    const auto origin = gen.pick(origins);
+    const auto spelling = [&] {
+      return origin + (gen.chance(70) ? gen.pick(paths) : "/" + gen.text("abc./?=&#%", 12));
+    };
+    request.uri = spelling();
+    auto other = request;
+    other.uri = spelling();
+    const auto a = resolveRequest(request);
+    auto b = resolveRequest(other);
+    ASSERT_TRUE(a.ok() && b.ok()) << request.uri << " | " << other.uri;
+    b.request->url = a.request->url;
+    b.request->cacheKey = a.request->cacheKey;
+    EXPECT_EQ(*a.request, *b.request) << request.uri << " | " << other.uri;
+  });
+}
+
 TEST(Property, DecodeTargetsFollowTheirPrecedence) {
   forAll([](Gen& gen) {
     auto request = arbitraryRequest(gen);
@@ -552,6 +605,36 @@ TEST(Property, PlacedImagesFitCoverAndKeepTheirShape) {
         }
       },
       caseCount() * 5);
+}
+
+// #175 (b6f47fe), #342 (61453fb), #400 (69b5a8f): 1.x set the content mode
+// on a view that did not draw the image (the wrapper, then not the GIF view,
+// then not the placeholder), so every mode looked like stretch. When the
+// image and the box differ in shape, contain, cover and stretch are three
+// different rects, so a mode that is ignored shows.
+TEST(Property, ContainCoverAndStretchDifferWheneverTheShapesDo) {
+  forAll([](Gen& gen) {
+    const PixelSize image{1 + gen.unit() * 4000, 1 + gen.unit() * 4000};
+    const PixelSize box{1 + gen.unit() * 4000, 1 + gen.unit() * 4000};
+    const double shapes = (image.width / image.height) / (box.width / box.height);
+    if (shapes > 0.99 && shapes < 1.01) {
+      return;
+    }
+    const ContentPosition position{gen.unit(), gen.unit()};
+    const auto size = [&](ResizeMode mode) {
+      const auto rect = placeImage(image, box, mode, position);
+      return std::pair{rect.width, rect.height};
+    };
+    const auto contain = size(ResizeMode::Contain);
+    const auto cover = size(ResizeMode::Cover);
+    const auto stretch = size(ResizeMode::Stretch);
+    EXPECT_EQ(stretch, (std::pair{box.width, box.height}));
+    const auto differ = [](std::pair<double, double> a, std::pair<double, double> b) {
+      return !near(a.first, b.first) || !near(a.second, b.second);
+    };
+    EXPECT_TRUE(differ(contain, cover) && differ(contain, stretch) && differ(cover, stretch))
+        << image.width << "x" << image.height << " in " << box.width << "x" << box.height;
+  });
 }
 
 TEST(Property, ALargerViewNeverCancelsAnUpgrade) {
@@ -729,6 +812,95 @@ TEST(Property, AnOpaqueTintHidesMonochromeSoTheSpecDropsIt) {
     const auto plain = resolveProcessing(withoutMonochrome, 1);
     ASSERT_EQ(applyProcessing(image, spec).pixels, applyProcessing(image, plain).pixels);
     EXPECT_EQ(spec, plain);
+  });
+}
+
+// #41 (6cd377c), #115 (4e3ed5a), #150 (0fafd2f), #165 (8e8987d), #206
+// (c7c62b6): 1.x kept a list of processors that every prop setter appended
+// to, on the view manager and then on the view, so stages ran twice, in the
+// order props arrived, or for another image. A spec has room for each stage
+// once, and they run in one order: resize, blur, monochrome, tint.
+TEST(Property, ProcessingRunsEachStageOnceInItsOrder) {
+  forAll([](Gen& gen) {
+    const auto image = arbitraryImage(gen);
+    const auto spec = arbitrarySpec(gen);
+    auto expected = resizeToWidth(image, spec.resizeWidth);
+    gaussianBlur(expected, spec.blurRadius);
+    if (spec.monochrome) monochrome(expected, *spec.monochrome);
+    if (spec.tint) tint(expected, *spec.tint);
+    const auto out = applyProcessing(image, spec);
+    EXPECT_EQ(out.width, expected.width);
+    EXPECT_EQ(out.height, expected.height);
+    EXPECT_EQ(out.pixels, expected.pixels) << processorKey(spec);
+  });
+}
+
+// #136 (0c00c59), #206 (c7c62b6): Android passed `resize` (and the corner
+// radius) in dp where pixels were due, so images came out too small on any
+// screen denser than 1x. `resize` is in points: it and the screen scale
+// enter only as their product. `blur` is in pixels of the resized image, so
+// the scale never touches it.
+TEST(Property, ResizeIsInPointsAndBlurInPixels) {
+  forAll([](Gen& gen) {
+    ProcessingOptions options;
+    options.resize = 0.5 + gen.unit() * 2000;
+    options.blur = gen.unit() * 300;
+    const double scale = gen.pick(std::vector<double>{1, 1.5, 2, 2.625, 3, 3.5});
+    const auto spec = resolveProcessing(options, scale);
+    auto inPixels = options;
+    inPixels.resize = options.resize * scale;
+    EXPECT_EQ(spec, resolveProcessing(inPixels, 1)) << options.resize << " @" << scale;
+    EXPECT_EQ(spec.blurRadius, resolveProcessing(options, 1).blurRadius);
+    // A denser screen never asks for fewer pixels.
+    EXPECT_GE(spec.resizeWidth, resolveProcessing(options, 1).resizeWidth);
+  });
+}
+
+// #343 (7539fa4): changing `tint` after mount kept the first colour: the
+// view did not reload, and the processor's cache identifier was the same for
+// every colour, so a reload would have found the old variant anyway. Props
+// that draw different pixels are different requests (so the view reloads)
+// with different processor keys (so they never share a memory entry).
+TEST(Property, PropsThatDrawDifferentPixelsNeverShareARequestOrAVariant) {
+  forAll([](Gen& gen) {
+    const auto colour = [&] { return static_cast<std::uint32_t>(gen.range(0, 0xffffffff)); };
+    ImageRequest request;
+    request.uri = "https://example.com/a.png";
+    request.pixelRatio = gen.pick(std::vector<double>{1, 2, 3});
+    if (gen.chance(40)) request.processing.resize = gen.integer(1, 16);
+    if (gen.chance(40)) request.processing.blur = gen.integer(1, 6);
+    if (gen.chance(40)) request.processing.monochrome = colour();
+    if (gen.chance(40)) request.processing.tint = colour();
+    // One prop changes, as when an app toggles it.
+    auto changed = request;
+    switch (gen.integer(0, 3)) {
+      case 0:
+        changed.processing.resize = gen.chance(20) ? 0 : gen.integer(1, 16);
+        break;
+      case 1:
+        changed.processing.blur = gen.chance(20) ? 0 : gen.integer(1, 6);
+        break;
+      case 2:
+        changed.processing.monochrome =
+            gen.chance(20) ? std::nullopt : std::optional<std::uint32_t>(colour());
+        break;
+      default:
+        changed.processing.tint =
+            gen.chance(20) ? std::nullopt : std::optional<std::uint32_t>(colour());
+        break;
+    }
+    const auto image = arbitraryImage(gen, 48);
+    const auto draw = [&](const ImageRequest& r) {
+      return applyProcessing(image, resolveProcessing(r.processing, r.pixelRatio));
+    };
+    const auto a = draw(request);
+    const auto b = draw(changed);
+    if (a.width == b.width && a.height == b.height && a.pixels == b.pixels) {
+      return;
+    }
+    EXPECT_NE(request, changed);
+    EXPECT_NE(resolveRequest(request).request->processorKey,
+              resolveRequest(changed).request->processorKey);
   });
 }
 
@@ -938,6 +1110,11 @@ class ViewModel {
     placeholderRequests_ = 0;
     retryCredit_ = false;
     perform(lifecycle_.reload(keyChanged, screen_ == Screen::Image, valid, props_));
+    // #365 (210a3e0), #402 (fc965d4): a changed source on a mounted view
+    // only set a flag that nothing read again, and a view detached mid-load
+    // was never restarted, so the old image or the placeholder stayed for
+    // good. A valid request always starts its load, in the same call.
+    EXPECT_EQ(lifecycle_.inFlight != 0, valid) << log_.str();
     // A memory-cache hit (or an early error) calls back inside StartLoad.
     if (synchronous && lifecycle_.inFlight != 0) {
       const auto token = lifecycle_.inFlight;
@@ -965,6 +1142,7 @@ class ViewModel {
     const bool live = lifecycle_.isInFlight(token);
     const bool liveUpgrade = lifecycle_.isUpgrading(token);
     const ViewLifecycle before = lifecycle_;
+    const Screen screenBefore = screen_;
     bool consumed = false;  // the callback ended the adapter's load
     switch (gen_.integer(0, 3)) {
       case 0: {
@@ -1007,6 +1185,9 @@ class ViewModel {
       EXPECT_EQ(lifecycle_.upgrading, before.upgrading);
       EXPECT_EQ(lifecycle_.retryable, before.retryable);
     }
+    if (!live) {
+      expectImageKept(screenBefore);
+    }
   }
 
   void finishDecode() {
@@ -1016,6 +1197,7 @@ class ViewModel {
     const auto generation = decodes_[index];
     decodes_.erase(decodes_.begin() + static_cast<std::ptrdiff_t>(index));
     trace("decoded " + std::to_string(generation));
+    const Screen screenBefore = screen_;
     if (lifecycle_.placeholderDecoded(generation, props_)) {
       // A placeholder never replaces an image.
       const auto showing = lifecycle_.showingState();
@@ -1024,34 +1206,63 @@ class ViewModel {
           << log_.str();
       screen_ = Screen::Placeholder;
     }
+    expectImageKept(screenBefore);
   }
 
   void changeProps() {
     const auto old = props_;
+    const Screen screenBefore = screen_;
     props_.placeholder = static_cast<PlaceholderKind>(gen_.integer(0, 2));
     props_.showPlaceholderOnFailure = gen_.chance(50);
     trace("props placeholder=" + std::to_string(static_cast<int>(props_.placeholder)) +
           " keep=" + std::to_string(props_.showPlaceholderOnFailure));
+    LifecycleEffects effects;
     if (props_.placeholder != old.placeholder) {
-      perform(lifecycle_.applyPlaceholder(props_));
+      effects = lifecycle_.applyPlaceholder(props_);
     } else if (props_.showPlaceholderOnFailure != old.showPlaceholderOnFailure) {
-      perform(lifecycle_.showPlaceholderOnFailureChanged(props_));
+      effects = lifecycle_.showPlaceholderOnFailureChanged(props_);
+    }
+    // #340 (c0cae80), #403 (bfa73b1), PR #442 (60b662d): 1.x restarted the
+    // load on every prop update, so a re-render flashed the image and sent
+    // onStart again. A prop that is not part of the request touches the
+    // placeholder only: it never starts, cancels or reports a load.
+    for (const auto& effect : effects) {
+      using Kind = LifecycleEffect::Kind;
+      EXPECT_TRUE(effect.kind == Kind::ClearImage || effect.kind == Kind::ShowCachedPlaceholder ||
+                  effect.kind == Kind::DecodePlaceholder)
+          << log_.str();
+    }
+    perform(effects);
+    expectImageKept(screenBefore);
+  }
+
+  // #388 (1c5b0ae): going to the background set the view's request to nil,
+  // which blanked every image in the App Switcher. Only a new request, its
+  // failure or a recycle may take an image off the screen; an app-state
+  // retry, a prop change, a late decode, an upgrade and a stale callback
+  // never do.
+  void expectImageKept(Screen before) {
+    if (before == Screen::Image) {
+      EXPECT_EQ(screen_, Screen::Image) << log_.str();
     }
   }
 
   void retry() {
     trace("retry");
+    const Screen screenBefore = screen_;
     const auto effects = lifecycle_.retry(props_);
     // At most once per retryable failure, and always when one is owed.
     EXPECT_EQ(!effects.empty(), retryCredit_) << log_.str();
     retryCredit_ = false;
     perform(effects);
+    expectImageKept(screenBefore);
   }
 
   void upgrade() {
     const auto showing = lifecycle_.showingState();
     const bool allowed =
         showing == Showing::LoadedImage && lifecycle_.inFlight == 0 && lifecycle_.upgrading == 0;
+    const Screen screenBefore = screen_;
     const auto token = lifecycle_.startUpgrade();
     trace("upgrade -> " + std::to_string(token));
     EXPECT_EQ(token != 0, allowed) << log_.str();
@@ -1061,6 +1272,7 @@ class ViewModel {
       tokens_.push_back(token);
       handles_ += 1;
     }
+    expectImageKept(screenBefore);
   }
 
   void perform(const LifecycleEffects& effects, bool expectEvents = true) {
@@ -1075,6 +1287,7 @@ class ViewModel {
           break;
         case Kind::ClearImage:
           screen_ = Screen::Blank;
+          placeholderAsked_ = false;
           break;
         case Kind::EmitCancelled:
           EXPECT_TRUE(jsOpen_) << "cancelled with no start\n" << log_.str();
@@ -1106,6 +1319,7 @@ class ViewModel {
           ASSERT_LT(i + 1, effects.size());
           EXPECT_EQ(effects[i + 1].kind, Kind::EmitCompleted);
           screen_ = Screen::Image;
+          placeholderAsked_ = false;
           break;
         case Kind::DeliverFailure:
           EXPECT_TRUE(jsOpen_) << log_.str();
@@ -1113,10 +1327,12 @@ class ViewModel {
         case Kind::ShowCachedPlaceholder:
           ++placeholderRequests_;
           screen_ = gen_.chance(50) ? Screen::Placeholder : Screen::Blank;
+          placeholderAsked_ = true;
           break;
         case Kind::DecodePlaceholder:
           ++placeholderRequests_;
           decodes_.push_back(effect.value);
+          placeholderAsked_ = true;
           break;
       }
       if (!expectEvents) {
@@ -1147,6 +1363,20 @@ class ViewModel {
     if (showing == Showing::Failed && !props_.showPlaceholderOnFailure) {
       EXPECT_EQ(screen_, Screen::Blank) << log_.str();
     }
+    // #360 (5ab1430): on Android a failed load showed a hash placeholder
+    // but never looked up a `memoryCacheKey` one. Over a failure with
+    // `showPlaceholderOnFailure`, the placeholder of the current props,
+    // whatever its kind, has been asked for since the view was last cleared,
+    // and a hash still decoding will be accepted when it lands.
+    if (showing == Showing::Failed && props_.showPlaceholderOnFailure &&
+        props_.placeholder != PlaceholderKind::None) {
+      EXPECT_TRUE(placeholderAsked_) << log_.str();
+      if (props_.placeholder == PlaceholderKind::Hash && screen_ != Screen::Placeholder) {
+        EXPECT_TRUE(std::any_of(decodes_.begin(), decodes_.end(), [&](std::int64_t generation) {
+          return l.placeholderDecoded(generation, props_);
+        })) << log_.str();
+      }
+    }
   }
 
   Gen& gen_;
@@ -1159,6 +1389,9 @@ class ViewModel {
   bool syncFailure_ = false;
   int handles_ = 0;
   int placeholderRequests_ = 0;
+  // The placeholder was asked for (shown or sent to decode) and nothing has
+  // cleared the view or drawn an image over it since.
+  bool placeholderAsked_ = false;
   std::int64_t lastToken_ = 0;
   std::vector<std::int64_t> tokens_;
   std::vector<std::int64_t> decodes_;
