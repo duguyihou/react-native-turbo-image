@@ -18,6 +18,7 @@ export function GalleryScreen({ navigate, onBack }: { navigate: Navigate; onBack
   const theme = useTheme();
   // Bumped by "Replay": a new key remounts the slow images, which load again.
   const [replay, setReplay] = useState(0);
+  const [gifPaused, setGifPaused] = useState(false);
   const open = (sourceId: string) => () => navigate({ name: 'detail', sourceId });
   const imageStyle = [styles.image, { backgroundColor: theme.imageBackground }];
 
@@ -117,6 +118,28 @@ export function GalleryScreen({ navigate, onBack }: { navigate: Navigate; onBack
         </View>
         <ButtonRow>
           <Button title="Replay (clears both caches)" onPress={replaySlowImages} />
+        </ButtonRow>
+      </Section>
+
+      <Section
+        title="Pausing an animation"
+        caption="paused holds a GIF, APNG or animated WebP on its frame; false resumes it. iOS also holds every animation while Reduce Motion is on."
+      >
+        <View style={styles.row}>
+          <Tile label={gifPaused ? 'paused' : 'playing'}>
+            <TurboImage
+              style={[imageStyle, styles.square]}
+              source={{ uri: `${BASE}/anim.gif` }}
+              paused={gifPaused}
+            />
+          </Tile>
+          <View style={styles.tile} />
+        </View>
+        <ButtonRow>
+          <Button
+            title={gifPaused ? 'Play' : 'Pause'}
+            onPress={() => setGifPaused((paused) => !paused)}
+          />
         </ButtonRow>
       </Section>
 

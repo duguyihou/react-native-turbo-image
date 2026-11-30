@@ -278,6 +278,11 @@ internal class CoilImageLoaderAdapter(context: Context, cacheSizes: CacheSizes =
     onDiskThread(work = { imageLoader.diskCache?.clear() }, thenOnMain = onDone)
   }
 
+  override fun setAnimationPaused(target: ImageView, paused: Boolean) {
+    val animation = playingAnimation(target.drawable) ?: return
+    if (paused) animation.stop() else animation.start()
+  }
+
   override fun memoryCachedDrawable(cacheKey: String, resources: Resources): Drawable? {
     // Unprocessed only: a blurred variant must not be another view's placeholder.
     val memoryCache = imageLoader.memoryCache ?: return null

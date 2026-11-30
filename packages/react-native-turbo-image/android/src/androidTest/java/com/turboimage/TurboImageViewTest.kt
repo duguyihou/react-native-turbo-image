@@ -341,6 +341,40 @@ class TurboImageViewTest {
     assertEquals(emptyList<String>(), eventNames())
   }
 
+  // MARK: `paused`
+
+  /** The loader starts an animation when it shows it, so the view pauses it again. */
+  @Test
+  fun aPausedViewPausesEachImageItShows() = onMain {
+    view.paused = true
+    loader.pauses.clear()
+    resize(300, 200)
+    setSource(URL)
+
+    loader.loads.single().succeed(300, 200, animated = true)
+
+    assertEquals(listOf(true), loader.pauses)
+  }
+
+  @Test
+  fun changingPausedPausesOrResumesTheImageShown() = onMain {
+    showLoadedImage(animated = true)
+    loader.pauses.clear()
+
+    view.paused = true
+    view.paused = true
+    view.paused = false
+
+    assertEquals("a repeat is no change", listOf(true, false), loader.pauses)
+  }
+
+  @Test
+  fun aViewThatIsNotPausedLeavesTheLoadersAnimationAlone() = onMain {
+    showLoadedImage(animated = true)
+
+    assertEquals(emptyList<Boolean>(), loader.pauses)
+  }
+
   /** What the adapter reports reaches JS as `onSuccess`'s fields. */
   @Test
   fun onSuccessCarriesTheSizeSourceCacheTypeAndAnimation() = onMain {
@@ -704,6 +738,13 @@ private class FakeLoader : ImageLoaderAdapter {
   override fun cachedFilePath(request: ResolvedRequest, onDone: (String?) -> Unit) = error("not used")
 
   override fun memoryCachedDrawable(cacheKey: String, resources: Resources): Drawable? = null
+
+  /** Every `setAnimationPaused` call, in order. */
+  val pauses = mutableListOf<Boolean>()
+
+  override fun setAnimationPaused(target: ImageView, paused: Boolean) {
+    pauses += paused
+  }
 }
 
 /** A stand-in for a decoded bitmap; only its size matters. */

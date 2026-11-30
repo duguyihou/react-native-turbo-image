@@ -176,6 +176,16 @@ const data = path ? await Skia.Data.fromURI(`file://${path}`) : null;
 
 It never downloads, so `prefetch` first. It resolves `null` for an image that was never cached, was evicted, or was cached only under `memoryOnly`, `noCache` or `urlCache` (whose HTTP cache has no stable file). The file holds the downloaded bytes and has no image file extension. The cache can evict or replace it at any time, so read it soon, or copy it somewhere of your own.
 
+### Pausing an animation
+
+`paused` holds an animated image (GIF, APNG, animated WebP) on its current frame; `false` resumes it. Pause animations a user can't see, such as those behind a modal or in a row scrolled half off screen, or when the user asks for stillness:
+
+```tsx
+<TurboImage source={{ uri: gifUrl }} style={styles.sticker} paused={!isFocused} />
+```
+
+Stills ignore it. On iOS an animation also holds still while Reduce Motion is on or Auto-Play Animated Images is off, and `paused={false}` does not override either setting.
+
 ### Content over an image
 
 `TurboImageBackground` draws its children over an image, as React Native's `ImageBackground` does for `<Image>`:

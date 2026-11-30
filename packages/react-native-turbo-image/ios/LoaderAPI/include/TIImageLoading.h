@@ -64,6 +64,12 @@ typedef void (^TIImageLoadProgress)(int64_t completed, int64_t total);
            animation:(nullable id)animation
          inImageView:(UIImageView *)imageView NS_SWIFT_UI_ACTOR;
 
+/// `paused`: whether `imageView` may play animations, this one and later
+/// ones, until changed. Main thread. It never overrides Reduce Motion or
+/// Auto-Play Animated Images being off. `imageView` may not be from
+/// `makeImageView`; then there is nothing to play and nothing to do.
+- (void)setPlaybackEnabled:(BOOL)enabled inImageView:(UIImageView *)imageView NS_SWIFT_UI_ACTOR;
+
 // Cache management for TurboImageModule. Keys come from the core, so views
 // and the module agree.
 

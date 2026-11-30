@@ -240,6 +240,14 @@ public final class NukeImageLoader: NSObject, TIImageLoading, @unchecked Sendabl
     imageView.animation = animation.source
   }
 
+  @MainActor
+  @objc(setPlaybackEnabled:inImageView:)
+  public func setPlaybackEnabled(_ enabled: Bool, in imageView: UIImageView) {
+    // NukeUI keeps it for later animations, and still follows the user's
+    // Reduce Motion and Auto-Play settings when it is on.
+    (imageView as? AnimatedImageView)?.isPlaybackEnabled = enabled
+  }
+
   // MARK: - Cache management (TurboImageModule)
 
   @objc(cachedFilePathForRequest:completion:)

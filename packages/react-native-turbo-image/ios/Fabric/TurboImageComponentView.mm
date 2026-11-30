@@ -367,6 +367,11 @@ struct TIStepEffects {
     // Applied in finalizeUpdates, once `_props` holds the new value.
     _needsLiveTextUpdate = YES;
   }
+  if (oldViewProps.paused != newViewProps.paused) {
+    // The image view keeps it for every image it shows next.
+    [TIImageLoaderRegistry.sharedLoader setPlaybackEnabled:!newViewProps.paused
+                                               inImageView:_imageView];
+  }
   // resizeMode and contentPosition: applied by placeImage in finalizeUpdates.
 
   [super updateProps:props oldProps:oldProps];
@@ -950,8 +955,10 @@ struct TIStepEffects {
   [_liveText detach];
   _liveText = nil;
   _recyclingKeyChanged = NO;
-  // Back to the default; the next updateProps diffs against defaults.
+  // Back to the defaults; the next updateProps diffs against defaults.
   _imageView.contentMode = toContentMode(defaultViewProps()->resizeMode);
+  [TIImageLoaderRegistry.sharedLoader setPlaybackEnabled:!defaultViewProps()->paused
+                                             inImageView:_imageView];
   _imageView.frame = _container.bounds;
   // Leave `_props` alone: the base class diffs against it to reset
   // accessibilityLabel, testID, shadow, etc.

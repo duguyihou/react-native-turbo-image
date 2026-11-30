@@ -96,6 +96,8 @@ static NSString *const kTestHost = @"images.example.com";
 @property(nonatomic, readonly) NSMutableArray<TIFakeLoad *> *loads;
 /// What the cache module asked to prefetch. Never completed.
 @property(nonatomic, readonly) NSMutableArray<TIImageRequest *> *prefetches;
+/// Every `setPlaybackEnabled:inImageView:`, as (image view, enabled).
+@property(nonatomic, readonly) NSMutableArray<NSArray *> *playback;
 @end
 
 @implementation TIFakeLoader
@@ -104,6 +106,7 @@ static NSString *const kTestHost = @"images.example.com";
   if ((self = [super init])) {
     _loads = [NSMutableArray new];
     _prefetches = [NSMutableArray new];
+    _playback = [NSMutableArray new];
   }
   return self;
 }
@@ -140,6 +143,9 @@ static NSString *const kTestHost = @"images.example.com";
                                   }];
 }
 - (void)removeCachedImageForRequest:(TIImageRequest *)request {
+}
+- (void)setPlaybackEnabled:(BOOL)enabled inImageView:(UIImageView *)imageView {
+  [_playback addObject:@[ imageView, @(enabled) ]];
 }
 - (void)cachedFilePathForRequest:(TIImageRequest *)request
                       completion:(void (^)(NSString *))completion {
@@ -189,6 +195,41 @@ static NSString *const kURL = @"https://images.example.com/photos/harbour.jpg";
   [_view prepareForRecycle];
   _view = nil;
   [TIImageLoaderRegistry setSharedLoaderForTesting:_previousLoader];
+}
+
+#pragma mark Paused
+
+/// The loader's playback switch for this view's image view, in call order.
+/// The host app's own views share the fake loader, so others are dropped.
+- (NSArray<NSNumber *> *)playbackOfThisView {
+  NSMutableArray<NSNumber *> *calls = [NSMutableArray new];
+  for (NSArray *call in _loader.playback) {
+    if ([(UIView *)call[0] isDescendantOfView:_view]) {
+      [calls addObject:call[1]];
+    }
+  }
+  return calls;
+}
+
+- (void)testPausedTurnsPlaybackOffAndBackOn {
+  [self setProps:^(TurboImageViewProps &props) {
+    props.paused = true;
+  }];
+  [self setProps:^(TurboImageViewProps &props) {
+    props.paused = false;
+  }];
+
+  XCTAssertEqualObjects([self playbackOfThisView], (@[ @NO, @YES ]));
+}
+
+- (void)testARecycledViewPlaysAgain {
+  [self setProps:^(TurboImageViewProps &props) {
+    props.paused = true;
+  }];
+
+  [_view prepareForRecycle];
+
+  XCTAssertEqualObjects([self playbackOfThisView].lastObject, @YES);
 }
 
 #pragma mark Upgrades
