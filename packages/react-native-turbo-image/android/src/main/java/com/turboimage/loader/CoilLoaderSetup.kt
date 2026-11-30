@@ -36,8 +36,8 @@ internal fun buildImageLoader(context: Context, cacheSizes: CacheSizes = CacheSi
   // Built lazily on Coil's fetch thread to keep it off the first frame.
   val buildOkHttpClient = {
     OkHttpClient.Builder()
-      // Strips the progress token header and counts bytes.
-      .addInterceptor(ProgressInterceptor())
+      // Strips the load token header, counts bytes, cancels with the load.
+      .addInterceptor(LoadCallInterceptor())
       .addInterceptor(userAgentInterceptor(context))
       .connectTimeout(15, TimeUnit.SECONDS)
       .readTimeout(30, TimeUnit.SECONDS)

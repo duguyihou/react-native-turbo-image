@@ -417,6 +417,58 @@ internal class LoadingTest : AdapterTest() {
     assertFalse(pending.outcome().completed)
   }
 
+  /**
+   * Coil cancels the coroutine but reads the response body in a blocking
+   * call, so on its own a cancelled download runs to its last byte.
+   */
+  @Test
+  fun aCancelledLoadClosesItsDownload() {
+    val uri = photo("slow/large")
+    val pending = start(addView(), resolve(uri))
+    awaitFirstProgress(pending)
+
+    onMain { pending.handle.cancel() }
+
+    // The server learns of the close on a later write, about a second on
+    // through `adb reverse`. A download left to finish never counts.
+    awaitUntil(seconds = 5) { downloadsClosedEarly(uri) == 1 }
+    assertEquals("the server saw the connection close", 1, downloadsClosedEarly(uri))
+    assertFalse("half a download is not cached", isCached(uri))
+  }
+
+  /** The call is tied to the load whether or not anything hears its progress. */
+  @Test
+  fun aCancelledLoadWithNoProgressListenerClosesItsDownloadToo() {
+    val uri = photo("slow/large")
+    val pending = start(addView(), resolve(uri), NO_FADE.copy(reportProgress = false))
+    // Under way: the server counts a request when it arrives.
+    awaitUntil(seconds = 5) { requestsReceived(uri) == 1 }
+
+    onMain { pending.handle.cancel() }
+
+    awaitUntil(seconds = 5) { downloadsClosedEarly(uri) == 1 }
+    assertEquals(1, downloadsClosedEarly(uri))
+  }
+
+  /**
+   * Two views of one image share a download (Coil holds the second back
+   * until the first is done). Closing the first's connection must not leave
+   * the second without an image.
+   */
+  @Test
+  fun cancellingOneOfTwoLoadsOfAnImageLeavesTheOtherToLoad() {
+    val uri = photo("slow/large")
+    val first = start(addView(), resolve(uri))
+    awaitFirstProgress(first)
+    val second = start(addView(), resolve(uri))
+
+    onMain { first.handle.cancel() }
+
+    assertTrue("the other view never got its image", second.await())
+    assertTrue(second.outcome().succeeded)
+    assertFalse(first.outcome().completed)
+  }
+
   @Test
   fun cancellingTwiceOrAfterCompletionIsHarmless() {
     val view = addView()
