@@ -113,9 +113,15 @@ function toNativeSource(source: Source): NativeSource {
     // An unknown asset id gives an empty URI, which the core rejects.
     return { uri: Image.resolveAssetSource(source)?.uri ?? '' };
   }
-  const { headers, ...rest } = source;
+  const { headers, cacheKey, ...rest } = source;
   const native = toNativeHeaders(headers);
-  return native === undefined ? rest : { ...rest, headers: native };
+  return {
+    ...rest,
+    // Native reads the key as a string and throws on anything else, so an
+    // untyped numeric id (`cacheKey: photo.id`) is sent as its text.
+    ...(cacheKey == null ? {} : { cacheKey: String(cacheKey) }),
+    ...(native === undefined ? {} : { headers: native }),
+  };
 }
 
 // Defined by the C++ core (cpp/include/turboimage).
@@ -208,6 +214,9 @@ function toContentPosition(position: ContentPosition | undefined): {
 
 export type TurboImageProps = Omit<
   NativeProps,
+  // No children: the Android view is an `ImageView`, which cannot hold any.
+  // `TurboImageBackground` draws children over an image.
+  | 'children'
   | 'cachePolicy'
   | 'monochrome'
   | 'tint'
@@ -424,8 +433,9 @@ function TurboImageComponent({
     <TurboImageView
       {...(props as Omit<NativeProps, 'cachePolicy' | 'source' | 'placeholder' | 'recyclingKey'>)}
       ref={needsContainer ? undefined : ref}
-      // Codegen strings cannot be null.
-      recyclingKey={recyclingKey ?? undefined}
+      // Codegen strings cannot be null, and native casts the prop to a
+      // string: an untyped numeric id (`recyclingKey={item.id}`) throws there.
+      recyclingKey={recyclingKey == null ? undefined : String(recyclingKey)}
       // A new object each render is fine: native compares by value.
       source={toNativeSource(source)}
       placeholder={toNativePlaceholder(placeholder)}
