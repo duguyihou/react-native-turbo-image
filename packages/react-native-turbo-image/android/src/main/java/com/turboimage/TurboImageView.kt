@@ -6,6 +6,8 @@ import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.widget.ImageView
 import androidx.appcompat.widget.AppCompatImageView
@@ -686,7 +688,11 @@ class TurboImageView internal constructor(
             copyPixelsFromBuffer(ByteBuffer.wrap(it.rgba))
           }
         }
-      post { showPlaceholder(generation, bitmap?.let { BitmapDrawable(resources, it) }) }
+      // Not `View.post`: Fabric sets props before it attaches the view, and
+      // an unattached view queues a posted action until attach. Called from
+      // this thread, that races the attach that drains the queue, and the
+      // placeholder could wait for the next attach or never show.
+      mainHandler.post { showPlaceholder(generation, bitmap?.let { BitmapDrawable(resources, it) }) }
     }
   }
 
@@ -779,6 +785,8 @@ class TurboImageView internal constructor(
       Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "TurboImagePlaceholder").apply { isDaemon = true }
       }
+
+    val mainHandler = Handler(Looper.getMainLooper())
 
     // `loadEventMask`'s bits, in the spec's order.
     val LOAD_EVENT_BITS = mapOf("topStart" to 1, "topSuccess" to 2, "topFailure" to 4, "topCompletion" to 8)

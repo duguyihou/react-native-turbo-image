@@ -2,6 +2,7 @@ package com.turboimage
 
 import android.content.res.Resources
 import android.graphics.Matrix
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.net.ConnectivityManager
@@ -36,7 +37,7 @@ import org.junit.runner.RunWith
  * what it asks for, and which events JS hears. Runs on the main thread with
  * no window; `layout()` stands in for Fabric setting the frame.
  *
- * TODO: hash placeholders, `recyclingKey` and progress.
+ * TODO: `recyclingKey` and progress.
  */
 @RunWith(AndroidJUnit4::class)
 class TurboImageViewTest {
@@ -260,6 +261,31 @@ class TurboImageViewTest {
     view.onTransactionEnd()
 
     assertTrue("the hash replaced it", thumb.cancelled)
+  }
+
+  /**
+   * Fabric sets props before it attaches a view, and a hash decodes on a
+   * worker thread. Its result must reach the view without waiting for a
+   * window: `View.post` on an unattached view queues until attach, and
+   * called from the worker it races the attach that drains that queue.
+   */
+  @Test
+  fun aHashPlaceholderShowsOnAViewThatIsNotAttached() {
+    onMain {
+      resize(300, 200)
+      view.blurhash = "LEHV6nWB2yk8pyo0adR*.7kCMdnj"
+      view.request = ImageRequest(uri = URL)
+      view.onTransactionEnd()
+    }
+
+    var shown: Drawable? = null
+    val deadline = System.nanoTime() + 5_000_000_000
+    while (shown == null && System.nanoTime() < deadline) {
+      Thread.sleep(10)
+      onMain { shown = view.drawable }
+    }
+
+    assertTrue("the decoded hash never reached the view", shown is BitmapDrawable)
   }
 
   @Test
