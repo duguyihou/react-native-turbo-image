@@ -26,3 +26,4 @@ old one superseded.
 | [0014](0014-the-loader-seam-is-internal.md) | The loader seam is internal; apps cannot replace the loader |
 | [0015](0015-cocoapods-only-for-apps.md) | Apps integrate through CocoaPods only; Package.swift is for tests |
 | [0016](0016-retry-network-failures-on-foreground.md) | A network failure is retried when the app returns to the foreground |
+| [0017](0017-blur-at-reduced-scale.md) | A blur with no resize runs at reduced scale |

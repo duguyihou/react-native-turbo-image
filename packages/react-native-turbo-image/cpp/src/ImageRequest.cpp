@@ -203,7 +203,16 @@ ResolveResult resolveRequest(const ImageRequest& request, RequestPurpose purpose
     return {.request = std::nullopt, .error = RequestError::InvalidHeader};
   }
 
-  const ProcessingSpec processing = resolveProcessing(request.processing, request.pixelRatio);
+  // A blur may hand back a smaller bitmap only where the view scales the
+  // image to its own box. `center` and `scale-down` draw a bitmap at its own
+  // size, so a smaller one would show smaller (1.x's #437), and
+  // `allowDownscaling={false}` asks for the original's pixels.
+  const bool viewScalesTheImage = request.resizeMode == ResizeMode::Contain ||
+                                  request.resizeMode == ResizeMode::Cover ||
+                                  request.resizeMode == ResizeMode::Stretch;
+  const ProcessingSpec processing =
+      resolveProcessing(request.processing, request.pixelRatio,
+                        /*outputMayShrink=*/request.allowDownscaling && viewScalesTheImage);
 
   // All fields spelled out for NDK clang's -Wmissing-field-initializers.
   ResolvedRequest resolved{

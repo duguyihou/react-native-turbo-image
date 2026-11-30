@@ -370,6 +370,14 @@ ImageRequest arbitraryRequest(Gen& gen) {
   return request;
 }
 
+// Where a view scales the image to its own box, so the bitmap's own size
+// never shows and a blur may hand back a smaller one (ADR 0017).
+bool blurMayShrinkTheBitmap(const ImageRequest& request) {
+  return request.allowDownscaling &&
+         (request.resizeMode == ResizeMode::Contain || request.resizeMode == ResizeMode::Cover ||
+          request.resizeMode == ResizeMode::Stretch);
+}
+
 TEST(Property, ResolveRejectsExactlyTheInvalidRequests) {
   forAll([](Gen& gen) {
     const auto request = arbitraryRequest(gen);
@@ -426,7 +434,8 @@ TEST(Property, ResolvedTiersFollowThePolicy) {
     if (!r.processorKey.empty()) {
       const auto spec = parseProcessorKey(r.processorKey);
       ASSERT_TRUE(spec.has_value()) << r.processorKey;
-      EXPECT_EQ(*spec, resolveProcessing(request.processing, request.pixelRatio));
+      EXPECT_EQ(*spec, resolveProcessing(request.processing, request.pixelRatio,
+                                         blurMayShrinkTheBitmap(request)));
     }
 
     // Prefetch differs from display only in memory writes, and only when a
@@ -661,6 +670,8 @@ ProcessingSpec arbitrarySpec(Gen& gen) {
   ProcessingSpec spec;
   if (gen.chance(50)) spec.resizeWidth = gen.integer(1, gen.chance(10) ? 65535 : 64);
   if (gen.chance(50)) spec.blurRadius = gen.integer(1, gen.chance(10) ? kMaxBlurRadius : 12);
+  // Any reduction is a valid description, whatever the radius or resize.
+  if (spec.blurRadius > 0 && gen.chance(50)) spec.blurDownscale = 1 << gen.integer(1, 3);
   if (gen.chance(40)) spec.monochrome = static_cast<std::uint32_t>(gen.range(0, 0xffffffff));
   if (gen.chance(40)) {
     spec.tint = gen.chance(30) ? 0xff000000u | static_cast<std::uint32_t>(gen.range(0, 0xffffff))
@@ -682,6 +693,11 @@ RgbaImage arbitraryImage(Gen& gen, int maxSide = 24) {
   }
   return image;
 }
+
+// Largest difference, in levels of 255, allowed between a blur at reduced
+// scale and the full-size blur shrunk to match. The largest seen over 5,000
+// generated images is 10; the rest is margin.
+constexpr int kReducedBlurTolerance = 12;
 
 bool premultiplied(const RgbaImage& image) {
   for (std::size_t i = 0; i < image.pixels.size(); i += 4) {
@@ -706,12 +722,14 @@ TEST(Property, ProcessorKeysRoundTrip) {
 TEST(Property, OnlyCanonicalProcessorKeysParse) {
   forAll(
       [](Gen& gen) {
-        std::string key = gen.chance(70) ? "ti1" : "";
-        key += gen.text(";;;wbmt==0123456789abcdefABCDEF-+ x", 30);
+        std::string key = gen.chance(70) ? "ti2" : "";
+        key += gen.text(";;;wbdmt==0123456789abcdefABCDEF-+ x", 30);
         if (const auto spec = parseProcessorKey(key)) {
           EXPECT_EQ(processorKey(*spec), key);
           EXPECT_LE(spec->resizeWidth, 65535);
           EXPECT_LE(spec->blurRadius, kMaxBlurRadius);
+          const int n = spec->blurDownscale;
+          EXPECT_TRUE(n == 1 || ((n == 2 || n == 4 || n == 8) && spec->blurRadius > 0)) << key;
         }
       },
       caseCount() * 10);
@@ -749,15 +767,17 @@ TEST(Property, ProcessingKeepsPixelsPremultipliedAndSizesPredictable) {
     ASSERT_TRUE(out.has_value());
     ASSERT_EQ(out->pixels.size(), static_cast<std::size_t>(out->width * out->height * 4));
     EXPECT_TRUE(premultiplied(*out));
+    std::int64_t width = image.width;
+    std::int64_t height = image.height;
     if (spec.resizeWidth > 0 && spec.resizeWidth < image.width) {
-      EXPECT_EQ(out->width, spec.resizeWidth);
-      const auto expectedHeight = std::max<std::int64_t>(
+      width = spec.resizeWidth;
+      height = std::max<std::int64_t>(
           1, (std::int64_t{image.height} * spec.resizeWidth + image.width / 2) / image.width);
-      EXPECT_EQ(out->height, expectedHeight);
-    } else {
-      EXPECT_EQ(out->width, image.width);
-      EXPECT_EQ(out->height, image.height);
     }
+    // A reduced blur rounds up, so no row or column of the image is lost.
+    const int n = spec.blurDownscale;
+    EXPECT_EQ(out->width, (width + n - 1) / n);
+    EXPECT_EQ(out->height, (height + n - 1) / n);
   });
 }
 
@@ -790,6 +810,7 @@ TEST(Property, ResizeAndBlurKeepAFlatImageFlat) {
     ProcessingSpec spec;
     spec.resizeWidth = gen.integer(1, 40);
     spec.blurRadius = gen.integer(0, gen.chance(10) ? kMaxBlurRadius : 20);
+    if (spec.blurRadius > 0 && gen.chance(50)) spec.blurDownscale = 1 << gen.integer(1, 3);
     const auto out = applyProcessing(image, spec);
     for (std::size_t i = 0; i < out.pixels.size(); ++i) {
       ASSERT_EQ(out.pixels[i], px[i % 4]) << "at byte " << i;
@@ -825,7 +846,11 @@ TEST(Property, ProcessingRunsEachStageOnceInItsOrder) {
     const auto image = arbitraryImage(gen);
     const auto spec = arbitrarySpec(gen);
     auto expected = resizeToWidth(image, spec.resizeWidth);
-    gaussianBlur(expected, spec.blurRadius);
+    if (spec.blurDownscale > 1) {
+      expected = reducedGaussianBlur(expected, spec.blurRadius, spec.blurDownscale);
+    } else {
+      gaussianBlur(expected, spec.blurRadius);
+    }
     if (spec.monochrome) monochrome(expected, *spec.monochrome);
     if (spec.tint) tint(expected, *spec.tint);
     const auto out = applyProcessing(image, spec);
@@ -904,6 +929,120 @@ TEST(Property, PropsThatDrawDifferentPixelsNeverShareARequestOrAVariant) {
   });
 }
 
+// ADR 0017: a blur with no `resize` runs on a copy 2, 4 or 8 times smaller,
+// and that copy is what the view gets. That is only invisible where the view
+// scales the image to its own box. #437 was a blur that shrank the image on
+// screen (Nuke's CIGaussianBlur cropped it), so: under `center` and
+// `scale-down`, which draw a bitmap at its own size, with
+// `allowDownscaling={false}`, and with a `resize` that names the width, a
+// blur never changes the bitmap's size; elsewhere the reduction is the one
+// its radius gives, and leaves a sigma of at least 2 pixels to blur with.
+TEST(Property, ABlurShrinksTheBitmapOnlyWhereTheViewScalesIt) {
+  forAll([](Gen& gen) {
+    auto request = arbitraryRequest(gen);
+    request.uri = "https://example.com/a.png";
+    request.headers.clear();
+    request.processing.blur = gen.chance(80) ? gen.integer(1, 40) : gen.awkwardDouble();
+    const auto key = resolveRequest(request).request->processorKey;
+    const auto plain = resolveProcessing(request.processing, request.pixelRatio);
+    if (key.empty()) {
+      EXPECT_TRUE(plain.empty());
+      return;
+    }
+    const auto spec = *parseProcessorKey(key);
+    const bool reducible = blurMayShrinkTheBitmap(request) && plain.resizeWidth == 0;
+    EXPECT_EQ(spec.blurDownscale, reducible ? blurDownscaleFor(plain.blurRadius) : 1) << key;
+    if (spec.blurDownscale > 1) {
+      EXPECT_GE(spec.blurRadius, 2 * spec.blurDownscale) << key;
+    }
+    // Nothing else about the work depends on it.
+    auto unreduced = spec;
+    unreduced.blurDownscale = 1;
+    EXPECT_EQ(unreduced, plain);
+
+    // What the view gets: the decoded image's size, unless reduced.
+    const auto image = arbitraryImage(gen, 40);
+    const auto out = applyProcessing(image, spec);
+    if (!reducible && plain.resizeWidth == 0) {
+      EXPECT_EQ(out.width, image.width);
+      EXPECT_EQ(out.height, image.height);
+    }
+  });
+}
+
+// ADR 0017's claim: a blur leaves no detail finer than its sigma, so
+// blurring a smaller copy gives the same picture. Against the full-size blur
+// shrunk the same way, no channel is off by more than a few levels of 255,
+// on images with hard edges, noise and transparency.
+//
+// Checked beyond the blur's reach (3 sigma) from the edges. Nearer, both
+// blurs repeat the border, but the reduced one repeats a block's average
+// where the full one repeats a single row of pixels, so they differ when
+// that row is unlike its neighbours. There the result is only held to be an
+// average of the image: no channel leaves the range of its input.
+TEST(Property, AReducedBlurIsTheFullBlurShrunk) {
+  forAll(
+      [](Gen& gen) {
+        const int radius = gen.integer(4, gen.chance(15) ? 40 : 16);
+        const int n = blurDownscaleFor(radius);
+        const int reach = (3 * radius + n - 1) / n;
+        // Whole blocks, so both sides shrink by exact area averaging, and
+        // wide enough to have an interior.
+        RgbaImage image{.width = n * (2 * reach + gen.integer(2, 12)),
+                        .height = n * (2 * reach + gen.integer(2, 12)),
+                        .pixels = {}};
+        const bool opaque = gen.chance(50);
+        const int tile = gen.integer(1, 24);
+        std::array<int, 4> lowest{255, 255, 255, 255};
+        std::array<int, 4> highest{};
+        for (int y = 0; y < image.height; ++y) {
+          for (int x = 0; x < image.width; ++x) {
+            // Hard-edged tiles, a gradient and noise.
+            const int level = ((x / tile + y / tile) % 2) * 150 + x * 60 / image.width;
+            const int a = opaque ? 255 : ((x / tile) % 3 == 0 ? 40 : 255);
+            for (std::size_t c = 0; c < 4; ++c) {
+              const int value =
+                  c == 3
+                      ? a
+                      : std::clamp(level + gen.integer(0, 45) - static_cast<int>(c) * 20, 0, 255) *
+                            a / 255;
+              image.pixels.push_back(static_cast<std::uint8_t>(value));
+              lowest[c] = std::min(lowest[c], value);
+              highest[c] = std::max(highest[c], value);
+            }
+          }
+        }
+        auto full = image;
+        gaussianBlur(full, radius);
+        const auto expected = resizeToWidth(full, image.width / n);
+        const auto reduced = reducedGaussianBlur(image, radius, n);
+        ASSERT_EQ(reduced.width, expected.width);
+        ASSERT_EQ(reduced.height, expected.height);
+        EXPECT_TRUE(premultiplied(reduced));
+        for (int y = 0; y < reduced.height; ++y) {
+          for (int x = 0; x < reduced.width; ++x) {
+            const bool interior =
+                x >= reach && x < reduced.width - reach && y >= reach && y < reduced.height - reach;
+            for (std::size_t c = 0; c < 4; ++c) {
+              const auto i =
+                  (static_cast<std::size_t>(y) * static_cast<std::size_t>(reduced.width) +
+                   static_cast<std::size_t>(x)) *
+                      4 +
+                  c;
+              const int got = reduced.pixels[i];
+              ASSERT_TRUE(got >= lowest[c] && got <= highest[c]) << "at " << x << "," << y;
+              if (interior) {
+                ASSERT_LE(std::abs(got - int{expected.pixels[i]}), kReducedBlurTolerance)
+                    << "radius " << radius << " / " << n << " at " << x << "," << y << " of "
+                    << reduced.width << "x" << reduced.height;
+              }
+            }
+          }
+        }
+      },
+      caseCount() / 4);
+}
+
 TEST(Property, ProcessingRejectsBuffersThatDoNotMatchTheirSize) {
   forAll([](Gen& gen) {
     auto image = arbitraryImage(gen, 6);
@@ -921,7 +1060,7 @@ TEST(Property, ProcessingRejectsBuffersThatDoNotMatchTheirSize) {
         image.height = 0;
         break;
     }
-    EXPECT_FALSE(processImage(image, "ti1;w=1;b=3;m=ff00ff00;t=80123456").has_value());
+    EXPECT_FALSE(processImage(image, "ti2;w=1;b=3;m=ff00ff00;t=80123456").has_value());
   });
 }
 

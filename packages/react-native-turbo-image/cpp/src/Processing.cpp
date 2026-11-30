@@ -18,7 +18,7 @@ namespace turboimage {
 namespace {
 
 // Bump whenever any stage's output changes, to invalidate cached variants.
-constexpr std::string_view kKeyVersion = "ti1";
+constexpr std::string_view kKeyVersion = "ti2";
 
 // Large enough for any real image; keeps products below 2^63.
 constexpr int kMaxResizeWidth = 65535;
@@ -73,7 +73,9 @@ void resampleLines(const std::uint8_t* in, std::uint8_t* out, int src, int dst, 
 // Edges repeat the border pixel so borders do not fade.
 // ---------------------------------------------------------------------------
 
-std::array<int, 3> boxRadiiForSigma(int sigma) {
+// `sigma` is fractional for a blur at reduced scale (a radius of 9 on a
+// quarter-size copy is 2.25).
+std::array<int, 3> boxRadiiForSigma(double sigma) {
   constexpr int n = 3;
   const double variance12 = 12.0 * sigma * sigma;
   int lower = static_cast<int>(std::floor(std::sqrt(variance12 / n + 1)));
@@ -197,6 +199,68 @@ void boxBlurColumns(std::uint8_t* pixels, int width, int height, int radius,
   }
 }
 
+void blurWithSigma(RgbaImage& image, double sigma) {
+  std::vector<std::uint8_t> scratch;
+  for (const int box : boxRadiiForSigma(sigma)) {
+    boxBlurRows(image.pixels.data(), image.width, image.height, box, scratch);
+    boxBlurColumns(image.pixels.data(), image.width, image.height, box, scratch);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Reduced-scale blur: average each n x n block into one pixel (n = 2, 4, 8),
+// then blur the small image. One pass over the source with integer sums; a
+// full block divides by a shift. Not `resizeToWidth`: its general weights
+// cost several times this on a 12 MP image, which is what the reduction is
+// there to avoid.
+// ---------------------------------------------------------------------------
+
+RgbaImage boxDownscale(const RgbaImage& image, int n) {
+  const int width = (image.width + n - 1) / n;
+  const int height = (image.height + n - 1) / n;
+  RgbaImage out{.width = width,
+                .height = height,
+                .pixels = std::vector<std::uint8_t>(static_cast<std::size_t>(width) *
+                                                    static_cast<std::size_t>(height) * 4)};
+  const auto rowStride = static_cast<std::size_t>(image.width) * 4;
+  // Whole blocks per row; the last column's block may be narrower.
+  const int fullColumns = image.width / n;
+  std::vector<std::uint32_t> sums(static_cast<std::size_t>(width) * 4);
+
+  for (int oy = 0; oy < height; ++oy) {
+    const int rows = std::min(n, image.height - oy * n);
+    std::fill(sums.begin(), sums.end(), 0u);
+    for (int r = 0; r < rows; ++r) {
+      const std::uint8_t* in =
+          image.pixels.data() + static_cast<std::size_t>(oy * n + r) * rowStride;
+      std::uint32_t* sum = sums.data();
+      for (int ox = 0; ox < fullColumns; ++ox, sum += 4) {
+        for (int i = 0; i < n; ++i, in += 4) {
+          sum[0] += in[0];
+          sum[1] += in[1];
+          sum[2] += in[2];
+          sum[3] += in[3];
+        }
+      }
+      for (int x = fullColumns * n; x < image.width; ++x, in += 4) {
+        for (std::size_t c = 0; c < 4; ++c) {
+          sum[c] += in[c];
+        }
+      }
+    }
+    std::uint8_t* px = out.pixels.data() + static_cast<std::size_t>(oy) * width * 4;
+    const std::uint32_t* sum = sums.data();
+    for (int ox = 0; ox < width; ++ox, sum += 4, px += 4) {
+      const int columns = std::min(n, image.width - ox * n);
+      const auto count = static_cast<std::uint32_t>(rows * columns);
+      for (std::size_t c = 0; c < 4; ++c) {
+        px[c] = static_cast<std::uint8_t>((sum[c] + count / 2) / count);
+      }
+    }
+  }
+  return out;
+}
+
 struct Argb {
   std::uint32_t a, r, g, b;
 };
@@ -217,7 +281,13 @@ void appendField(std::string& key, char name, std::uint32_t value, bool hex) {
 
 }  // namespace
 
-ProcessingSpec resolveProcessing(const ProcessingOptions& options, double pixelRatio) {
+int blurDownscaleFor(int blurRadius) {
+  // A reduced sigma under 2 is too few pixels for the box approximation.
+  return blurRadius >= 16 ? 8 : blurRadius >= 8 ? 4 : blurRadius >= 4 ? 2 : 1;
+}
+
+ProcessingSpec resolveProcessing(const ProcessingOptions& options, double pixelRatio,
+                                 bool outputMayShrink) {
   const double ratio = isUsable(pixelRatio) ? pixelRatio : 1.0;
   ProcessingSpec spec;
   if (isUsable(options.resize)) {
@@ -230,6 +300,11 @@ ProcessingSpec resolveProcessing(const ProcessingOptions& options, double pixelR
     // Whole pixels; below 0.5 rounds to "no blur" (invisible anyway).
     spec.blurRadius = static_cast<int>(
         std::clamp(std::round(options.blur), 0.0, static_cast<double>(kMaxBlurRadius)));
+  }
+  // Only with no `resize`: a resized image is the width the app asked for,
+  // and is already small enough to blur as it is.
+  if (outputMayShrink && spec.resizeWidth == 0) {
+    spec.blurDownscale = blurDownscaleFor(spec.blurRadius);
   }
   // A fully transparent colour changes no pixel; dropping it keeps
   // "same pixels, same spec", so it gets no variant or cache entry.
@@ -256,6 +331,9 @@ std::string processorKey(const ProcessingSpec& spec) {
   }
   if (spec.blurRadius > 0) {
     appendField(key, 'b', static_cast<std::uint32_t>(spec.blurRadius), false);
+    if (spec.blurDownscale > 1) {
+      appendField(key, 'd', static_cast<std::uint32_t>(spec.blurDownscale), false);
+    }
   }
   if (spec.monochrome) {
     appendField(key, 'm', *spec.monochrome, true);
@@ -295,6 +373,12 @@ std::optional<ProcessingSpec> parseProcessorKey(std::string_view key) {
         break;
       case 'b':
         spec.blurRadius = static_cast<int>(std::min<std::uint32_t>(value, kMaxBlurRadius + 1));
+        break;
+      case 'd':
+        if (value != 2 && value != 4 && value != 8) {
+          return std::nullopt;
+        }
+        spec.blurDownscale = static_cast<int>(value);
         break;
       case 'm':
         spec.monochrome = value;
@@ -344,12 +428,26 @@ void gaussianBlur(RgbaImage& image, int radius) {
   if (radius <= 0 || !hasValidBuffer(image)) {
     return;
   }
-  radius = std::min(radius, kMaxBlurRadius);
-  std::vector<std::uint8_t> scratch;
-  for (const int box : boxRadiiForSigma(radius)) {
-    boxBlurRows(image.pixels.data(), image.width, image.height, box, scratch);
-    boxBlurColumns(image.pixels.data(), image.width, image.height, box, scratch);
+  blurWithSigma(image, std::min(radius, kMaxBlurRadius));
+}
+
+RgbaImage reducedGaussianBlur(const RgbaImage& image, int radius, int downscale) {
+  if (radius <= 0 || !hasValidBuffer(image) ||
+      (downscale != 2 && downscale != 4 && downscale != 8)) {
+    RgbaImage out = image;
+    gaussianBlur(out, radius);
+    return out;
   }
+  // Edges: each box pass repeats the border pixel, as at full size, but
+  // here that pixel is a block's average. Within a sigma of an edge the
+  // result therefore differs from the full-size blur where the outermost
+  // rows are unlike their neighbours (a one-pixel frame line, say), whose
+  // weight at full size is the whole area beyond the edge. Giving the small
+  // image a frame of the true border pixels was tried and does not close the
+  // gap: the passes after the first repeat an already blurred border.
+  RgbaImage out = boxDownscale(image, downscale);
+  blurWithSigma(out, static_cast<double>(std::min(radius, kMaxBlurRadius)) / downscale);
+  return out;
 }
 
 // Maps luminance onto the colour (white = greyscale). The colour's alpha is
@@ -397,7 +495,11 @@ RgbaImage applyProcessing(RgbaImage image, const ProcessingSpec& spec) {
   if (spec.resizeWidth > 0 && spec.resizeWidth < image.width) {
     image = resizeToWidth(image, spec.resizeWidth);
   }
-  gaussianBlur(image, spec.blurRadius);
+  if (spec.blurRadius > 0 && spec.blurDownscale > 1) {
+    image = reducedGaussianBlur(image, spec.blurRadius, spec.blurDownscale);
+  } else {
+    gaussianBlur(image, spec.blurRadius);
+  }
   if (spec.monochrome) {
     monochrome(image, *spec.monochrome);
   }

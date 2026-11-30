@@ -120,9 +120,11 @@ TEST(ProcessorKey, FixedOrderAndFormat) {
   EXPECT_EQ(
       processorKey(
           {.resizeWidth = 300, .blurRadius = 8, .monochrome = 0xffff0000u, .tint = 0x80abcdefu}),
-      "ti1;w=300;b=8;m=ffff0000;t=80abcdef");
-  EXPECT_EQ(processorKey({.blurRadius = 2}), "ti1;b=2");
-  EXPECT_EQ(processorKey({.tint = 0x1u}), "ti1;t=00000001");
+      "ti2;w=300;b=8;m=ffff0000;t=80abcdef");
+  EXPECT_EQ(processorKey({.blurRadius = 2}), "ti2;b=2");
+  EXPECT_EQ(processorKey({.blurRadius = 16, .blurDownscale = 8, .tint = 0x1u}),
+            "ti2;b=16;d=8;t=00000001");
+  EXPECT_EQ(processorKey({.tint = 0x1u}), "ti2;t=00000001");
 }
 
 TEST(ProcessorKey, RoundTrips) {
@@ -132,6 +134,7 @@ TEST(ProcessorKey, RoundTrips) {
       {.monochrome = 0u},
       {.tint = 0xffffffffu},
       {.resizeWidth = 65535, .blurRadius = 1, .monochrome = 7u, .tint = 9u},
+      {.blurRadius = 9, .blurDownscale = 4},
   };
   for (const auto& spec : specs) {
     const auto key = processorKey(spec);
@@ -142,22 +145,28 @@ TEST(ProcessorKey, RoundTrips) {
 TEST(ParseProcessorKey, RejectsAnythingProcessorKeyCannotWrite) {
   for (const char* key : {
            "",
-           "ti1",                      // empty spec
+           "ti2",                      // empty spec
            "ti0;w=3",                  // unknown version
-           "ti1;b=2;w=3",              // wrong order
-           "ti1;w=3;w=4",              // duplicate
-           "ti1;w=03",                 // leading zero
-           "ti1;w=0",                  // zero is "absent"
-           "ti1;w=-3",                 // sign
-           "ti1;w=65536",              // above the resize cap
-           "ti1;b=251",                // above the blur cap
-           "ti1;m=FFFF0000",           // upper-case hex
-           "ti1;m=ff0000",             // short colour
-           "ti1;x=1",                  // unknown field
-           "ti1;w=",                   // no value
-           "ti1;w=3;",                 // trailing separator
-           "ti1w=3",                   // missing separator
-           "ti1;w=99999999999999999",  // overflow
+           "ti2;b=2;w=3",              // wrong order
+           "ti2;w=3;w=4",              // duplicate
+           "ti2;w=03",                 // leading zero
+           "ti2;w=0",                  // zero is "absent"
+           "ti2;w=-3",                 // sign
+           "ti2;w=65536",              // above the resize cap
+           "ti2;b=251",                // above the blur cap
+           "ti2;b=16;d=3",             // not a reduction the blur has
+           "ti2;b=16;d=1",             // 1 is "absent"
+           "ti2;b=16;d=16",            // above the largest reduction
+           "ti2;d=2",                  // a reduction with no blur
+           "ti2;d=2;b=16",             // wrong order
+           "ti1;b=2",                  // the version before reduced blurs
+           "ti2;m=FFFF0000",           // upper-case hex
+           "ti2;m=ff0000",             // short colour
+           "ti2;x=1",                  // unknown field
+           "ti2;w=",                   // no value
+           "ti2;w=3;",                 // trailing separator
+           "ti2w=3",                   // missing separator
+           "ti2;w=99999999999999999",  // overflow
        }) {
     EXPECT_EQ(parseProcessorKey(key), std::nullopt) << key;
   }
@@ -180,7 +189,72 @@ TEST(ResolveRequestProcessing, VariantsShareTheOriginalsCacheKey) {
   ASSERT_TRUE(blurred.ok());
   // One original on disk, several variants in memory (RFC §4.5a).
   EXPECT_EQ(blurred.request->cacheKey, plain.request->cacheKey);
-  EXPECT_EQ(blurred.request->processorKey, "ti1;w=200;b=4");
+  EXPECT_EQ(blurred.request->processorKey, "ti2;w=200;b=4");
+}
+
+// --- blur at reduced scale (ADR 0017) ---------------------------------------
+
+TEST(ReducedBlur, TheReductionLeavesASigmaOfAtLeastTwo) {
+  EXPECT_EQ(blurDownscaleFor(0), 1);
+  EXPECT_EQ(blurDownscaleFor(3), 1);
+  EXPECT_EQ(blurDownscaleFor(4), 2);
+  EXPECT_EQ(blurDownscaleFor(7), 2);
+  EXPECT_EQ(blurDownscaleFor(8), 4);
+  EXPECT_EQ(blurDownscaleFor(15), 4);
+  EXPECT_EQ(blurDownscaleFor(16), 8);
+  EXPECT_EQ(blurDownscaleFor(kMaxBlurRadius), 8);
+}
+
+TEST(ReducedBlur, IsOffUnlessTheCallerSaysTheOutputMayShrink) {
+  EXPECT_EQ(resolveProcessing({.blur = 16}, 1).blurDownscale, 1);
+  EXPECT_EQ(resolveProcessing({.blur = 16}, 1, /*outputMayShrink=*/true).blurDownscale, 8);
+  // A `resize` names the width, and makes the image small enough already.
+  EXPECT_EQ(resolveProcessing({.resize = 300, .blur = 16}, 1, true).blurDownscale, 1);
+  // The screen scale never enters: `blur` is in image pixels.
+  EXPECT_EQ(resolveProcessing({.blur = 5}, 3, true).blurDownscale, 2);
+  EXPECT_EQ(resolveProcessing({.blur = 3}, 1, true), resolveProcessing({.blur = 3}, 1));
+  EXPECT_EQ(resolveProcessing({.tint = 0xff112233u}, 1, true).blurDownscale, 1);
+}
+
+TEST(ReducedBlur, AViewThatScalesItsImageGetsTheSmallBitmap) {
+  const auto key = [](ImageRequest request) {
+    request.uri = "https://cdn.example.com/a.png";
+    request.processing.blur = 16;
+    return resolveRequest(request).request->processorKey;
+  };
+  EXPECT_EQ(key({}), "ti2;b=16;d=8");
+  EXPECT_EQ(key({.resizeMode = ResizeMode::Cover}), "ti2;b=16;d=8");
+  EXPECT_EQ(key({.resizeMode = ResizeMode::Stretch}), "ti2;b=16;d=8");
+  // These draw the bitmap at its own size, so a smaller one would show.
+  EXPECT_EQ(key({.resizeMode = ResizeMode::Center}), "ti2;b=16");
+  EXPECT_EQ(key({.resizeMode = ResizeMode::ScaleDown}), "ti2;b=16");
+  // The app asked for the original's pixels.
+  EXPECT_EQ(key({.allowDownscaling = false}), "ti2;b=16");
+  EXPECT_EQ(key({.processing = {.resize = 300}}), "ti2;w=300;b=16");
+}
+
+TEST(ReducedBlur, RoundsTheSizeUpSoNoEdgeIsLost) {
+  const auto out =
+      applyProcessing(solid(10, 7, 20, 40, 60, 255), {.blurRadius = 8, .blurDownscale = 4});
+  EXPECT_EQ(out.width, 3);
+  EXPECT_EQ(out.height, 2);
+  // The partial blocks at the right and bottom average only real pixels.
+  for (std::size_t i = 0; i < out.pixels.size(); i += 4) {
+    EXPECT_EQ(out.pixels[i], 20);
+    EXPECT_EQ(out.pixels[i + 1], 40);
+    EXPECT_EQ(out.pixels[i + 2], 60);
+    EXPECT_EQ(out.pixels[i + 3], 255);
+  }
+}
+
+TEST(ReducedBlur, ABadReductionBlursAtFullSize) {
+  auto expected = solid(6, 6, 9, 9, 9, 255);
+  expected.pixels[0] = 200;
+  const auto image = expected;
+  gaussianBlur(expected, 4);
+  const auto out = reducedGaussianBlur(image, 4, 3);
+  EXPECT_EQ(out.width, 6);
+  EXPECT_EQ(out.pixels, expected.pixels);
 }
 
 // --- resizeToWidth ----------------------------------------------------------
@@ -410,11 +484,11 @@ TEST(ProcessImage, AppliesStagesInOrder) {
 }
 
 TEST(ProcessImage, RejectsBadKeysAndBuffers) {
-  EXPECT_EQ(processImage(solid(2, 2, 0, 0, 0, 255), "ti1;w=0"), std::nullopt);
+  EXPECT_EQ(processImage(solid(2, 2, 0, 0, 0, 255), "ti2;w=0"), std::nullopt);
   EXPECT_EQ(processImage(solid(2, 2, 0, 0, 0, 255), ""), std::nullopt);
   RgbaImage truncated = solid(2, 2, 0, 0, 0, 255);
   truncated.pixels.pop_back();
-  EXPECT_EQ(processImage(truncated, "ti1;b=1"), std::nullopt);
+  EXPECT_EQ(processImage(truncated, "ti2;b=1"), std::nullopt);
 }
 
 }  // namespace
