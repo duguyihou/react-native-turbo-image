@@ -4,6 +4,7 @@
 #include <map>
 #include <set>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "turboimage/ViewLifecycle.h"
@@ -123,6 +124,20 @@ TEST(ViewLifecycle, AnInvalidRequestFailsWithoutAStart) {
                      {.kind = Kind::EmitCompleted}}));
   EXPECT_EQ(lifecycle.inFlight, 0);
   EXPECT_EQ(lifecycle.showingState(), Showing::Failed);
+}
+
+TEST(ViewLifecycle, AnInvalidRequestOverAnImageAsksForThePlaceholderOnce) {
+  auto lifecycle = loaded();
+  // The kept image goes, but the placeholder is left to the
+  // `applyPlaceholder` every reload is followed by.
+  EXPECT_EQ(lifecycle.reload(false, true, false, kHashKeptOnFailure),
+            effects({{.kind = Kind::DeliverInvalidRequest},
+                     {.kind = Kind::ClearImage},
+                     {.kind = Kind::EmitCompleted}}));
+  const auto placeholder = lifecycle.applyPlaceholder(kHashKeptOnFailure);
+  ASSERT_EQ(placeholder.size(), 1U);
+  EXPECT_EQ(placeholder[0].kind, Kind::DecodePlaceholder);
+  EXPECT_TRUE(lifecycle.placeholderDecoded(placeholder[0].value, kHashKeptOnFailure));
 }
 
 TEST(ViewLifecycle, FailureRemovesThePlaceholderByDefault) {
@@ -483,6 +498,41 @@ struct SimulatedView {
     }
   }
 
+  // Everything later steps and `brokenRule` can read, so two views with the
+  // same key behave the same from here on. `requestOf` only matters for
+  // tokens that can still call back.
+  [[nodiscard]] std::string key() const {
+    std::string out;
+    const auto put = [&out](std::int64_t value) { out += std::to_string(value) + ','; };
+    for (const auto field :
+         {lifecycle.showing, lifecycle.inFlight, lifecycle.lastToken,
+          lifecycle.placeholderGeneration, lifecycle.upgrading, lifecycle.retryable}) {
+      put(field);
+    }
+    put(static_cast<int>(props.placeholder));
+    put(props.showPlaceholderOnFailure ? 1 : 0);
+    put(static_cast<int>(screen));
+    put(request);
+    put(imageOf);
+    put(openEvents);
+    for (const auto* tokens : {&awaitingCallback, &awaitingUpgrade}) {
+      out += '|';
+      for (const auto token : *tokens) {
+        put(token);
+        put(requestOf.at(token));
+      }
+    }
+    out += '|';
+    if (lifecycle.upgrading != 0) {
+      put(requestOf.at(lifecycle.upgrading));
+    }
+    out += '|';
+    for (const auto generation : decodes) {
+      put(generation);
+    }
+    return out;
+  }
+
   // Empty when every rule holds, otherwise the rule that broke.
   [[nodiscard]] std::string brokenRule() const {
     const auto showing = lifecycle.showingState();
@@ -520,7 +570,14 @@ struct SimulatedView {
 
 constexpr int kDepth = 6;
 
-void explore(const SimulatedView& view, int depth, std::string& path, std::string& failure) {
+// Shallowest depth each view state was explored from. Exploring a state
+// depends only on the state and the steps left, so a state already explored
+// with as many steps left adds nothing (this keeps the search exhaustive
+// while visiting each state about once instead of once per path to it).
+using Explored = std::unordered_map<std::string, int>;
+
+void explore(const SimulatedView& view, int depth, std::string& path, std::string& failure,
+             Explored& explored) {
   if (!failure.empty()) {
     return;
   }
@@ -531,12 +588,19 @@ void explore(const SimulatedView& view, int depth, std::string& path, std::strin
   if (depth == kDepth) {
     return;
   }
+  const auto [seen, inserted] = explored.try_emplace(view.key(), depth);
+  if (!inserted) {
+    if (seen->second <= depth) {
+      return;
+    }
+    seen->second = depth;
+  }
   const auto step = [&](const std::string& name, const auto& action) {
     SimulatedView next = view;
     action(next);
     const auto length = path.size();
     path += " " + name;
-    explore(next, depth + 1, path, failure);
+    explore(next, depth + 1, path, failure, explored);
     path.resize(length);
   };
 
@@ -616,7 +680,8 @@ TEST(ViewLifecycle, RulesHoldInEveryOrderOfEvents) {
     view.props.showPlaceholderOnFailure = showPlaceholderOnFailure;
     std::string path;
     std::string failure;
-    explore(view, 0, path, failure);
+    Explored explored;
+    explore(view, 0, path, failure, explored);
     EXPECT_TRUE(failure.empty()) << failure;
   }
 }

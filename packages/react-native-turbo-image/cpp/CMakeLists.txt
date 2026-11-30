@@ -62,6 +62,7 @@ if(TURBOIMAGE_BUILD_TESTS)
     tests/PlaceholderTest.cpp
     tests/ProcessingTest.cpp
     tests/ProgressTest.cpp
+    tests/PropertyTest.cpp
     tests/ViewLifecycleTest.cpp
   )
   # PlaceholderGoldens.inc lives next to the tests.

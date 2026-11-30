@@ -238,6 +238,11 @@ ProcessingSpec resolveProcessing(const ProcessingOptions& options, double pixelR
   };
   spec.monochrome = visible(options.monochrome);
   spec.tint = visible(options.tint);
+  // An opaque tint replaces every colour channel (alpha is untouched by
+  // both), so a monochrome before it changes nothing.
+  if (spec.tint && (*spec.tint >> 24) == 0xff) {
+    spec.monochrome.reset();
+  }
   return spec;
 }
 

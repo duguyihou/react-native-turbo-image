@@ -178,7 +178,7 @@ struct ViewLifecycle {
 
  private:
   [[nodiscard]] bool placeholderAllowed(const LifecycleProps& props) const;
-  void fail(const LifecycleProps& props, LifecycleEffects& effects);
+  void fail(const LifecycleProps& props, LifecycleEffects& effects, bool placeholderFollows);
 };
 
 }  // namespace turboimage

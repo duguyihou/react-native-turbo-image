@@ -85,6 +85,15 @@ TEST(ResolveProcessing, AFullyTransparentColourIsAbsent) {
       << "alpha 1 still tints";
 }
 
+TEST(ResolveProcessing, AnOpaqueTintHidesMonochrome) {
+  // An opaque tint sets every colour channel, so the monochrome before it
+  // cannot show and must not make a variant of its own.
+  const auto spec = resolveProcessing({.monochrome = 0xffff0000u, .tint = 0xff112233u}, 1);
+  EXPECT_FALSE(spec.monochrome.has_value());
+  EXPECT_EQ(spec.tint, 0xff112233u);
+  EXPECT_EQ(spec, resolveProcessing({.tint = 0xff112233u}, 1));
+}
+
 TEST(ResolveProcessing, TinyPositiveResizeStillResizes) {
   EXPECT_EQ(resolveProcessing({.resize = 0.1}, 1).resizeWidth, 1);
 }
