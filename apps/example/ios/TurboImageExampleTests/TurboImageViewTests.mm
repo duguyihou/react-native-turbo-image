@@ -403,6 +403,43 @@ static NSString *const kURL = @"https://images.example.com/photos/harbour.jpg";
       @"%@", NSStringFromCGSize(_loader.loads[0].request.decodeSize));
 }
 
+#pragma mark Dynamic colours
+
+// `tint={PlatformColor('label')}`: the colour is baked into the pixels, so a
+// light/dark switch needs a new load although no prop changed.
+- (void)testADynamicTintIsProcessedAgainWhenTheAppearanceChanges {
+  UITraitCollection *light =
+      [UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleLight];
+  UITraitCollection *dark =
+      [UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleDark];
+  _view.overrideUserInterfaceStyle = UIUserInterfaceStyleLight;
+  [self resize:CGSizeMake(100, 100)];
+  [light performAsCurrentTraitCollection:^{
+    [self setProps:^(TurboImageViewProps &props) {
+      props.source.uri = std::string(kURL.UTF8String);
+      props.tint = facebook::react::Color(facebook::react::DynamicColor{
+          .lightColor = (int32_t)0xFF000000, .darkColor = (int32_t)0xFFFFFFFF});
+    }];
+  }];
+  NSString *lightKey = _loader.loads.lastObject.request.processorKey;
+  NSUInteger loadsBefore = _loader.loads.count;
+
+  // What UIKit does on a switch: the view's traits are current for the call.
+  _view.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+  [dark performAsCurrentTraitCollection:^{
+    [self->_view traitCollectionDidChange:light];
+  }];
+
+  XCTAssertEqual(_loader.loads.count, loadsBefore + 1, @"the image is tinted again");
+  XCTAssertNotEqualObjects(_loader.loads.lastObject.request.processorKey, lightKey);
+
+  // The same appearance again changes no colour, so nothing reloads.
+  [dark performAsCurrentTraitCollection:^{
+    [self->_view traitCollectionDidChange:dark];
+  }];
+  XCTAssertEqual(_loader.loads.count, loadsBefore + 1);
+}
+
 #pragma mark Image placeholders
 
 static NSString *const kThumbURL = @"https://images.example.com/photos/harbour-thumb.jpg";
@@ -450,6 +487,40 @@ static NSString *const kThumbURL = @"https://images.example.com/photos/harbour-t
   [thumb deliverDespiteCancelWithPixels:CGSizeMake(10, 10)];
 
   XCTAssertTrue(CGSizeEqualToSize([self imageOnScreen].size, [self pixels:CGSizeMake(100, 100)]));
+}
+
+// A placeholder nobody will see must not keep a connection from the rows on
+// screen (RFC §4.4: cancelled once something makes it moot).
+- (void)testRemovingThePlaceholderCancelsItsLoad {
+  [self setSourceWithThumbnail];
+  TIFakeLoad *thumb = [self loadOf:kThumbURL];
+
+  [self setProps:^(TurboImageViewProps &props) {
+    props.placeholder.uri = "";
+  }];
+
+  XCTAssertTrue(thumb.cancelled, @"nothing would show it");
+}
+
+- (void)testAHashPlaceholderCancelsTheImagePlaceholderItReplaces {
+  [self setSourceWithThumbnail];
+  TIFakeLoad *thumb = [self loadOf:kThumbURL];
+
+  [self setProps:^(TurboImageViewProps &props) {
+    props.placeholder.uri = "";
+    props.placeholder.blurhash = "LEHV6nWB2yk8pyo0adR*.7kCMdnj";
+  }];
+
+  XCTAssertTrue(thumb.cancelled, @"the hash replaced it");
+}
+
+- (void)testAFailedImageCancelsThePlaceholderItWouldNotKeep {
+  [self setSourceWithThumbnail];
+  TIFakeLoad *thumb = [self loadOf:kThumbURL];
+
+  [[self loadOf:kURL] failWithCode:TIImageLoadErrorDecode];
+
+  XCTAssertTrue(thumb.cancelled, @"a failure shows no placeholder by default");
 }
 
 // Only the placeholder changes, so no reload runs to re-apply it.

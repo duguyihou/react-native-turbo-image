@@ -41,9 +41,15 @@ internal interface ImageLoaderAdapter {
   /**
    * Loads `placeholder.uri` like [load], sized for [sizeOf], but never touches
    * the view. [onDone] fires once on the main thread (null on failure),
-   * unless cancelled first.
+   * unless cancelled first. [allowHardware] as in [DisplayOptions]: the view
+   * draws its placeholder on the same canvas as its image.
    */
-  fun loadPlaceholder(sizeOf: ImageView, request: ResolvedRequest, onDone: (Drawable?) -> Unit): LoadHandle
+  fun loadPlaceholder(
+    sizeOf: ImageView,
+    request: ResolvedRequest,
+    allowHardware: Boolean,
+    onDone: (Drawable?) -> Unit,
+  ): LoadHandle
 
   /**
    * `TurboImage.getSize`: caches [request] like [prefetch] and reports its
@@ -91,8 +97,12 @@ internal interface ImageLoaderAdapter {
    */
   fun setAnimationPaused(target: ImageView, paused: Boolean)
 
-  /** Synchronous memory lookup for the `memoryCacheKey` placeholder. Main thread. */
-  fun memoryCachedDrawable(cacheKey: String, resources: Resources): Drawable?
+  /**
+   * Synchronous memory lookup for the `memoryCacheKey` placeholder. Main
+   * thread. With [allowHardware] false a hardware bitmap is a miss, as it is
+   * for [load].
+   */
+  fun memoryCachedDrawable(cacheKey: String, allowHardware: Boolean, resources: Resources): Drawable?
 
   interface Listener {
     /** Bytes received / expected; `total` <= 0 when unknown. */
@@ -117,7 +127,7 @@ internal enum class CacheType(val jsName: String) {
   MEMORY("memory"),
   DISK("disk"),
 
-  /** Downloaded, or read from a local file, an asset or a data URI. */
+  /** Downloaded, or read from a local file or an asset. */
   NONE("none"),
 }
 

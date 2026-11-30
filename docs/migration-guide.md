@@ -250,11 +250,11 @@ Nothing here needs a code change to compile, but each can change what your app d
 
 ### Events
 
-- `onSuccess` gains `cacheType` and `animated`. `cacheType` is `'memory'`, `'disk'` or `'none'`: which of TurboImage's caches served the image. `'none'` means it was downloaded, or read from a local file, a bundled asset or a data URI. A `urlCache` image reports `'none'` when it comes from the HTTP cache too, since iOS can't tell that from a download. `animated` is true when the image plays (GIF, APNG, animated WebP); a processed one is a still.
+- `onSuccess` gains `cacheType` and `animated`. `cacheType` is `'memory'`, `'disk'` or `'none'`: which of TurboImage's caches served the image. `'none'` means it was downloaded, or read from a local file or a bundled asset. A `urlCache` image reports `'none'` when it comes from the HTTP cache too, since iOS can't tell that from a download. `animated` is true when the image plays (GIF, APNG, animated WebP); a processed one is a still.
 - `onFailure` gains `code`: `'invalidRequest' | 'notCached' | 'network' | 'http' | 'decode' | 'unknown'`, the same on both platforms. `http` is an error status from the server (a 404, say); `network` is a transport failure or a gateway timeout (504). Branch on `code`; the `error` text is diagnostic and differs between platforms.
 - An image with no source, or an empty `uri`, fails with `invalidRequest` as soon as it is mounted. If you render `<TurboImage>` before the URL is known, render it conditionally or expect that event.
 - `onCompletion` can report `state: 'cancelled'` when a load is superseded by a newer one. A cancelled load reports neither success nor failure. Every `onStart` is answered by exactly one `onCompletion`.
-- `onProgress` is throttled to about 100 events per load.
+- `onProgress` is throttled to one event per whole percent, so about 100 per load. A response without `Content-Length` has no percent, so it reports once per 64 KB instead.
 
 ### Placeholders, fade and the indicator
 
@@ -291,6 +291,7 @@ Nothing here needs a code change to compile, but each can change what your app d
 - Scheme and host are lower-cased and the `#fragment` is dropped when a URL becomes a cache key, so `HTTPS://CDN.example.com/a.png#x` and `https://cdn.example.com/a.png` share one entry. An explicit `cacheKey` is used as written.
 - `source.headers` are sent with the request but are not part of the cache key. A header whose value holds anything but tab and printable ASCII (CR, LF, NUL, or non-ASCII text such as `café`), or whose name is not an HTTP token, fails the load with `invalidRequest` on both platforms. Percent-encode or Base64 non-ASCII values.
 - Local sources (`file://`, `content://`, `android.resource://`, `require()`) are never copied into the disk cache, and `cacheOnly` does not block them.
+- A `data:` URI is not a source: it fails with `invalidRequest` on both platforms, as any scheme other than `http`, `https` and the local ones does. Write the bytes to a file and pass its `file://` URL.
 - On Android, requests send a descriptive `User-Agent` (`<App>/<version> TurboImage/<version> (Android <release>)`) instead of OkHttp's default, which some CDNs refuse.
 - A load that failed with `network` is retried when the app returns to the foreground and, while it is in the foreground, when the network comes back. A local source and an `http` error are not retried.
 - On Android, the library declares `INTERNET` and `ACCESS_NETWORK_STATE` (1.x declared none); the second lets a view retry when the network returns, as expo-image's Glide does. Both are normal permissions, granted at install with no prompt. An app that removes `ACCESS_NETWORK_STATE` with `tools:node="remove"` still works and retries on the return to the foreground only.
@@ -301,7 +302,7 @@ Nothing here needs a code change to compile, but each can change what your app d
 - `resize`, `blur`, `monochrome` and `tint` are now one cross-platform implementation, so results differ slightly from 1.x on both platforms.
 - `blur` is a Gaussian σ in pixels of the (resized) image. On Android it now applies at the original size, not the view's, so the same value looks weaker on a large photo. Pair it with `resize` for a blur that looks the same whatever the source's size.
 - A `blur` without `resize` is computed on a smaller copy of the image, since a blur leaves no finer detail to keep: it costs a fraction of the time and memory, and looks the same.
-- You no longer need `resize` only to avoid decoding a large image into a small view: every view now decodes at its own size. On its own it adds a separate cache entry for the same picture. Keep it with `blur` for a strength that does not depend on the source's size, to share one bitmap between views of different sizes, or to bound the decode under `allowDownscaling={false}`.
+- You no longer need `resize` only to avoid decoding a large image into a small view: every view now decodes at its own size. On its own it adds a separate cache entry for the same picture. Keep it with `blur` for a strength that does not depend on the source's size, to share one bitmap between views of different sizes, or to bound the bitmap that is kept under `allowDownscaling={false}` (the decode itself is still at the original's size).
 - A `monochrome` colour's alpha is now the effect's intensity.
 - A response that is not an image (an HTML error page sent with `200`) fails with `code: 'decode'` on both platforms.
 - Processors on an animated image produce a static image on iOS too. 1.x iOS ignored the processors and animated the raw data.

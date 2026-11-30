@@ -248,8 +248,12 @@ internal abstract class AdapterTest {
   }
 
   /** The `memoryCacheKey` placeholder lookup. */
-  protected fun memoryCached(request: ResolvedRequest): Drawable? = onMain {
-    adapter.memoryCachedDrawable(request.cacheKey, InstrumentationRegistry.getInstrumentation().targetContext.resources)
+  protected fun memoryCached(request: ResolvedRequest, allowHardware: Boolean = true): Drawable? = onMain {
+    adapter.memoryCachedDrawable(
+      request.cacheKey,
+      allowHardware,
+      InstrumentationRegistry.getInstrumentation().targetContext.resources,
+    )
   }
 
   /** Whether [uri] loads under `cacheOnly` (either tier, no network). */

@@ -235,6 +235,51 @@ class TurboImageViewTest {
     assertEquals(300, view.drawable.intrinsicWidth)
   }
 
+  // A placeholder nobody will see must not keep a connection from the rows
+  // on screen (RFC §4.4: cancelled once something makes it moot).
+  @Test
+  fun removingThePlaceholderCancelsItsLoad() = onMain {
+    setSourceWithThumbnail()
+    val thumb = loader.placeholderLoads.single()
+
+    view.placeholderUri = null
+    view.onTransactionEnd()
+
+    assertTrue("nothing would show it", thumb.cancelled)
+  }
+
+  @Test
+  fun aHashPlaceholderCancelsTheImagePlaceholderItReplaces() = onMain {
+    setSourceWithThumbnail()
+    val thumb = loader.placeholderLoads.single()
+
+    view.placeholderUri = null
+    view.blurhash = "LEHV6nWB2yk8pyo0adR*.7kCMdnj"
+    view.onTransactionEnd()
+
+    assertTrue("the hash replaced it", thumb.cancelled)
+  }
+
+  @Test
+  fun aFailedImageCancelsThePlaceholderItWouldNotKeep() = onMain {
+    setSourceWithThumbnail()
+    val thumb = loader.placeholderLoads.single()
+
+    loader.loads.single().fail(LoadErrorCode.DECODE)
+
+    assertTrue("a failure shows no placeholder by default", thumb.cancelled)
+  }
+
+  // The placeholder is drawn on the image's canvas, software included.
+  @Test
+  fun anImagePlaceholderFollowsAllowHardware() = onMain {
+    view.allowHardware = false
+    setSourceWithThumbnail()
+
+    assertEquals(false, loader.placeholderLoads.single().allowHardware)
+    assertEquals(false, loader.loads.single().options.allowHardware)
+  }
+
   @Test
   fun aNewPlaceholderThatFailsToLoadTakesTheOldOneOff() = onMain {
     setSourceWithThumbnail()
@@ -694,7 +739,11 @@ private class FakeLoader : ImageLoaderAdapter {
   val loads = mutableListOf<Load>()
 
   /** One placeholder load; [deliver] answers it as the adapter would. */
-  class PlaceholderLoad(val request: ResolvedRequest, private val onDone: (Drawable?) -> Unit) {
+  class PlaceholderLoad(
+    val request: ResolvedRequest,
+    val allowHardware: Boolean,
+    private val onDone: (Drawable?) -> Unit,
+  ) {
     var cancelled = false
 
     /** Ignores [cancelled] so tests can play a misbehaving adapter. */
@@ -703,8 +752,13 @@ private class FakeLoader : ImageLoaderAdapter {
 
   val placeholderLoads = mutableListOf<PlaceholderLoad>()
 
-  override fun loadPlaceholder(sizeOf: ImageView, request: ResolvedRequest, onDone: (Drawable?) -> Unit): LoadHandle {
-    val load = PlaceholderLoad(request, onDone)
+  override fun loadPlaceholder(
+    sizeOf: ImageView,
+    request: ResolvedRequest,
+    allowHardware: Boolean,
+    onDone: (Drawable?) -> Unit,
+  ): LoadHandle {
+    val load = PlaceholderLoad(request, allowHardware, onDone)
     placeholderLoads += load
     return LoadHandle { load.cancelled = true }
   }
@@ -737,7 +791,7 @@ private class FakeLoader : ImageLoaderAdapter {
 
   override fun cachedFilePath(request: ResolvedRequest, onDone: (String?) -> Unit) = error("not used")
 
-  override fun memoryCachedDrawable(cacheKey: String, resources: Resources): Drawable? = null
+  override fun memoryCachedDrawable(cacheKey: String, allowHardware: Boolean, resources: Resources): Drawable? = null
 
   /** Every `setAnimationPaused` call, in order. */
   val pauses = mutableListOf<Boolean>()

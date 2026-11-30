@@ -94,6 +94,12 @@ describe('source', () => {
     expect(nativeProps(render({ source })).source).toEqual(source);
   });
 
+  // Native reads the key as a string and throws on a number.
+  it('sends a numeric cacheKey (untyped JS) as a string', () => {
+    const source = { uri: AVATAR.uri, cacheKey: 4812 } as unknown as TurboImageProps['source'];
+    expect(nativeProps(render({ source })).source).toEqual({ uri: AVATAR.uri, cacheKey: '4812' });
+  });
+
   it.each([
     ['a record', { Authorization: 'Bearer abc', Accept: 'image/png' }],
     [
@@ -345,6 +351,12 @@ describe('recyclingKey', () => {
 
   it("turns expo-image's null into an unset prop", () => {
     expect(nativeProps(render({ recyclingKey: null })).recyclingKey).toBeUndefined();
+  });
+
+  // `recyclingKey={item.id}` with a numeric id: native casts the prop to a string.
+  it('sends a numeric key (untyped JS) as a string', () => {
+    const recyclingKey = 4812 as unknown as string;
+    expect(nativeProps(render({ recyclingKey })).recyclingKey).toBe('4812');
   });
 });
 
@@ -690,6 +702,12 @@ describe('cache statics', () => {
     await TurboImage.getSize(AVATAR, cachePolicy);
     expect(module.prefetch).toHaveBeenCalledWith([AVATAR], 'default');
     expect(module.getSize).toHaveBeenCalledWith(AVATAR, 'default');
+  });
+
+  // The Android view is an `ImageView`; `TurboImageBackground` takes children.
+  it("TurboImage's types refuse children", () => {
+    // @ts-expect-error no children
+    expect(<TurboImage source={AVATAR}>{null}</TurboImage>).toBeDefined();
   });
 
   it('prefetch resolves with what native reports', async () => {

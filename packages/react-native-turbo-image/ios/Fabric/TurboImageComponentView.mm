@@ -383,16 +383,7 @@ struct TIStepEffects {
   [self placeImage];
   if (_propsChanged) {
     _propsChanged = NO;
-    // Load when the core request changed, and always on first props (so a
-    // missing source reports `invalidRequest`). Comparing the whole request
-    // means no new field can be forgotten.
-    auto request = [self coreRequest];
-    if (!_loadedRequest.has_value() || *_loadedRequest != request) {
-      _loadedRequest = std::move(request);
-      // A reload may clear the view, so reapply the placeholder.
-      _needsPlaceholder = YES;
-      [self reload];
-    }
+    [self reloadIfRequestChanged];
   }
   // Only applies to a load in its own transaction.
   _recyclingKeyChanged = NO;
@@ -407,6 +398,42 @@ struct TIStepEffects {
   if (_needsLiveTextUpdate) {
     _needsLiveTextUpdate = NO;
     [self updateLiveText];
+  }
+}
+
+// Loads when the core request changed, and always on first props (so a
+// missing source reports `invalidRequest`). Comparing the whole request means
+// no new field can be forgotten.
+- (void)reloadIfRequestChanged {
+  auto request = [self coreRequest];
+  if (_loadedRequest.has_value() && *_loadedRequest == request) {
+    return;
+  }
+  _loadedRequest = std::move(request);
+  // A reload may clear the view, so reapply the placeholder.
+  _needsPlaceholder = YES;
+  [self reload];
+}
+
+// A `tint` or `monochrome` given as a dynamic colour (`PlatformColor`,
+// `DynamicColorIOS`) is resolved to ARGB when the request is built, because
+// the core bakes it into the pixels. A light/dark switch changes that ARGB
+// without any prop changing, so build the request again here. UIKit makes the
+// view's traits current for this call, which is what `toArgb` resolves with.
+// Without this the old colour stayed until an unrelated props update.
+- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
+  [super traitCollectionDidChange:previousTraitCollection];
+  const auto &props = *std::static_pointer_cast<const TurboImageViewProps>(_props);
+  // Before the first props there is nothing to reload; they resolve the colour themselves.
+  if (!_loadedRequest.has_value() || (!props.tint && !props.monochrome) ||
+      ![self.traitCollection
+          hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
+    return;
+  }
+  [self reloadIfRequestChanged];
+  if (_needsPlaceholder) {
+    _needsPlaceholder = NO;
+    [self perform:_lifecycle.applyPlaceholder([self lifecycleProps]) step:TIStepEffects{}];
   }
 }
 
@@ -490,6 +517,9 @@ struct TIStepEffects {
         _task = nil;
         break;
       case Kind::ClearImage:
+        // Whatever clears the view also outdates a placeholder still loading
+        // (the core moves its generation on), so stop the download.
+        [self cancelPlaceholderLoad];
         // A fade still running would keep dissolving from its snapshot (the
         // previous row's image or placeholder) over the cleared view.
         [_imageView.layer removeAllAnimations];
@@ -828,6 +858,8 @@ struct TIStepEffects {
 
 // Sync memory lookup over the core's candidate keys; a miss clears the view.
 - (void)showCachedPlaceholder {
+  // This placeholder replaces one that may still be loading.
+  [self cancelPlaceholderLoad];
   const auto &props = *std::static_pointer_cast<const TurboImageViewProps>(_props);
   id<TIImageLoading> loader = TIImageLoaderRegistry.sharedLoader;
   UIImage *cached = nil;
@@ -843,6 +875,8 @@ struct TIStepEffects {
 
 // Decodes off main; shown only if the lifecycle says it's still current.
 - (void)decodePlaceholder:(int64_t)generation {
+  // A hash replaces an image placeholder still loading, as a new URI does.
+  [self cancelPlaceholderLoad];
   const auto &props = *std::static_pointer_cast<const TurboImageViewProps>(_props);
   if (!props.placeholder.uri.empty()) {
     [self loadPlaceholder:props.placeholder.uri generation:generation];
@@ -871,7 +905,6 @@ struct TIStepEffects {
 // `placeholder.uri`: loaded like the source (view size; headers only on the
 // source's origin) but unprocessed and silent; shown only if still current.
 - (void)loadPlaceholder:(const std::string &)uri generation:(int64_t)generation {
-  [self cancelPlaceholderLoad];
   id<TIImageLoading> loader = TIImageLoaderRegistry.sharedLoader;
   if (loader == nil || !_loadedRequest.has_value()) {
     return;

@@ -454,7 +454,12 @@ class TurboImageView internal constructor(
           handle = null
         }
 
-        Effect.Kind.CLEAR_IMAGE -> setImageDrawable(null)
+        Effect.Kind.CLEAR_IMAGE -> {
+          // Whatever clears the view also outdates a placeholder still
+          // loading (the core moves its generation on), so stop the download.
+          cancelPlaceholderLoad()
+          setImageDrawable(null)
+        }
 
         Effect.Kind.EMIT_CANCELLED -> emitCompletion("cancelled")
 
@@ -654,13 +659,17 @@ class TurboImageView internal constructor(
   // Synchronous memory-cache lookup over the core's candidate keys; the
   // first hit wins, a miss clears the view.
   private fun showCachedPlaceholder() {
+    // This placeholder replaces one that may still be loading.
+    cancelPlaceholderLoad()
     setImageDrawable(
       TurboImageCore.memoryCacheKeyCandidates(memoryCacheKey.orEmpty())
-        .firstNotNullOfOrNull { loader.memoryCachedDrawable(it, resources) },
+        .firstNotNullOfOrNull { loader.memoryCachedDrawable(it, allowHardware, resources) },
     )
   }
 
   private fun decodePlaceholder(generation: Long) {
+    // A hash replaces an image placeholder still loading, as a new URI does.
+    cancelPlaceholderLoad()
     placeholderUri?.takeIf { it.isNotEmpty() }?.let {
       loadPlaceholder(it, generation)
       return
@@ -687,7 +696,6 @@ class TurboImageView internal constructor(
    * something newer got there first.
    */
   private fun loadPlaceholder(uri: String, generation: Long) {
-    cancelPlaceholderLoad()
     // The source's headers often carry credentials; another origin never gets them.
     val headers = if (TurboImageCore.sameOrigin(request.uri, uri)) request.headers else emptyList()
     val placeholder =
@@ -709,7 +717,7 @@ class TurboImageView internal constructor(
     }
     var finished = false
     val handle =
-      loader.loadPlaceholder(this, placeholder) { drawable ->
+      loader.loadPlaceholder(this, placeholder, allowHardware) { drawable ->
         finished = true
         placeholderHandle = null
         showPlaceholder(generation, drawable)
