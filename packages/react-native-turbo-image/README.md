@@ -45,6 +45,16 @@ export function Avatar({ uri }: { uri: string }) {
 }
 ```
 
+Content over an image, as with React Native's `ImageBackground`:
+
+```tsx
+import { TurboImageBackground } from 'react-native-turbo-image';
+
+<TurboImageBackground source={{ uri }} style={{ width: 300, height: 200 }} resizeMode="cover">
+  <Text>Caption</Text>
+</TurboImageBackground>;
+```
+
 Cache management:
 
 ```ts
