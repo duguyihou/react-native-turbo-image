@@ -222,6 +222,7 @@ Nothing here needs a code change to compile, but each can change what your app d
 
 ### Events
 
+- `onSuccess` gains `cacheType` and `animated`. `cacheType` is `'memory'`, `'disk'` or `'none'`: which of TurboImage's caches served the image. `'none'` means it was downloaded, or read from a local file, a bundled asset or a data URI. A `urlCache` image reports `'none'` when it comes from the HTTP cache too, since iOS can't tell that from a download. `animated` is true when the image plays (GIF, APNG, animated WebP); a processed one is a still.
 - `onFailure` gains `code`: `'invalidRequest' | 'notCached' | 'network' | 'http' | 'decode' | 'unknown'`, the same on both platforms. `http` is an error status from the server (a 404, say); `network` is a transport failure or a gateway timeout (504). Branch on `code`; the `error` text is diagnostic and differs between platforms.
 - An image with no source, or an empty `uri`, fails with `invalidRequest` as soon as it is mounted. If you render `<TurboImage>` before the URL is known, render it conditionally or expect that event.
 - `onCompletion` can report `state: 'cancelled'` when a load is superseded by a newer one. A cancelled load reports neither success nor failure. Every `onStart` is answered by exactly one `onCompletion`.

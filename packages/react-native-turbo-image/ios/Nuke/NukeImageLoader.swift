@@ -167,7 +167,7 @@ public final class NukeImageLoader: NSObject, TIImageLoading, @unchecked Sendabl
       let animation = cached.animation.map {
         PlayableAnimation(source: $0, fitsView: nukeRequest.thumbnail != nil)
       }
-      completion(cached.image, animation, true, nil)
+      completion(cached.image, animation, true, .memory, nil)
       return FinishedTask()
     }
 
@@ -186,6 +186,7 @@ public final class NukeImageLoader: NSObject, TIImageLoading, @unchecked Sendabl
 
     // Boxed: the ObjC block isn't provably Sendable; it only runs on main.
     let completionBox = UncheckedSendable(completion)
+    let httpCache = request.httpCache
     let task = Task { @MainActor in
       do {
         let response = try await imageTask.response
@@ -204,11 +205,12 @@ public final class NukeImageLoader: NSObject, TIImageLoading, @unchecked Sendabl
         // variant in its own entry and builds a missing one from the disk
         // (`CacheTest.eachProcessingIsItsOwnMemoryEntryOverOneOriginal`),
         // so it fades the same variant in too.
-        completionBox.value(response.image, animation, false, nil)
+        completionBox.value(
+          response.image, animation, false, Self.cacheType(of: response, httpCache: httpCache), nil)
       } catch {
         progressTask?.cancel()
         guard !Task.isCancelled else { return }
-        completionBox.value(nil, nil, false, Self.classify(error))
+        completionBox.value(nil, nil, false, .uncached, Self.classify(error))
       }
     }
     return NukeLoadTask(imageTask: imageTask, task: task, progressTask: progressTask)
@@ -291,6 +293,18 @@ public final class NukeImageLoader: NSObject, TIImageLoading, @unchecked Sendabl
       }
     }
     return AsyncTask(task: task)
+  }
+
+  /// `onSuccess`'s `cacheType`. Nuke's `nil` is a download or a local file.
+  /// `urlCache` goes through `URLCache`, whose hits Nuke can't tell from a
+  /// download, so its memory hits are the only ones it reports; Android
+  /// reports its HTTP-cache hits as uncached too.
+  static func cacheType(of response: ImageResponse, httpCache: Bool) -> TIImageCacheType {
+    switch response.cacheType {
+    case .memory: return .memory
+    case .disk: return httpCache ? .uncached : .disk
+    case nil: return .uncached
+    }
   }
 
   /// First frame's oriented pixel size from the header, or nil.
