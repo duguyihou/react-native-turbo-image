@@ -120,8 +120,12 @@ namespace {
 // "scheme://host:port", lower-case, with the default port made explicit;
 // empty when `uri` has no "scheme://".
 std::string originOf(std::string_view uri) {
+  // A "://" past the first '/', '?' or '#' sits in the path, query or
+  // fragment and ends no scheme. Read as one, a URI whose only "://" is in
+  // its fragment would have an origin that its cache key, which drops the
+  // fragment, has not.
   const auto schemeEnd = uri.find("://");
-  if (schemeEnd == std::string_view::npos) {
+  if (schemeEnd == std::string_view::npos || uri.find_first_of("/?#") < schemeEnd) {
     return {};
   }
   const auto authorityStart = schemeEnd + 3;
