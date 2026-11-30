@@ -403,6 +403,43 @@ static NSString *const kURL = @"https://images.example.com/photos/harbour.jpg";
       @"%@", NSStringFromCGSize(_loader.loads[0].request.decodeSize));
 }
 
+#pragma mark Dynamic colours
+
+// `tint={PlatformColor('label')}`: the colour is baked into the pixels, so a
+// light/dark switch needs a new load although no prop changed.
+- (void)testADynamicTintIsProcessedAgainWhenTheAppearanceChanges {
+  UITraitCollection *light =
+      [UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleLight];
+  UITraitCollection *dark =
+      [UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleDark];
+  _view.overrideUserInterfaceStyle = UIUserInterfaceStyleLight;
+  [self resize:CGSizeMake(100, 100)];
+  [light performAsCurrentTraitCollection:^{
+    [self setProps:^(TurboImageViewProps &props) {
+      props.source.uri = std::string(kURL.UTF8String);
+      props.tint = facebook::react::Color(facebook::react::DynamicColor{
+          .lightColor = (int32_t)0xFF000000, .darkColor = (int32_t)0xFFFFFFFF});
+    }];
+  }];
+  NSString *lightKey = _loader.loads.lastObject.request.processorKey;
+  NSUInteger loadsBefore = _loader.loads.count;
+
+  // What UIKit does on a switch: the view's traits are current for the call.
+  _view.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+  [dark performAsCurrentTraitCollection:^{
+    [self->_view traitCollectionDidChange:light];
+  }];
+
+  XCTAssertEqual(_loader.loads.count, loadsBefore + 1, @"the image is tinted again");
+  XCTAssertNotEqualObjects(_loader.loads.lastObject.request.processorKey, lightKey);
+
+  // The same appearance again changes no colour, so nothing reloads.
+  [dark performAsCurrentTraitCollection:^{
+    [self->_view traitCollectionDidChange:dark];
+  }];
+  XCTAssertEqual(_loader.loads.count, loadsBefore + 1);
+}
+
 #pragma mark Image placeholders
 
 static NSString *const kThumbURL = @"https://images.example.com/photos/harbour-thumb.jpg";
