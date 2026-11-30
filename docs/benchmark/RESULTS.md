@@ -102,8 +102,35 @@ which no list does. The scrolling presets are the ones to quote.
 
 TurboImage is worse in `remount` on both measures. In `load-1000` the two
 measures disagree: more of TurboImage's frames miss their deadline, but its
-slow frames are 46 ms where expo-image's are over a second. Where the
-remount time goes has not been profiled.
+slow frames are 46 ms where expo-image's are over a second.
+
+#### What the remount numbers mean
+
+The remount preset was traced on the same phone on 2026-12-01 (Perfetto,
+one warm run per library, and a CPU profile of TurboImage). The share of
+janky frames turns out to compare two different numbers of frames:
+
+| One warm run | turbo | expo | expoMem |
+|---|---|---|---|
+| Frames drawn | 26 | 118 | 38 |
+| Frames the system marked janky | 20 | 21 | 29 |
+| Of those, the app missed its deadline | 8 | 0 | 3 |
+
+- **The percentage is mostly the denominator.** TurboImage shows a
+  remounted screen in one frame. expo-image's default shows it over four
+  or five more, each cheap, so about the same number of janky frames is a
+  much smaller share of them.
+- **The missed deadlines are real.** Mounting a screen of 21 images takes
+  TurboImage 9 to 14 ms on the main thread, in one frame, on a display
+  that allows 8.3 ms. expo-image takes 6 to 9 ms for the same batch.
+- **The difference is where views are created, not what they cost.** A
+  TurboImage view takes 0.31 ms to create and an expo-image view 0.40 ms.
+  But React Native created about 8 of expo-image's 21 views ahead of the
+  frame (its view preallocation), and TurboImage's in only 2 of 13 mounts.
+  Why preallocation applies to one and seldom to the other was not found.
+
+These are single runs, read from traces. They explain the table above;
+they are not a second measurement of it.
 
 ### Cancelled downloads (`cancel`)
 
