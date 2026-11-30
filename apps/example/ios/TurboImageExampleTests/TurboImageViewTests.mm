@@ -61,7 +61,7 @@ using namespace facebook::react;
         [UIColor.systemTealColor setFill];
         [context fillRect:CGRectMake(0, 0, pixels.width, pixels.height)];
       }];
-  _completion(image, animation, NO, nil);
+  _completion(image, animation, NO, TIImageCacheTypeUncached, nil);
 }
 
 /// Calls back despite a cancel (forbidden); the view must ignore it.
@@ -77,7 +77,7 @@ using namespace facebook::react;
 
 - (void)failWithCode:(TIImageLoadErrorCode)code {
   NSAssert(!_cancelled, @"a cancelled load cannot fail");
-  _completion(nil, nil, NO,
+  _completion(nil, nil, NO, TIImageCacheTypeUncached,
               [NSError errorWithDomain:TIImageLoadErrorDomain code:code userInfo:nil]);
 }
 
@@ -130,13 +130,13 @@ static NSString *const kTestHost = @"images.example.com";
                             completion:(void (^)(BOOL))completion {
   [_prefetches addObject:request];
   return [[TIFakeLoad alloc] initWithRequest:request
-                                  completion:^(UIImage *, id, BOOL, NSError *){
+                                  completion:^(UIImage *, id, BOOL, TIImageCacheType, NSError *){
                                   }];
 }
 - (id<TIImageLoadTask>)imageSizeForRequest:(TIImageRequest *)request
                                 completion:(void (^)(CGSize, NSError *))completion {
   return [[TIFakeLoad alloc] initWithRequest:request
-                                  completion:^(UIImage *, id, BOOL, NSError *){
+                                  completion:^(UIImage *, id, BOOL, TIImageCacheType, NSError *){
                                   }];
 }
 - (void)removeCachedImageForRequest:(TIImageRequest *)request {

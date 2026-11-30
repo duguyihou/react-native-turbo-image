@@ -90,8 +90,11 @@ internal interface ImageLoaderAdapter {
     /** Bytes received / expected; `total` <= 0 when unknown. */
     fun onProgress(completed: Long, total: Long)
 
-    /** `animated`: the image plays (GIF, APNG, animated WebP). */
-    fun onSuccess(width: Int, height: Int, animated: Boolean)
+    /**
+     * `animated`: the image plays (GIF, APNG, animated WebP). `cacheType`:
+     * which of TurboImage's caches served it.
+     */
+    fun onSuccess(width: Int, height: Int, animated: Boolean, cacheType: CacheType)
 
     /**
      * @param code a `turboimage::LoadErrorCode` value.
@@ -99,6 +102,15 @@ internal interface ImageLoaderAdapter {
      */
     fun onError(code: Int, message: String)
   }
+}
+
+/** `onSuccess`'s `cacheType`, spelled as JS sees it (`jsName`), in step with iOS. */
+internal enum class CacheType(val jsName: String) {
+  MEMORY("memory"),
+  DISK("disk"),
+
+  /** Downloaded, or read from a local file, an asset or a data URI. */
+  NONE("none"),
 }
 
 internal fun interface LoadHandle {

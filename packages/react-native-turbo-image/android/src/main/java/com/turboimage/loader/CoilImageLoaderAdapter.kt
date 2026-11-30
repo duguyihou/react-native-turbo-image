@@ -15,6 +15,7 @@ import coil3.BitmapImage
 import coil3.Image
 import coil3.ImageLoader
 import coil3.asDrawable
+import coil3.decode.DataSource
 import coil3.memory.MemoryCache
 import coil3.network.HttpException
 import coil3.network.httpHeaders
@@ -92,7 +93,12 @@ internal class CoilImageLoaderAdapter(context: Context, cacheSizes: CacheSizes =
         .listener(
           onSuccess = { _, result ->
             complete()
-            listener.onSuccess(result.image.width, result.image.height, isAnimated(result.image, target))
+            listener.onSuccess(
+              result.image.width,
+              result.image.height,
+              isAnimated(result.image, target),
+              cacheType(result.dataSource, request),
+            )
           },
           onError = { _, result ->
             complete()
@@ -307,6 +313,19 @@ internal class CoilImageLoaderAdapter(context: Context, cacheSizes: CacheSizes =
   }
 
   // A still is a BitmapImage; animated formats decode to an Animatable drawable.
+
+  /**
+   * `DISK` only for TurboImage's own disk cache, as on iOS. Coil also calls
+   * a local file `DISK`, and a `urlCache` hit (its HTTP tier, which iOS
+   * keeps in `URLCache` and cannot tell from a download); both are `NONE`.
+   * `MEMORY` (bytes already in memory, such as a data URI) is not a cache.
+   */
+  private fun cacheType(source: DataSource, request: ResolvedRequest): CacheType = when {
+    source == DataSource.MEMORY_CACHE -> CacheType.MEMORY
+    source == DataSource.DISK && request.diskRead && !request.httpCache -> CacheType.DISK
+    else -> CacheType.NONE
+  }
+
   private fun isAnimated(image: Image, view: ImageView): Boolean = image !is BitmapImage && image.asDrawable(view.resources) is Animatable
 
   companion object {
