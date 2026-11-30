@@ -186,6 +186,23 @@ It never downloads, so `prefetch` first. It resolves `null` for an image that wa
 
 Stills ignore it. On iOS an animation also holds still while Reduce Motion is on or Auto-Play Animated Images is off, and `paused={false}` does not override either setting.
 
+### Content over an image
+
+`TurboImageBackground` draws its children over an image, as React Native's `ImageBackground` does for `<Image>`:
+
+```tsx
+<TurboImageBackground
+  source={{ uri: photoUrl }}
+  style={{ width: 300, height: 200 }}
+  imageStyle={{ borderRadius: 12 }}
+  resizeMode="cover"
+>
+  <Text style={styles.caption}>{title}</Text>
+</TurboImageBackground>
+```
+
+`style` and `ref` go to the container, which sets the size; the image fills it. `imageStyle` and `imageRef` go to the image, as does every other prop: `source`, the events, `testID` and accessibility.
+
 ### Cache sizes
 
 `TurboImage.configureCache` sizes the caches, in bytes, with expo-image's names. Call it once at startup, in your entry file, before the first image renders and before any other `TurboImage` call (`prefetch`, `getSize` and the rest build the caches too):

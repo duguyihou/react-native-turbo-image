@@ -9,7 +9,7 @@ import { create } from 'react-test-renderer';
 import type { ReactTestRenderer } from 'react-test-renderer';
 
 import NativeTurboImageModule from '../NativeTurboImageModule';
-import { TurboImage } from '../index';
+import { TurboImage, TurboImageBackground } from '../index';
 import type { TurboImageInstance, TurboImageProps } from '../index';
 
 // Fake Fabric view: records the props and counts mounts (a remount restarts
@@ -767,5 +767,63 @@ const misspeltState: NonNullable<TurboImageProps['onCompletion']> = ({ nativeEve
 describe('event payload types', () => {
   it('narrows codes and states to their documented values', () => {
     expect([misspeltCode, misspeltState]).toHaveLength(2);
+  });
+});
+
+function renderBackground(element: React.ReactElement): ReactTestRenderer {
+  let renderer!: ReactTestRenderer;
+  act(() => {
+    renderer = create(element);
+  });
+  return renderer;
+}
+
+describe('TurboImageBackground', () => {
+  it('the container takes style, ref and the children; the image fills it, under them', () => {
+    const containerRef = createRef<TurboImageInstance>();
+    const imageRef = createRef<TurboImageInstance>();
+    const caption = <View testID="caption" />;
+    const renderer = renderBackground(
+      <TurboImageBackground
+        ref={containerRef}
+        imageRef={imageRef}
+        source={AVATAR}
+        style={{ width: 300, height: 200, padding: 8 }}
+        imageStyle={{ borderRadius: 12 }}
+        testID="hero"
+        onSuccess={() => {}}
+      >
+        {caption}
+      </TurboImageBackground>
+    );
+
+    const container = renderer.root.findByType(TurboImageBackground).children[0] as unknown as {
+      type: unknown;
+      props: { style: unknown; testID?: string; children: React.ReactElement[] };
+    };
+    expect(container.type).toBe(View);
+    expect(StyleSheet.flatten(container.props.style as never)).toEqual({
+      width: 300,
+      height: 200,
+      padding: 8,
+    });
+    // The image comes first, so the children draw over it.
+    const [image, child] = container.props.children;
+    expect(image!.type).toBe(TurboImage);
+    expect(child).toBe(caption);
+
+    const native = nativeProps(renderer);
+    expect(StyleSheet.flatten(native.style)).toMatchObject({
+      ...StyleSheet.flatten(StyleSheet.absoluteFill),
+      borderRadius: 12,
+    });
+    expect(native.source).toEqual(AVATAR);
+    // Other props go to the image.
+    expect(native.testID).toBe('hero');
+    expect(native.onSuccess).toBeInstanceOf(Function);
+    expect(container.props.testID).toBeUndefined();
+    // Each ref reaches its own view.
+    expect(containerRef.current).not.toBeNull();
+    expect(imageRef.current).not.toBe(containerRef.current);
   });
 });
