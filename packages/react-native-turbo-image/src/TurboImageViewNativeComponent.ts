@@ -103,7 +103,10 @@ export interface NativeProps extends ViewProps {
   // separately; disk keeps one original.
   // Target width in points/dp; aspect kept, never upscaled. 0 = off.
   resize?: CodegenTypes.WithDefault<CodegenTypes.Double, 0>;
-  // Gaussian sigma in pixels of the (resized) image. 0 = off.
+  // Gaussian sigma in pixels of the (resized) image. 0 = off. Without
+  // `resize`, 4 or more is computed on a copy 2 to 8 times smaller, which is
+  // the bitmap the view gets, unless `center`, `scale-down` or
+  // `allowDownscaling={false}` needs the bitmap at the source's size.
   blur?: CodegenTypes.WithDefault<CodegenTypes.Double, 0>;
   // Map luminance onto this colour ('white' = greyscale); alpha = intensity.
   monochrome?: ColorValue;

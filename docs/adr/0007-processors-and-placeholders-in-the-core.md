@@ -14,7 +14,7 @@ Coil 3 version.
 `resize`, `blur`, `monochrome` and `tint` are integer arithmetic on
 premultiplied RGBA in `Processing.h`; blurhash and thumbhash are decoded by
 `Placeholder.h`. The processing description is encoded as a key
-(`ti1;w=180;b=6`), and that key is the only thing that crosses to the
+(`ti2;w=180;b=6`), and that key is the only thing that crosses to the
 adapters: it names the cached variant and is what the processing step is
 given, so the cache identity cannot disagree with the pixels.
 

@@ -244,7 +244,8 @@ Nothing here needs a code change to compile, but each can change what your app d
 
 - **Images are decoded no larger than their view.** A 12 MP photo in a thumbnail costs the thumbnail's memory. `onSuccess` therefore reports the decoded size, not the source's.
 - A view whose layout grows after its image loaded (a rotation, a card that expands) gets a sharper copy once it has grown by half, with no events and no flash. A zoom by `transform` does not change the layout, so a zoomable image still shows the smaller decode scaled up: set `allowDownscaling={false}` for it.
-- Downscaling is not applied with `resizeMode="center"` or with `blur` without `resize`.
+- Downscaling to the view is not applied with `resizeMode="center"` or with `blur` without `resize`.
+- A `blur` of 4 or more without `resize` gives a bitmap 2, 4 or 8 times smaller on each side than the source, which the view scales up; `onSuccess` reports that size. Not under `resizeMode="center"` or `"scale-down"`, which draw the bitmap at its own size, nor with `allowDownscaling={false}`.
 - **iOS: `resizeMode="center"` draws a photo at the same size as Android.** It used to draw its pixels as points, so a 600 px image was 600 points wide on iOS and 600 px (228 dp on a 2.6x screen) on Android. Both now use the image's pixels over the screen scale. SVGs are unchanged: their canvas is already in points.
 
 ### Events
@@ -298,8 +299,9 @@ Nothing here needs a code change to compile, but each can change what your app d
 ### Processors
 
 - `resize`, `blur`, `monochrome` and `tint` are now one cross-platform implementation, so results differ slightly from 1.x on both platforms.
-- `blur` is a Gaussian σ in pixels of the (resized) image. On Android it now applies at the original size, not the view's, so the same value looks weaker on a large photo. Pair it with `resize`.
-- You no longer need `resize` only to avoid decoding a large image into a small view: every view now decodes at its own size. On its own it adds a separate cache entry for the same picture. Keep it with `blur`, where it is what keeps the blur small and cheap, to share one bitmap between views of different sizes, or to bound the decode under `allowDownscaling={false}`.
+- `blur` is a Gaussian σ in pixels of the (resized) image. On Android it now applies at the original size, not the view's, so the same value looks weaker on a large photo. Pair it with `resize` for a blur that looks the same whatever the source's size.
+- A `blur` without `resize` is computed on a smaller copy of the image, since a blur leaves no finer detail to keep: it costs a fraction of the time and memory, and looks the same.
+- You no longer need `resize` only to avoid decoding a large image into a small view: every view now decodes at its own size. On its own it adds a separate cache entry for the same picture. Keep it with `blur` for a strength that does not depend on the source's size, to share one bitmap between views of different sizes, or to bound the decode under `allowDownscaling={false}`.
 - A `monochrome` colour's alpha is now the effect's intensity.
 - A response that is not an image (an HTML error page sent with `200`) fails with `code: 'decode'` on both platforms.
 - Processors on an animated image produce a static image on iOS too. 1.x iOS ignored the processors and animated the raw data.

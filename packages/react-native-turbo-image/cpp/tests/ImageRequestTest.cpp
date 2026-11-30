@@ -47,6 +47,15 @@ TEST(SameOrigin, EndsTheHostWhereOkHttpDoes) {
   EXPECT_FALSE(sameOrigin("https://cdn.example.com/a.jpg", "https://evil.test\\cdn.example.com"));
 }
 
+TEST(SameOrigin, AnEmptyHostSharesNone) {
+  // Loaders skip extra slashes and backslashes and take the host after
+  // them, so these connect to evil.test and cdn.example.com.
+  EXPECT_FALSE(sameOrigin("https:///cdn.example.com/a.jpg", "https:///evil.test/t.jpg"));
+  EXPECT_FALSE(sameOrigin("https://\\cdn.example.com/a.jpg", "https://\\evil.test/t.jpg"));
+  EXPECT_FALSE(sameOrigin("https://user@/a.jpg", "https://user@/a.jpg"));
+  EXPECT_FALSE(sameOrigin("https://:443/a.jpg", "https://:443/a.jpg"));
+}
+
 TEST(CanonicalCacheKey, DropsFragment) {
   EXPECT_EQ(canonicalCacheKey("https://cdn.example.com/a.png#thumb"),
             "https://cdn.example.com/a.png");

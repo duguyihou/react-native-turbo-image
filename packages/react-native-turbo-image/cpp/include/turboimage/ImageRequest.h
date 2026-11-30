@@ -215,7 +215,8 @@ enum class LoadErrorCode : std::int32_t {
 
 // Whether two URIs share an origin: scheme, host and port, ignoring case
 // and userinfo, with a missing port read as the scheme's default (80 for
-// http, 443 for https). A URI without "scheme://" shares none. Decides
+// http, 443 for https). A URI without "scheme://", or with an empty host
+// ("https:///x"), shares none. Decides
 // whether `placeholder.uri` gets the source's headers.
 [[nodiscard]] bool sameOrigin(std::string_view a, std::string_view b);
 

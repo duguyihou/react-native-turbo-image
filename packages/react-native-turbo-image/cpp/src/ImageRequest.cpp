@@ -136,13 +136,19 @@ std::string originOf(std::string_view uri) {
   if (const auto at = hostPort.rfind('@'); at != std::string_view::npos) {
     hostPort = hostPort.substr(at + 1);
   }
-  const std::string scheme = lowerAscii(uri.substr(0, schemeEnd));
-  std::string origin = scheme + "://" + lowerAscii(hostPort);
   // A ':' after the last ']' is a port; an IPv6 literal holds colons too.
   const auto bracket = hostPort.rfind(']');
   const auto colon = hostPort.rfind(':');
   const bool hasPort =
       colon != std::string_view::npos && (bracket == std::string_view::npos || colon > bracket);
+  // No host, no origin. Loaders skip extra slashes and backslashes and take
+  // the host after them ("https:///evil.test" connects to evil.test), so
+  // two empty hosts here can be two different servers.
+  if ((hasPort ? colon : hostPort.size()) == 0) {
+    return {};
+  }
+  const std::string scheme = lowerAscii(uri.substr(0, schemeEnd));
+  std::string origin = scheme + "://" + lowerAscii(hostPort);
   if (!hasPort) {
     if (scheme == "http") {
       origin += ":80";
@@ -197,7 +203,16 @@ ResolveResult resolveRequest(const ImageRequest& request, RequestPurpose purpose
     return {.request = std::nullopt, .error = RequestError::InvalidHeader};
   }
 
-  const ProcessingSpec processing = resolveProcessing(request.processing, request.pixelRatio);
+  // A blur may hand back a smaller bitmap only where the view scales the
+  // image to its own box. `center` and `scale-down` draw a bitmap at its own
+  // size, so a smaller one would show smaller (1.x's #437), and
+  // `allowDownscaling={false}` asks for the original's pixels.
+  const bool viewScalesTheImage = request.resizeMode == ResizeMode::Contain ||
+                                  request.resizeMode == ResizeMode::Cover ||
+                                  request.resizeMode == ResizeMode::Stretch;
+  const ProcessingSpec processing =
+      resolveProcessing(request.processing, request.pixelRatio,
+                        /*outputMayShrink=*/request.allowDownscaling && viewScalesTheImage);
 
   // All fields spelled out for NDK clang's -Wmissing-field-initializers.
   ResolvedRequest resolved{

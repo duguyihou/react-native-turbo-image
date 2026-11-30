@@ -59,7 +59,10 @@ bool ViewLifecycle::placeholderDecoded(std::int64_t generation, const LifecycleP
 }
 
 // Screen effects of a failed load or an unstartable request.
-void ViewLifecycle::fail(const LifecycleProps& props, LifecycleEffects& effects) {
+// `placeholderFollows`: the caller applies the placeholder next (a reload
+// always does), so asking for it here would decode or look it up twice.
+void ViewLifecycle::fail(const LifecycleProps& props, LifecycleEffects& effects,
+                         bool placeholderFollows) {
   // A kept previous image always goes; leaving it would hide the failure.
   const bool hadPreviousImage = showingState() == Showing::PreviousImage;
   showing = toField(Showing::Failed);
@@ -69,8 +72,10 @@ void ViewLifecycle::fail(const LifecycleProps& props, LifecycleEffects& effects)
   } else if (hadPreviousImage) {
     // Show the placeholder held back by the previous image.
     effects.push_back({.kind = Kind::ClearImage});
-    const auto placeholder = applyPlaceholder(props);
-    effects.insert(effects.end(), placeholder.begin(), placeholder.end());
+    if (!placeholderFollows) {
+      const auto placeholder = applyPlaceholder(props);
+      effects.insert(effects.end(), placeholder.begin(), placeholder.end());
+    }
   }
 }
 
@@ -101,7 +106,7 @@ LifecycleEffects ViewLifecycle::reload(bool recyclingKeyChanged, bool imageOnScr
 
   if (!requestValid) {
     effects.push_back({.kind = Kind::DeliverInvalidRequest});
-    fail(props, effects);
+    fail(props, effects, /*placeholderFollows=*/true);
     effects.push_back({.kind = Kind::EmitCompleted});
     return effects;
   }
@@ -133,7 +138,7 @@ LifecycleEffects ViewLifecycle::loadFailed(std::int64_t token, const LifecyclePr
   // `Network` but comes back the same after any trip to the background.
   retryable = code == LoadErrorCode::Network && remoteSource ? 1 : 0;
   LifecycleEffects effects{{.kind = Kind::DeliverFailure}};
-  fail(props, effects);
+  fail(props, effects, /*placeholderFollows=*/false);
   effects.push_back({.kind = Kind::EmitCompleted});
   return effects;
 }
