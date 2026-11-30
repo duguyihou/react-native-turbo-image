@@ -152,6 +152,18 @@ class TurboImageView internal constructor(
   /** Cross-fade duration in ms; 0 disables it. */
   var fadeDuration = 300
 
+  /**
+   * Holds an animated image on its current frame. The loader starts an
+   * animation when it shows an image and when the host resumes, so it is
+   * applied again at both (see [deliverSuccess] and [hostListener]).
+   */
+  var paused = false
+    set(value) {
+      if (field == value) return
+      field = value
+      loader.setAnimationPaused(this, value)
+    }
+
   /** False decodes to a software bitmap. Changing it reloads. */
   var allowHardware = true
 
@@ -178,6 +190,7 @@ class TurboImageView internal constructor(
     object : LifecycleEventListener {
       override fun onHostResume() {
         inForeground = true
+        if (paused) loader.setAnimationPaused(this@TurboImageView, true)
         retryFailedLoad()
       }
 
@@ -622,6 +635,8 @@ class TurboImageView internal constructor(
 
   // The adapter has already put the image in this view.
   private fun deliverSuccess(width: Int, height: Int, url: String) {
+    // Coil has just shown the image and started it, if animated.
+    if (paused) loader.setAnimationPaused(this, true)
     // End progress at 100%: Coil may not read a noCache response to EOF.
     if (progressThrottle.finish(lastProgressTotal)) {
       emitProgress(lastProgressTotal, lastProgressTotal)

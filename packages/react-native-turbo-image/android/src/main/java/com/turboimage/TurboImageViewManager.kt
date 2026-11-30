@@ -103,6 +103,10 @@ class TurboImageViewManager :
   // iOS only (VisionKit Live Text).
   override fun setEnableLiveTextInteraction(view: TurboImageView, value: Boolean) = Unit
 
+  override fun setPaused(view: TurboImageView, value: Boolean) {
+    view.paused = value
+  }
+
   override fun setProgressEnabled(view: TurboImageView, value: Boolean) {
     view.progressEnabled = value
   }

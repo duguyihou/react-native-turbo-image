@@ -11,6 +11,7 @@ import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.media.ExifInterface
 import android.net.Uri
+import android.view.ViewGroup
 import android.widget.ImageView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -113,6 +114,49 @@ internal class LoadingTest : AdapterTest() {
     val memoryOnly = resolve(fixture("anim.gif"), CachePolicy.MEMORY_ONLY, allowDownscaling = false)
     assertTrue(prefetch(memoryOnly))
     assertPlays("memoryOnly prefetch, then a full-size view", load(memoryOnly))
+  }
+
+  // MARK: `paused`
+
+  @Test
+  fun aPausedAnimationStopsAndResumes() {
+    val view = load(resolve(fixture("anim.gif"))).view
+    fun playing() = onMain { playingAnimation(view.drawable)?.isRunning }
+    assertEquals("plays once shown", true, playing())
+
+    onMain { adapter.setAnimationPaused(view, true) }
+    assertEquals(false, playing())
+
+    onMain { adapter.setAnimationPaused(view, false) }
+    assertEquals(true, playing())
+  }
+
+  /** Through a cross-fade, only the animation stops: the fade still ends. */
+  @Test
+  fun pausingAFadingAnimationStopsTheAnimationNotTheFade() {
+    val faded = ImageLoaderAdapter.DisplayOptions(fadeMillis = 300, allowHardware = false)
+    val view = loadInto(addView(), resolve(fixture("anim.gif")), faded).view
+
+    onMain { adapter.setAnimationPaused(view, true) }
+    // A plain sleep: `settle` waits for an idle main thread, and a view
+    // holding a cross-faded animation never lets it go idle.
+    Thread.sleep(600) // past the fade
+
+    assertEquals(false, onMain { playingAnimation(view.drawable)?.isRunning })
+    assertFalse("the fade ended", onMain { (view.drawable as Animatable).isRunning })
+    // Out of the window, so the teardown's wait for idle can finish.
+    onMain { (view.parent as ViewGroup).removeView(view) }
+  }
+
+  @Test
+  fun pausingAStillChangesNothing() {
+    val view = load(resolve(photo())).view
+    val shown = onMain { view.drawable }
+
+    onMain { adapter.setAnimationPaused(view, true) }
+
+    assertSame(shown, onMain { view.drawable })
+    assertNull(onMain { playingAnimation(view.drawable) })
   }
 
   /** `loadPlaceholder` returns a view-sized image; the view decides whether to show it. */

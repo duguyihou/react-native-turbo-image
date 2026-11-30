@@ -83,6 +83,14 @@ internal interface ImageLoaderAdapter {
   /** Empties the disk cache and the HTTP cache. Same threading as [remove]. */
   fun clearDiskCache(onDone: (Throwable?) -> Unit)
 
+  /**
+   * `paused`: stops or restarts the animation [target] shows, if any; a
+   * still is left alone. Main thread. It does not stick: the view calls it
+   * again after each image it shows and when the host resumes, the two
+   * points where the loader starts animations itself.
+   */
+  fun setAnimationPaused(target: ImageView, paused: Boolean)
+
   /** Synchronous memory lookup for the `memoryCacheKey` placeholder. Main thread. */
   fun memoryCachedDrawable(cacheKey: String, resources: Resources): Drawable?
 

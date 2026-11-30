@@ -323,6 +323,11 @@ describe('allowDownscaling', () => {
   it('passes an opt-out through', () => {
     expect(nativeProps(render({ allowDownscaling: false })).allowDownscaling).toBe(false);
   });
+
+  it('passes paused through, and leaves it unset by default', () => {
+    expect(nativeProps(render({ paused: true })).paused).toBe(true);
+    expect(nativeProps(render()).paused).toBeUndefined();
+  });
 });
 
 describe('1.x props that 2.0 ignores', () => {

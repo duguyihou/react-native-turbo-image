@@ -114,6 +114,10 @@ export interface NativeProps extends ViewProps {
   allowHardware?: CodegenTypes.WithDefault<boolean, true>;
   // iOS only (not tvOS): VisionKit Live Text on the loaded image.
   enableLiveTextInteraction?: CodegenTypes.WithDefault<boolean, false>;
+  // Holds an animated image (GIF, APNG, animated WebP) on its current frame;
+  // false resumes it. Stills ignore it. iOS also holds every animation still
+  // while Reduce Motion is on or Auto-Play Animated Images is off.
+  paused?: CodegenTypes.WithDefault<boolean, false>;
   // Internal: set by <TurboImage> when `onProgress` has a handler, so loads
   // skip progress work otherwise. Read at load start.
   progressEnabled?: CodegenTypes.WithDefault<boolean, false>;

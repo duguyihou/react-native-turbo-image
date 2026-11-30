@@ -168,6 +168,17 @@ internal class KeepCurrentImageTarget(view: ImageView) : ImageViewTarget(view) {
 }
 
 /**
+ * The animation [drawable] plays, or null for a still. Through a cross-fade,
+ * the image it fades to: stopping the cross-fade itself would end the fade
+ * and leave the image half shown.
+ */
+internal fun playingAnimation(drawable: Drawable?): Animatable? = when (drawable) {
+  is SizedAsItsEnd -> drawable.end as? Animatable
+  is Animatable -> drawable
+  else -> null
+}
+
+/**
  * A cross-fade that reports the size of the image it fades to.
  *
  * `CrossfadeDrawable` fixes its intrinsic size when it is built, at the
@@ -184,6 +195,9 @@ internal class KeepCurrentImageTarget(view: ImageView) : ImageViewTarget(view) {
 private class SizedAsItsEnd(private val crossfade: CrossfadeDrawable, private val view: ImageView) :
   DrawableWrapper(crossfade),
   Animatable {
+  /** The image faded to. */
+  val end: Drawable? get() = crossfade.end
+
   override fun getIntrinsicWidth() = crossfade.end?.intrinsicWidth ?: -1
 
   override fun getIntrinsicHeight() = crossfade.end?.intrinsicHeight ?: -1
