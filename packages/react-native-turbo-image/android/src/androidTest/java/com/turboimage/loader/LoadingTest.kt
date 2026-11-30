@@ -22,6 +22,7 @@ import com.turboimage.core.ResizeMode
 import com.turboimage.core.ResolvedRequest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -166,7 +167,7 @@ internal class LoadingTest : AdapterTest() {
     val done = CountDownLatch(1)
     var drawable: Drawable? = null
     onMain {
-      adapter.loadPlaceholder(view, resolve(photo())) {
+      adapter.loadPlaceholder(view, resolve(photo()), allowHardware = true) {
         drawable = it
         done.countDown()
       }
@@ -178,6 +179,38 @@ internal class LoadingTest : AdapterTest() {
       assertEquals(VIEW_WIDTH to VIEW_HEIGHT, drawable!!.intrinsicWidth to drawable!!.intrinsicHeight)
       assertNull("the view is the caller's", view.drawable)
     }
+  }
+
+  /**
+   * `allowHardware={false}` is for views drawn to a software canvas, which
+   * throws on a hardware bitmap; the placeholder is drawn there too. The
+   * hardware half proves the check can fail on this device.
+   */
+  @Test
+  fun aPlaceholderIsASoftwareBitmapWhenHardwareIsNotAllowed() {
+    val view = addView()
+    fun placeholderConfig(uri: String, allowHardware: Boolean): Bitmap.Config? {
+      val done = CountDownLatch(1)
+      var drawable: Drawable? = null
+      onMain {
+        adapter.loadPlaceholder(view, resolve(uri), allowHardware) {
+          drawable = it
+          done.countDown()
+        }
+      }
+      assertTrue(done.await(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+      return (drawable as BitmapDrawable).bitmap.config
+    }
+
+    val hardwareUri = photo()
+    assertEquals(Bitmap.Config.HARDWARE, placeholderConfig(hardwareUri, allowHardware = true))
+    assertNotEquals(Bitmap.Config.HARDWARE, placeholderConfig(photo(), allowHardware = false))
+
+    // The `memoryCacheKey` lookup reads the cache directly, so it applies the
+    // same rule itself: the hardware entry above is a miss for such a view.
+    val cached = resolve(hardwareUri)
+    assertNotNull(memoryCached(cached, allowHardware = true))
+    assertNull(memoryCached(cached, allowHardware = false))
   }
 
   @Test

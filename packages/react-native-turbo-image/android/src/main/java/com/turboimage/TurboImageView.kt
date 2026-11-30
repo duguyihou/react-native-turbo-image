@@ -663,7 +663,7 @@ class TurboImageView internal constructor(
     cancelPlaceholderLoad()
     setImageDrawable(
       TurboImageCore.memoryCacheKeyCandidates(memoryCacheKey.orEmpty())
-        .firstNotNullOfOrNull { loader.memoryCachedDrawable(it, resources) },
+        .firstNotNullOfOrNull { loader.memoryCachedDrawable(it, allowHardware, resources) },
     )
   }
 
@@ -717,7 +717,7 @@ class TurboImageView internal constructor(
     }
     var finished = false
     val handle =
-      loader.loadPlaceholder(this, placeholder) { drawable ->
+      loader.loadPlaceholder(this, placeholder, allowHardware) { drawable ->
         finished = true
         placeholderHandle = null
         showPlaceholder(generation, drawable)

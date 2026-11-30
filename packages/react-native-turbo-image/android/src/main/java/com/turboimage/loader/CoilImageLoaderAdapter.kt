@@ -2,6 +2,7 @@ package com.turboimage.loader
 
 import android.content.Context
 import android.content.res.Resources
+import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.graphics.drawable.Animatable
 import android.graphics.drawable.Drawable
@@ -122,12 +123,15 @@ internal class CoilImageLoaderAdapter(context: Context, cacheSizes: CacheSizes =
   override fun loadPlaceholder(
     sizeOf: ImageView,
     request: ResolvedRequest,
+    allowHardware: Boolean,
     onDone: (Drawable?) -> Unit,
   ): LoadHandle {
     var finished = false
     val coilRequest =
       request.toCoilRequest(sizeOf.context, sizeOf)
         .httpHeaders(request.networkHeaders().build())
+        // As for the image: a software canvas cannot draw a hardware bitmap.
+        .allowHardware(allowHardware)
         // Not the view: its lifecycle decides whether to show it.
         .target(
           onSuccess = { image ->
@@ -283,14 +287,19 @@ internal class CoilImageLoaderAdapter(context: Context, cacheSizes: CacheSizes =
     if (paused) animation.stop() else animation.start()
   }
 
-  override fun memoryCachedDrawable(cacheKey: String, resources: Resources): Drawable? {
+  override fun memoryCachedDrawable(cacheKey: String, allowHardware: Boolean, resources: Resources): Drawable? {
     // Unprocessed only: a blurred variant must not be another view's placeholder.
     val memoryCache = imageLoader.memoryCache ?: return null
     // Fast path for view-sized entries; the key scan is the fallback for
     // original-size ones.
-    memoryCache[MemoryCache.Key(cacheKey)]?.let { return it.image.asDrawable(resources) }
-    val key = memoryKeysFor(cacheKey).firstOrNull { TRANSFORMATIONS_EXTRA !in it.extras } ?: return null
-    return memoryCache[key]?.image?.asDrawable(resources)
+    val image =
+      memoryCache[MemoryCache.Key(cacheKey)]?.image
+        ?: memoryKeysFor(cacheKey).firstOrNull { TRANSFORMATIONS_EXTRA !in it.extras }?.let { memoryCache[it]?.image }
+        ?: return null
+    // Coil's rule for a load, which this lookup bypasses: a view that must
+    // draw in software cannot take a hardware bitmap, so it is a miss.
+    if (!allowHardware && (image as? BitmapImage)?.bitmap?.config == Bitmap.Config.HARDWARE) return null
+    return image.asDrawable(resources)
   }
 
   /**
