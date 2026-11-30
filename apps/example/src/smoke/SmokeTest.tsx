@@ -92,6 +92,9 @@ type Scenario = {
   expectSizeNear?: { width: number; height: number };
   // Expected loads: the URL onSuccess reports.
   expectSource?: string;
+  // Expected loads: `onSuccess.cacheType` and `onSuccess.animated`.
+  expectCacheType?: 'memory' | 'disk' | 'none';
+  expectAnimated?: boolean;
   // Expected failures: `onFailure.code`.
   expectCode?: string;
   // getSize probe: the expected result.
@@ -169,6 +172,8 @@ const SCENARIOS: Scenario[] = [
     source: { uri: URI_A },
     cachePolicy: 'default',
     expect: 'load',
+    expectCacheType: 'none',
+    expectAnimated: false,
   },
   {
     id: 'cacheHitCanonicalKey',
@@ -295,6 +300,7 @@ const SCENARIOS: Scenario[] = [
     source: { uri: URI_PREFETCH },
     cachePolicy: 'cacheOnly',
     expect: 'load',
+    expectCacheType: 'disk',
     kind: 'prefetch',
   },
   {
@@ -492,6 +498,7 @@ const SCENARIOS: Scenario[] = [
     cachePolicy: 'default',
     expect: 'load',
     expectSize: { width: 120, height: 120 },
+    expectAnimated: true,
   },
   {
     id: 'gifDownscaled',
@@ -973,7 +980,7 @@ function PlainImage({ scenario, settle }: { scenario: Scenario; settle: Settle }
       {...scenario.processing}
       resizeMode="cover"
       onSuccess={(e) => {
-        const { width, height, source } = e.nativeEvent;
+        const { width, height, source, cacheType, animated } = e.nativeEvent;
         const near = scenario.expectSizeNear;
         const sizeOk =
           (scenario.expectSize === undefined ||
@@ -981,12 +988,18 @@ function PlainImage({ scenario, settle }: { scenario: Scenario; settle: Settle }
           (near === undefined ||
             (Math.abs(width - near.width) <= 2 && Math.abs(height - near.height) <= 2));
         const sourceOk = scenario.expectSource === undefined || source === scenario.expectSource;
+        const cacheOk =
+          scenario.expectCacheType === undefined || cacheType === scenario.expectCacheType;
+        const animatedOk =
+          scenario.expectAnimated === undefined || animated === scenario.expectAnimated;
         const detail =
           (near && !sizeOk ? ` (expected ≈${near.width}×${near.height})` : '') +
-          (sourceOk ? '' : ` from ${source} (expected ${scenario.expectSource})`);
+          (sourceOk ? '' : ` from ${source} (expected ${scenario.expectSource})`) +
+          (cacheOk ? '' : ` from cache '${cacheType}' (expected '${scenario.expectCacheType}')`) +
+          (animatedOk ? '' : ` animated ${animated} (expected ${scenario.expectAnimated})`);
         settle(
           scenario.id,
-          scenario.expect === 'load' && sizeOk && sourceOk,
+          scenario.expect === 'load' && sizeOk && sourceOk && cacheOk && animatedOk,
           'load',
           `${width}×${height}${detail}`
         );

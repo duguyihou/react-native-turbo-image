@@ -29,6 +29,7 @@ import com.turboimage.core.TurboImageCore
 import com.turboimage.core.ViewLifecycle
 import com.turboimage.core.ViewLifecycle.Effect
 import com.turboimage.core.ViewLifecycle.PlaceholderKind
+import com.turboimage.loader.CacheType
 import com.turboimage.loader.ImageLoaderAdapter
 import com.turboimage.loader.LoadHandle
 import java.nio.ByteBuffer
@@ -512,12 +513,12 @@ class TurboImageView internal constructor(
             emitProgress(completed, total)
           }
 
-          override fun onSuccess(width: Int, height: Int, animated: Boolean) = perform(
+          override fun onSuccess(width: Int, height: Int, animated: Boolean, cacheType: CacheType) = perform(
             lifecycle.loadSucceeded(token),
             object : StepEffects() {
               override fun deliverSuccess() {
                 cancelPlaceholderLoad()
-                deliverSuccess(width, height, request.url)
+                deliverSuccess(width, height, request.url, cacheType, animated)
                 remember(request, width, height, animated, sizeAtStart)
               }
             },
@@ -605,7 +606,7 @@ class TurboImageView internal constructor(
         object : ImageLoaderAdapter.Listener {
           override fun onProgress(completed: Long, total: Long) = Unit
 
-          override fun onSuccess(width: Int, height: Int, animated: Boolean) {
+          override fun onSuccess(width: Int, height: Int, animated: Boolean, cacheType: CacheType) {
             // Coil has painted it; false only if already cancelled.
             if (!lifecycle.upgradeSucceeded(token)) return
             handle = null
@@ -634,7 +635,7 @@ class TurboImageView internal constructor(
   }
 
   // The adapter has already put the image in this view.
-  private fun deliverSuccess(width: Int, height: Int, url: String) {
+  private fun deliverSuccess(width: Int, height: Int, url: String, cacheType: CacheType, animated: Boolean) {
     // Coil has just shown the image and started it, if animated.
     if (paused) loader.setAnimationPaused(this, true)
     // End progress at 100%: Coil may not read a noCache response to EOF.
@@ -645,6 +646,8 @@ class TurboImageView internal constructor(
       putDouble("width", width.toDouble())
       putDouble("height", height.toDouble())
       putString("source", url)
+      putString("cacheType", cacheType.jsName)
+      putBoolean("animated", animated)
     }
   }
 

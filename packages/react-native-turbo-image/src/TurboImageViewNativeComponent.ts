@@ -52,6 +52,11 @@ export type SuccessEvent = Readonly<{
   height: CodegenTypes.Double;
   // The URL that was loaded.
   source: string;
+  // Which cache served it: 'memory' | 'disk' | 'none' (downloaded, or read
+  // from a local file, an asset or a data URI).
+  cacheType: string;
+  // Whether it plays (GIF, APNG, animated WebP). A processed one is a still.
+  animated: boolean;
 }>;
 
 export type FailureEvent = Readonly<{

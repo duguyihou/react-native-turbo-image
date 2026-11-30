@@ -17,6 +17,7 @@ struct Loaded: @unchecked Sendable {
   let image: UIImage?
   let animation: Any?
   let fromMemoryCache: Bool
+  let cacheType: TIImageCacheType
   let error: NSError?
 
   /// Size in pixels.
@@ -53,10 +54,10 @@ struct Adapter {
     return await withCheckedContinuation { continuation in
       for (index, request) in requests.enumerated() {
         _ = loader.loadImage(with: request, progress: nil) {
-          image, animation, fromMemoryCache, error in
+          image, animation, fromMemoryCache, cacheType, error in
           results.loaded[index] = Loaded(
             image: image, animation: animation, fromMemoryCache: fromMemoryCache,
-            error: error as NSError?)
+            cacheType: cacheType, error: error as NSError?)
           let finished = results.loaded.compactMap { $0 }
           if finished.count == requests.count {
             continuation.resume(returning: finished)

@@ -148,7 +148,7 @@ struct LoadingTests {
     let task = adapter.loader.loadImage(
       with: adapter.request(for: try Fixture.png()), progress: nil
     ) {
-      _, _, _, _ in completed.value = true
+      _, _, _, _, _ in completed.value = true
     }
 
     task.cancel()
@@ -160,7 +160,7 @@ struct LoadingTests {
 
   @Test func cancellingTwiceOrAfterCompletionIsHarmless() async throws {
     let request = adapter.request(for: try Fixture.png())
-    let task = adapter.loader.loadImage(with: request, progress: nil) { _, _, _, _ in }
+    let task = adapter.loader.loadImage(with: request, progress: nil) { _, _, _, _, _ in }
     _ = await adapter.load(request)
 
     task.cancel()
@@ -170,6 +170,15 @@ struct LoadingTests {
   @Test func prefetchReportsWhetherTheImageLoaded() async throws {
     #expect(await adapter.prefetch(adapter.request(for: try Fixture.png())))
     #expect(await adapter.prefetch(adapter.request(for: Fixture.missing())) == false)
+  }
+
+  /// `onSuccess`'s `cacheType`. A local file is read, not cached on disk, so
+  /// disk hits are covered by the smoke suite, which has an HTTP server.
+  @Test func cacheTypeIsUncachedForAFileThenMemory() async throws {
+    let request = adapter.request(for: try Fixture.png())
+
+    #expect(await adapter.load(request).cacheType == .uncached)
+    #expect(await adapter.load(request).cacheType == .memory)
   }
 
   @Test func aPrefetchedImageIsServedFromMemory() async throws {
@@ -207,7 +216,7 @@ struct LoadingTests {
     _ = await adapter.load(request)
 
     let fromMemory = Recorded<Bool>()
-    _ = adapter.loader.loadImage(with: request, progress: nil) { image, _, fromMemoryCache, _ in
+    _ = adapter.loader.loadImage(with: request, progress: nil) { image, _, fromMemoryCache, _, _ in
       fromMemory.value = image != nil && fromMemoryCache
     }
 

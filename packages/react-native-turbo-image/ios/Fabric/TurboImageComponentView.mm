@@ -572,7 +572,8 @@ struct TIStepEffects {
   id<TIImageLoadTask> task = [TIImageLoaderRegistry.sharedLoader
       loadImageWithRequest:request
                   progress:progress
-                completion:^(UIImage *image, id animation, BOOL fromMemoryCache, NSError *error) {
+                completion:^(UIImage *image, id animation, BOOL fromMemoryCache,
+                             TIImageCacheType cacheType, NSError *error) {
                   __typeof(self) strongSelf = weakSelf;
                   if (strongSelf == nil) {
                     return;
@@ -584,6 +585,7 @@ struct TIStepEffects {
                       [strongSelf deliverSuccess:image
                                        animation:animation
                                  fromMemoryCache:fromMemoryCache
+                                       cacheType:cacheType
                                           source:source];
                       [strongSelf cancelPlaceholderLoad];
                       [strongSelf rememberImage:image animation:animation request:request];
@@ -655,6 +657,7 @@ struct TIStepEffects {
 - (void)deliverSuccess:(UIImage *)image
              animation:(nullable id)animation
        fromMemoryCache:(BOOL)fromMemoryCache
+             cacheType:(TIImageCacheType)cacheType
                 source:(NSString *)source {
   // Success ends progress at 100%.
   if (_progressThrottle.finish(_lastProgressTotal)) {
@@ -664,7 +667,10 @@ struct TIStepEffects {
   [self updateLiveText];
   // In pixels, as on Android.
   const CGFloat scale = image.scale > 0 ? image.scale : 1;
-  [self emitSuccess:CGSizeMake(image.size.width * scale, image.size.height * scale) source:source];
+  [self emitSuccess:CGSizeMake(image.size.width * scale, image.size.height * scale)
+             source:source
+          cacheType:cacheType
+           animated:animation != nil];
 }
 
 #pragma mark - Upgrades
@@ -726,7 +732,7 @@ struct TIStepEffects {
       [loader loadImageWithRequest:request
                           progress:nil
                         completion:^(UIImage *image, id animation, BOOL /* fromMemoryCache */,
-                                     NSError *error) {
+                                     TIImageCacheType /* cacheType */, NSError *error) {
                           __typeof(self) strongSelf = weakSelf;
                           if (strongSelf == nil) {
                             return;
@@ -888,20 +894,20 @@ struct TIStepEffects {
   }
   __weak __typeof(self) weakSelf = self;
   __block BOOL finished = NO;
-  id<TIImageLoadTask> task = [loader loadImageWithRequest:built.request
-                                                 progress:nil
-                                               completion:^(UIImage *image, id /* animation */,
-                                                            BOOL /* fromMemoryCache */, NSError *) {
-                                                 finished = YES;
-                                                 __typeof(self) strongSelf = weakSelf;
-                                                 if (strongSelf == nil) {
-                                                   return;
-                                                 }
-                                                 strongSelf->_placeholderTask = nil;
-                                                 // A still, even if animated.
-                                                 [strongSelf showPlaceholder:image
-                                                                  generation:generation];
-                                               }];
+  id<TIImageLoadTask> task =
+      [loader loadImageWithRequest:built.request
+                          progress:nil
+                        completion:^(UIImage *image, id /* animation */, BOOL /* fromMemoryCache */,
+                                     TIImageCacheType /* cacheType */, NSError *) {
+                          finished = YES;
+                          __typeof(self) strongSelf = weakSelf;
+                          if (strongSelf == nil) {
+                            return;
+                          }
+                          strongSelf->_placeholderTask = nil;
+                          // A still, even if animated.
+                          [strongSelf showPlaceholder:image generation:generation];
+                        }];
   // Keep the task only if it didn't complete synchronously.
   if (!finished) {
     _placeholderTask = task;
@@ -995,14 +1001,23 @@ typedef NS_OPTIONS(int, TILoadEvent) {
   }
 }
 
-- (void)emitSuccess:(CGSize)size source:(NSString *)source {
+- (void)emitSuccess:(CGSize)size
+             source:(NSString *)source
+          cacheType:(TIImageCacheType)cacheType
+           animated:(BOOL)animated {
   if (![self handles:TILoadEventSuccess]) {
     return;
   }
+  // JS's spelling, in step with Android's `CacheType.jsName`.
+  const char *cacheTypeName = cacheType == TIImageCacheTypeMemory ? "memory"
+                              : cacheType == TIImageCacheTypeDisk ? "disk"
+                                                                  : "none";
   if (auto emitter = [self emitter]) {
     emitter->onSuccess({.width = size.width,
                         .height = size.height,
-                        .source = std::string(source.UTF8String ?: "")});
+                        .source = std::string(source.UTF8String ?: ""),
+                        .cacheType = cacheTypeName,
+                        .animated = static_cast<bool>(animated)});
   }
 }
 
