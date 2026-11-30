@@ -235,6 +235,41 @@ class TurboImageViewTest {
     assertEquals(300, view.drawable.intrinsicWidth)
   }
 
+  // A placeholder nobody will see must not keep a connection from the rows
+  // on screen (RFC §4.4: cancelled once something makes it moot).
+  @Test
+  fun removingThePlaceholderCancelsItsLoad() = onMain {
+    setSourceWithThumbnail()
+    val thumb = loader.placeholderLoads.single()
+
+    view.placeholderUri = null
+    view.onTransactionEnd()
+
+    assertTrue("nothing would show it", thumb.cancelled)
+  }
+
+  @Test
+  fun aHashPlaceholderCancelsTheImagePlaceholderItReplaces() = onMain {
+    setSourceWithThumbnail()
+    val thumb = loader.placeholderLoads.single()
+
+    view.placeholderUri = null
+    view.blurhash = "LEHV6nWB2yk8pyo0adR*.7kCMdnj"
+    view.onTransactionEnd()
+
+    assertTrue("the hash replaced it", thumb.cancelled)
+  }
+
+  @Test
+  fun aFailedImageCancelsThePlaceholderItWouldNotKeep() = onMain {
+    setSourceWithThumbnail()
+    val thumb = loader.placeholderLoads.single()
+
+    loader.loads.single().fail(LoadErrorCode.DECODE)
+
+    assertTrue("a failure shows no placeholder by default", thumb.cancelled)
+  }
+
   @Test
   fun aNewPlaceholderThatFailsToLoadTakesTheOldOneOff() = onMain {
     setSourceWithThumbnail()

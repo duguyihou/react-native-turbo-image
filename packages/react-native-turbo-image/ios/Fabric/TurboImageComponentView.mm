@@ -490,6 +490,9 @@ struct TIStepEffects {
         _task = nil;
         break;
       case Kind::ClearImage:
+        // Whatever clears the view also outdates a placeholder still loading
+        // (the core moves its generation on), so stop the download.
+        [self cancelPlaceholderLoad];
         // A fade still running would keep dissolving from its snapshot (the
         // previous row's image or placeholder) over the cleared view.
         [_imageView.layer removeAllAnimations];
@@ -828,6 +831,8 @@ struct TIStepEffects {
 
 // Sync memory lookup over the core's candidate keys; a miss clears the view.
 - (void)showCachedPlaceholder {
+  // This placeholder replaces one that may still be loading.
+  [self cancelPlaceholderLoad];
   const auto &props = *std::static_pointer_cast<const TurboImageViewProps>(_props);
   id<TIImageLoading> loader = TIImageLoaderRegistry.sharedLoader;
   UIImage *cached = nil;
@@ -843,6 +848,8 @@ struct TIStepEffects {
 
 // Decodes off main; shown only if the lifecycle says it's still current.
 - (void)decodePlaceholder:(int64_t)generation {
+  // A hash replaces an image placeholder still loading, as a new URI does.
+  [self cancelPlaceholderLoad];
   const auto &props = *std::static_pointer_cast<const TurboImageViewProps>(_props);
   if (!props.placeholder.uri.empty()) {
     [self loadPlaceholder:props.placeholder.uri generation:generation];
@@ -871,7 +878,6 @@ struct TIStepEffects {
 // `placeholder.uri`: loaded like the source (view size; headers only on the
 // source's origin) but unprocessed and silent; shown only if still current.
 - (void)loadPlaceholder:(const std::string &)uri generation:(int64_t)generation {
-  [self cancelPlaceholderLoad];
   id<TIImageLoading> loader = TIImageLoaderRegistry.sharedLoader;
   if (loader == nil || !_loadedRequest.has_value()) {
     return;

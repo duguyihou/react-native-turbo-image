@@ -452,6 +452,40 @@ static NSString *const kThumbURL = @"https://images.example.com/photos/harbour-t
   XCTAssertTrue(CGSizeEqualToSize([self imageOnScreen].size, [self pixels:CGSizeMake(100, 100)]));
 }
 
+// A placeholder nobody will see must not keep a connection from the rows on
+// screen (RFC §4.4: cancelled once something makes it moot).
+- (void)testRemovingThePlaceholderCancelsItsLoad {
+  [self setSourceWithThumbnail];
+  TIFakeLoad *thumb = [self loadOf:kThumbURL];
+
+  [self setProps:^(TurboImageViewProps &props) {
+    props.placeholder.uri = "";
+  }];
+
+  XCTAssertTrue(thumb.cancelled, @"nothing would show it");
+}
+
+- (void)testAHashPlaceholderCancelsTheImagePlaceholderItReplaces {
+  [self setSourceWithThumbnail];
+  TIFakeLoad *thumb = [self loadOf:kThumbURL];
+
+  [self setProps:^(TurboImageViewProps &props) {
+    props.placeholder.uri = "";
+    props.placeholder.blurhash = "LEHV6nWB2yk8pyo0adR*.7kCMdnj";
+  }];
+
+  XCTAssertTrue(thumb.cancelled, @"the hash replaced it");
+}
+
+- (void)testAFailedImageCancelsThePlaceholderItWouldNotKeep {
+  [self setSourceWithThumbnail];
+  TIFakeLoad *thumb = [self loadOf:kThumbURL];
+
+  [[self loadOf:kURL] failWithCode:TIImageLoadErrorDecode];
+
+  XCTAssertTrue(thumb.cancelled, @"a failure shows no placeholder by default");
+}
+
 // Only the placeholder changes, so no reload runs to re-apply it.
 - (void)testANewPlaceholderUriAloneReplacesThePlaceholder {
   static NSString *const kOtherThumbURL = @"https://images.example.com/photos/harbour-thumb-2.jpg";
