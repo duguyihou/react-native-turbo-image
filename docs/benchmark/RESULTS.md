@@ -19,6 +19,18 @@ same phones: `cancel` and `repeated` on the Galaxy S25 (60 launches, none
 failed) and `repeated` on the iPhone 17 (30 launches, one unusable). Their
 sections say so. Every other number is from 2026-11-30.
 
+The Android numbers below were measured on an uncompiled app, as `adb
+install` leaves it: its code ran in the interpreter. Since 2026-12-01 the
+script compiles the app's baseline profile first, as a Play Store install
+does, and TurboImage ships one
+([Compilation on Android](BENCHMARK_METHODOLOGY.md#compilation-on-android)).
+Only `remount` has been measured again that way (Galaxy S25, 2026-12-01,
+five runs, two rounds): TurboImage's 95th-percentile frame was 13-15 ms,
+against 19-20 ms uncompiled the same day, and its share of janky frames
+24-32% against 40-43%; expo-image's numbers did not move. The other Android
+presets have not been rerun, so their frame and timing numbers overstate
+what an installed app costs, for both libraries.
+
 Three libraries run in every case: `turbo`, `expo` (expo-image's defaults,
 which skip its memory cache) and `expoMem` (expo-image with
 `cachePolicy="memory-disk"`). A difference counts only when it passes the

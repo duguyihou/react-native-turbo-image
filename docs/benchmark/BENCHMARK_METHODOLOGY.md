@@ -185,12 +185,39 @@ after, memory and frame stats. The summary is written next to it as
 |---|---|
 | Device model, OS | recorded in every row (`device`); compare only rows from one device |
 | React Native, build | one Release build per platform, both libraries in it; Android R8 `assembleRelease`, `arm64-v8a` only; iOS Release for the simulator |
+| Bytecode compilation (Android) | the script compiles the APK's baseline profile after installing (`COMPILE`, default `speed-profile`), and records what the device reports in every row (`device.dexopt`); see [Compilation on Android](#compilation-on-android) |
 | Network, CDN | the local fixture server (see [Datasets](#datasets)) |
 | Image sizes, formats | fixed JPEG fixtures; the same URLs for both libraries |
 | Cache state | cold or warm, set by the script before each launch |
 | List | the same FlashList configuration, cell size and scroll script |
 | Duration | scenarios end on an event (all settled), with a 60 s cap that marks the run `timedOut` |
 | Thermal state, background load | not controlled; mitigated by interleaving. Close other apps, keep the screen on and the device off the charger if it throttles while charging |
+
+### Compilation on Android
+
+`adb install` leaves an app uncompiled: its dexopt state is `verify`, and
+its Java and Kotlin code runs in the interpreter until the JIT has seen a
+method often enough. No installed app is in that state for long, and a Play
+Store install never is: the store compiles the baseline profile packaged in
+the APK. So after installing, `bench-android.sh` has the profile installer
+write that profile and compiles it (`cmd package compile -m speed-profile`).
+
+`COMPILE=none` skips this, and `COMPILE=speed` compiles everything, the
+upper bound. Rows measured in different states do not compare; `device.dexopt`
+says which one a row is from. Results dated before 2026-12-01 were measured
+uncompiled.
+
+How much it matters, on a Galaxy S25 (2026-12-01, `remount`, the main-thread
+batch that mounts a screen of 21 images, three launches each, from Perfetto
+traces): TurboImage 9.6-11.0 ms uncompiled and 5.9-6.3 ms fully compiled,
+expo-image 5.7-6.2 ms and 3.4-3.8 ms.
+
+The two libraries do not arrive equally compiled, and that is part of what
+is being compared. TurboImage ships a baseline profile for its own code and
+for the Coil, coroutine and Okio methods its load path runs; expo-image
+ships none, so its code is still interpreted under `speed-profile`. React
+Native ships none either, so under `speed-profile` the framework's share of
+a mount is interpreted for both.
 
 ### Physical devices
 
