@@ -18,6 +18,8 @@ buildscript {
 }
 
 // Pinned versions (RFC rule 7); must match scripts/native-versions.env.
+// After changing Coil's, regenerate src/main/baseline-prof.txt, which lists
+// Coil's methods by name (scripts/baseline-profile-android.sh).
 def coilVersion = "3.6.3"
 // APNG4Android (penfeizhou/APNG4Android).
 def apng4AndroidVersion = "3.0.5"

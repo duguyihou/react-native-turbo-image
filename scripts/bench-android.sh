@@ -13,6 +13,10 @@
 #   PRESETS  presets from bench-common.sh (default: all)
 #   RUNS     iterations (default: 5)
 #   CACHES   cache states (default: "cold warm")
+#   COMPILE  how the app's bytecode is compiled before the runs:
+#            "speed-profile" (default) compiles the APK's baseline profile,
+#            as a Play Store install does; "speed" compiles everything;
+#            "none" leaves the app as `adb install` does, interpreted
 # Output: tmp/bench/android-<timestamp>.jsonl (one line per run), then
 # bench-summary.py's tables.
 
@@ -26,6 +30,7 @@ read -r -a libs <<< "${LIBS:-turbo expo expoMem}"
 presets="${PRESETS:-}"
 runs="${RUNS:-5}"
 caches="${CACHES:-cold warm}"
+compile="${COMPILE:-speed-profile}"
 timeout_s=120
 
 if [[ ! -f "${apk}" ]]; then
@@ -50,12 +55,47 @@ start_fixture_server
 "${adb}" uninstall "${package}" > /dev/null 2>&1 || true
 "${adb}" install "${apk}" > /dev/null
 
+# `adb install` leaves the app uncompiled (dexopt state `verify`): it runs in
+# the interpreter until the JIT warms up, which no installed app does. A
+# Play Store install compiles the baseline profile packaged in the APK, so
+# the default does the same: the profile installer writes the profile, then
+# `speed-profile` compiles what it lists. Measured on a Galaxy S25
+# (2026-12-01): a screen mount of 21 images took TurboImage about 10 ms
+# interpreted and 6 ms fully compiled, and expo-image 6 ms and 3.6 ms.
+case "${compile}" in
+  speed-profile)
+    installed="$("${adb}" shell am broadcast \
+      -a androidx.profileinstaller.action.INSTALL_PROFILE \
+      "${package}/androidx.profileinstaller.ProfileInstallReceiver" | tr -d '\r')"
+    # Result 1 is the installer's RESULT_INSTALL_SUCCESS.
+    if [[ "${installed}" != *"result=1"* ]]; then
+      echo "FAIL: the baseline profile was not installed: ${installed}" >&2
+      exit 1
+    fi
+    "${adb}" shell am force-stop "${package}"
+    "${adb}" shell cmd package compile -m speed-profile -f "${package}" > /dev/null
+    ;;
+  speed)
+    "${adb}" shell cmd package compile -m speed -f "${package}" > /dev/null
+    ;;
+  none) ;;
+  *)
+    echo "FAIL: COMPILE must be speed-profile, speed or none, not '${compile}'" >&2
+    exit 1
+    ;;
+esac
+# What the device reports, not what was asked for: `verify`, `speed-profile`
+# or `speed`. `pm clear` (a cold run) keeps the compiled code.
+dexopt_status="$("${adb}" shell dumpsys package "${package}" |
+  sed -n 's/.*\[status=\([a-z-]*\)\].*/\1/p' | head -n 1)"
+
 # What the results were measured on, recorded with every row.
-device_json="$(printf '{"model":"%s","android":"%s","sdk":"%s","emulator":%s}' \
+device_json="$(printf '{"model":"%s","android":"%s","sdk":"%s","emulator":%s,"dexopt":"%s"}' \
   "$("${adb}" shell getprop ro.product.model | tr -d '\r')" \
   "$("${adb}" shell getprop ro.build.version.release | tr -d '\r')" \
   "$("${adb}" shell getprop ro.build.version.sdk | tr -d '\r')" \
-  "$([[ "$("${adb}" shell getprop ro.kernel.qemu | tr -d '\r')" == "1" ]] && echo true || echo false)")"
+  "$([[ "$("${adb}" shell getprop ro.kernel.qemu | tr -d '\r')" == "1" ]] && echo true || echo false)" \
+  "${dexopt_status}")"
 
 out_dir="${v2_root}/tmp/bench"
 mkdir -p "${out_dir}"
