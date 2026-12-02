@@ -1,4 +1,4 @@
-# TurboImage 2.0 (in development)
+# TurboImage 2.0 (beta)
 
 New Architecture-only rewrite of `react-native-turbo-image`. The published
 package's README is [`packages/react-native-turbo-image/README.md`](packages/react-native-turbo-image/README.md).

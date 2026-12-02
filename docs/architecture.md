@@ -8,7 +8,7 @@ The short version. Start here; the detail is elsewhere:
 ## The parts
 
 ```
- JS   <TurboImage …props>                      TurboImage.prefetch / dispose / clear…
+ JS   <TurboImage …props>                      TurboImage.prefetch / dispose / getSize…
         │ Codegen view spec                       │ Codegen TurboModule spec
  ───────┼─────────────────────────────────────────┼──────────────────────────────
         ▼                                         ▼
@@ -30,11 +30,11 @@ The short version. Start here; the detail is elsewhere:
 
 | Part | Where | What it owns |
 |---|---|---|
-| JS component | `src/index.tsx` | 1.x prop compatibility, `require()` sources, header normalisation, `rounded` as a style, and the `indicator` spinner and its container. No loading logic. |
+| JS component | `src/index.tsx` | 1.x prop compatibility, `require()` sources, header normalisation, `rounded` as a style, the `indicator` spinner and its container, and `TurboImageBackground`. No loading logic. |
 | Codegen specs | `src/TurboImageViewNativeComponent.ts`, `src/NativeTurboImageModule.ts` | The contract between JS and the two native views and modules. |
 | Core | `cpp/` | Every decision that must be the same on both platforms. See below. |
 | Views | `ios/Fabric/TurboImageComponentView.mm`, `android/…/TurboImageView.kt` | Props in, events out, the image on screen. They carry out what the core decides. |
-| Cache module | `ios/Fabric/TurboImageModule.mm`, `android/…/TurboImageModule.kt` | `prefetch`, `dispose`, `clearMemoryCache`, `clearDiskCache`, through the same core resolution and the same loader as the views. |
+| Cache module | `ios/Fabric/TurboImageModule.mm`, `android/…/TurboImageModule.kt` | `prefetch`, `dispose`, `clearMemoryCache`, `clearDiskCache`, `configureCache`, `getSize`, `getCachePath`, through the same core resolution and the same loader as the views. |
 | Seams | `ios/LoaderAPI/include/`, `android/…/loader/ImageLoaderAdapter.kt` | The only contract between a view and an image loader. Internal: apps cannot replace the loader ([ADR 0014](adr/0014-the-loader-seam-is-internal.md)). |
 | Adapters | `ios/Nuke/`, `android/…/loader/Coil*.kt` | Translating a resolved request into Nuke or Coil calls. The only code that names either library. |
 
@@ -123,6 +123,9 @@ build when the core's side changes alone.
 |---|---|
 | Core decisions | GoogleTest (`bun run test:core`), on GCC, Clang, Apple Clang and the Android emulator. The lifecycle tests walk every order of events to a fixed depth. |
 | JS component | Jest (`bun run test`), with the native view and module mocked. |
+| Adapters | `bun run test:ios` (Nuke) and `bun run test:android` (Coil), through the seam with the real loader. |
+| Views | `bun run test:ios:view` and `bun run test:android`, with the real core and a fake loader. |
+| Fixed bugs | [`bug-properties.md`](bug-properties.md): the property or test that holds each one. |
 | Both platforms end to end | The smoke suite in `apps/example/App.tsx`: release builds, cold caches, a local fixture server (`scripts/smoke-ios.sh`, `scripts/smoke-android.sh`). |
 | Packaging | `scripts/check-pack.sh`, `scripts/test-packed-install.sh`. |
 

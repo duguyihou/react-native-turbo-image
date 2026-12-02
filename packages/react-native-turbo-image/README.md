@@ -67,6 +67,87 @@ await TurboImage.clearMemoryCache();
 await TurboImage.clearDiskCache();
 ```
 
+## Props
+
+`<TurboImage>` takes React Native's `View` props (`style`, `testID`,
+accessibility) and these. It takes no children; use `TurboImageBackground`.
+
+| Prop | Type | Default | |
+|---|---|---|---|
+| `source` | `{ uri, cacheKey?, headers? }` or `require()` | required | `http(s)` and `file://`; on Android also `content://` and `android.resource://`. `headers` are sent with the request and are not part of the cache key |
+| `placeholder` | `{ blurhash }`, `{ thumbhash }`, `{ uri }` or `require()` | | Shown until the image loads. One kind at a time. `thumbhash` is base64 |
+| `showPlaceholderOnFailure` | `boolean` | `false` | Keep the placeholder when the load fails |
+| `cachePolicy` | `'default'`, `'memoryOnly'`, `'noCache'`, `'cacheOnly'`, `'urlCache'` | `'default'` | See [Cache policies](#cache-policies) |
+| `resizeMode` | `'contain'`, `'cover'`, `'stretch'`, `'center'`, `'scale-down'` | `'contain'` | React Native's `<Image>` defaults to `'cover'` |
+| `contentPosition` | `'top'`, `'bottom right'`, … or `{ top: '20%' }` | centred | Where a `cover` crop is taken from, or where the other modes put the image. Percentages only, no point offsets |
+| `recyclingKey` | `string` | | Set it to the row's id in a list that reuses views. When it changes with `source`, the view clears before the new load, not after |
+| `fadeDuration` | `number` (ms) | `300` | Cross-fade to the loaded image. Skipped on memory-cache hits; `0` turns it off |
+| `allowDownscaling` | `boolean` | `true` | Decode no larger than the view. Set `false` for an image zoomed by `transform` |
+| `resize` | `number` (points) | | Target width. Aspect kept, never upscaled |
+| `blur` | `number` | | Gaussian sigma in pixels of the image |
+| `monochrome` | colour | | Maps luminance onto the colour; `'white'` is greyscale |
+| `tint` | colour | | Fills the opaque area with the colour |
+| `paused` | `boolean` | `false` | Holds a GIF, APNG or animated WebP on its current frame |
+| `enableLiveTextInteraction` | `boolean` | `false` | iOS only |
+| `allowHardware` | `boolean` | `true` | Android only. `false` gives a software bitmap, for code that reads pixels |
+
+Processors run in the order `resize`, `blur`, `monochrome`, `tint`. An
+animated image with a processor becomes a still.
+
+`rounded`, `indicator`, `format`, `isProgressiveImageRenderingEnabled` and
+`placeholder.memoryCacheKey` are 1.x props, deprecated and removed in 3.0.
+The [migration guide](https://github.com/duguyihou/react-native-turbo-image/blob/main/docs/migration-guide.md#deprecated-props)
+has their replacements.
+
+### Cache policies
+
+| `cachePolicy` | Memory | Disk | Network |
+|---|---|---|---|
+| `'default'` | read and write | read and write | yes |
+| `'memoryOnly'` | read and write | no | yes |
+| `'noCache'` | no | no | yes |
+| `'cacheOnly'` | read | read | no |
+| `'urlCache'` | read and write | the HTTP cache, obeying `Cache-Control` | yes |
+
+Every policy but `'urlCache'` ignores HTTP freshness headers: a cached image
+is served until it is evicted or disposed. The `'urlCache'` store is separate,
+so `'cacheOnly'` does not see what `'urlCache'` stored.
+
+### Events
+
+Each handler receives `event.nativeEvent`. Per load:
+`onStart`, then `onProgress` any number of times, then `onSuccess` or
+`onFailure`, then `onCompletion`.
+
+| Event | `nativeEvent` | |
+|---|---|---|
+| `onStart` | `{ state: 'running' }` | Not sent for a request rejected as `invalidRequest` |
+| `onProgress` | `{ completed, total }` | Bytes. `total` is `-1` without `Content-Length`. About one event per percent |
+| `onSuccess` | `{ width, height, source, cacheType, animated }` | The decoded size in pixels. `cacheType` is `'memory'`, `'disk'` or `'none'` |
+| `onFailure` | `{ code, error }` | `code` is `'invalidRequest'`, `'notCached'`, `'network'`, `'http'`, `'decode'` or `'unknown'`. Branch on `code`; `error` is diagnostic text |
+| `onCompletion` | `{ state }` | `'completed'`, or `'cancelled'` when a newer load replaced this one. One per `onStart` |
+
+After a `'network'` failure the view retries once when the app returns to
+the foreground, as a new load with its own events.
+
+### Static methods
+
+| Method | Returns | |
+|---|---|---|
+| `TurboImage.prefetch(sources, { cachePolicy }?)` | `Promise<boolean>` | Downloads to the disk cache without decoding. `true` only if every source loaded |
+| `TurboImage.getSize(source, cachePolicy?)` | `Promise<{ width, height }>` | The image's own size in pixels, read from the file header. Caches the image |
+| `TurboImage.getCachePath(source)` | `Promise<string \| null>` | The cached file's path, or `null`. Never downloads |
+| `TurboImage.dispose(sources)` | `Promise<void>` | Evicts the sources from memory and disk |
+| `TurboImage.clearMemoryCache()` | `Promise<void>` | |
+| `TurboImage.clearDiskCache()` | `Promise<void>` | |
+| `TurboImage.configureCache({ maxDiskSize?, maxMemoryCost? })` | `boolean` | Sizes in bytes. Call once at startup, before any image; returns `false` if the caches already exist |
+
+### TurboImageBackground
+
+Takes every `<TurboImage>` prop, with these differences: `style` and `ref`
+go to the container, which sets the size; `imageStyle` and `imageRef` go to
+the image, which fills it.
+
 ## Documentation
 
 - [Architecture](https://github.com/duguyihou/react-native-turbo-image/blob/main/docs/architecture.md)
