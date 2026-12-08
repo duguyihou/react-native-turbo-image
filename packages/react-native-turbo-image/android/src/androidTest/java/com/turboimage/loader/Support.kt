@@ -108,6 +108,9 @@ internal abstract class AdapterTest {
   /** One of the server's fixed fixtures, under a cache key of its own. */
   protected fun fixture(path: String) = "$BASE/$path?test=${UUID.randomUUID()}"
 
+  /** An animated `gif`, `png` (APNG) or `webp` under a path of its own, so its requests count alone. */
+  protected fun animation(format: String) = "$BASE/anim/${UUID.randomUUID()}.$format"
+
   /** [uri] as the core resolves it for a view; fails if the core rejects it. */
   protected fun resolve(
     uri: String,

@@ -197,6 +197,34 @@ internal class CacheTest : AdapterTest() {
     assertFalse(isCached(uri))
   }
 
+  // MARK: Animated images in memory
+
+  /**
+   * The memory tier holds animated images too, as on iOS, so `memoryOnly`
+   * does not download one again for every view.
+   */
+  @Test
+  fun memoryOnlyKeepsAnAnimatedImageInMemory() {
+    for (format in listOf("gif", "png", "webp")) {
+      val uri = animation(format)
+      load(resolve(uri, CachePolicy.MEMORY_ONLY))
+
+      val again = load(resolve(uri, CachePolicy.MEMORY_ONLY))
+      assertTrue(format, again.succeeded && again.animated)
+      assertEquals(format, CacheType.MEMORY, again.cacheType)
+      assertEquals("$format: a memory hit", 1, requestsReceived(uri))
+    }
+  }
+
+  @Test
+  fun aMemoryOnlyPrefetchKeepsAnAnimatedImage() {
+    val uri = animation("gif")
+    assertTrue(prefetch(resolve(uri, CachePolicy.MEMORY_ONLY)))
+
+    assertTrue(load(resolve(uri, CachePolicy.MEMORY_ONLY)).animated)
+    assertEquals(1, requestsReceived(uri))
+  }
+
   // MARK: Original-size entries
 
   /** An SVG under `center` must hit memory, not be redrawn from disk each load. */

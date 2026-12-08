@@ -14,6 +14,7 @@ Routes (<name> is free, so each scenario gets its own URL and cache entry):
   /slow/large/<name>.jpg         and a load still running when JS reacts)
   /text.png /logo.svg          Live Text image; SVG
   /anim.gif /anim.png /anim.webp   animated GIF, APNG, WebP
+  /anim/<name>.gif|.png|.webp  the same three under a free name
   /anim-large.gif              1500x1000 animated GIF (two frames)
   /anim-large.png              1000x1000 APNG (ten flat frames, ~160 MB decoded)
   /accept/png                  200 only if `Accept` allows image/png, else 406
@@ -131,6 +132,11 @@ class Handler(BaseHTTPRequestHandler):
 
         if path in EXACT:
             return self.reply(200, *EXACT[path])
+        if path.startswith("/anim/"):
+            # Counted under its own path, unlike the shared /anim.gif.
+            fixed = "/anim" + path[path.rfind(".") :]
+            if fixed in EXACT:
+                return self.reply(200, *EXACT[fixed])
         if path.startswith("/not-an-image/"):
             return self.reply(200, NOT_AN_IMAGE, "text/html; charset=utf-8")
         if path == "/accept/png":
