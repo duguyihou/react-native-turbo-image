@@ -294,13 +294,14 @@ internal class CoilImageLoaderAdapter(context: Context, cacheSizes: CacheSizes =
   }
 
   override fun memoryCachedDrawable(cacheKey: String, allowHardware: Boolean, resources: Resources): Drawable? {
-    // Unprocessed only: a blurred variant must not be another view's placeholder.
+    // Unprocessed only: a blurred variant must not be another view's
+    // placeholder. Nor an animated image's bytes, which are not decoded.
     val memoryCache = imageLoader.memoryCache ?: return null
     // Fast path for view-sized entries; the key scan is the fallback for
     // original-size ones.
     val image =
       memoryCache[MemoryCache.Key(cacheKey)]?.image
-        ?: memoryKeysFor(cacheKey).firstOrNull { TRANSFORMATIONS_EXTRA !in it.extras }?.let { memoryCache[it]?.image }
+        ?: memoryKeysFor(cacheKey).firstOrNull { TRANSFORMATIONS_EXTRA !in it.extras && ENCODED_EXTRA !in it.extras }?.let { memoryCache[it]?.image }
         ?: return null
     // Coil's rule for a load, which this lookup bypasses: a view that must
     // draw in software cannot take a hardware bitmap, so it is a miss.
