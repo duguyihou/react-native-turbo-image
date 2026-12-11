@@ -1,17 +1,58 @@
 # Contributing
 
-Contributions are always welcome, no matter how large or small!
+Read the [code of conduct](CODE_OF_CONDUCT.md) before you contribute.
 
-We want this community to be friendly and respectful to each other. Please follow it in all your interactions with the project. Before contributing, please read the [code of conduct](./CODE_OF_CONDUCT.md).
+## Choose a branch
 
-## Which version
+- **2.0** is on `main`. It uses Bun to install and run scripts, and oxlint
+  and oxfmt to lint and format. GoogleTest tests the C++ core, and
+  `.github/workflows/v2-ci.yml` runs CI. The rules that every change follows
+  are in [`docs/architecture.md`](docs/architecture.md).
+- **1.x** fixes go to the
+  [`1.x`](https://github.com/duguyihou/react-native-turbo-image/tree/1.x)
+  branch. Its own `CONTRIBUTING.md` covers its Yarn setup and release.
 
-- **2.0** is on `main`. Its toolchain is Bun, oxlint and oxfmt, a C++ core tested with GoogleTest, and the CI workflow `.github/workflows/v2-ci.yml`. Setup, commands and releases are in the [README](./README.md); the rules every change follows are in [`docs/architecture.md`](./docs/architecture.md).
-- **1.x** fixes go to the [`1.x`](https://github.com/duguyihou/react-native-turbo-image/tree/1.x) branch, whose own CONTRIBUTING.md covers its Yarn setup and release.
+## Set up the repository
+
+```sh
+bun install                         # hoisted node_modules (see bunfig.toml)
+bun run check:versions              # manifests agree with scripts/native-versions.env
+```
+
+## Run the tests
+
+```sh
+bun run test                        # JS unit tests (Jest)
+bun run test:core                   # C++ core (GoogleTest)
+bun run test:ios                    # Nuke adapter tests on an iPhone simulator
+bun run test:ios:view               # iOS view tests, hosted by the example app (after its pod install)
+bun run test:android                # Coil adapter and Android view tests on a connected device or emulator
+```
+
+## Run the example app
+
+```sh
+# iOS (CocoaPods)
+bun run vendor:nuke                 # builds TINuke.xcframework and TINukeUI.xcframework from the pinned Nuke tag
+(cd apps/example/ios && pod install)
+bun run example:ios
+
+# Android
+bun run example:android                              # debug
+(cd apps/example && bun run build:android:release)   # R8 release build
+```
+
+To run the app, start Metro with `cd apps/example && npx react-native start`.
+Then launch the app from Xcode or Android Studio, or with
+`npx react-native run-ios` or `npx react-native run-android`.
+
+If you change the Codegen spec (`src/TurboImageViewNativeComponent.ts`), run
+`pod install` again. iOS Codegen runs during `pod install`, not during the
+Xcode build.
 
 ## Before you commit
 
-There are no git hooks on `main` yet, so run the checks yourself:
+The repository has no git hooks, so run these checks yourself:
 
 ```sh
 bun run lint
@@ -21,27 +62,31 @@ bun run typecheck
 bun run test
 ```
 
-Native changes also need the matching native tests (`bun run test:core`, `test:ios`, `test:ios:view`, `test:android`); see the README.
+If you change native code, also run the matching native tests from
+[Run the tests](#run-the-tests).
 
-### Commit message convention
+## Write commit messages
 
-We follow the [conventional commits specification](https://www.conventionalcommits.org/en) for our commit messages:
+Commit messages follow
+[Conventional Commits](https://www.conventionalcommits.org/en). Use one of
+these types:
 
-- `fix`: bug fixes, e.g. fix crash due to deprecated method.
-- `feat`: new features, e.g. add new method to the module.
-- `refactor`: code refactor, e.g. migrate from class components to hooks.
-- `docs`: changes into documentation, e.g. add usage example for the module.
-- `test`: adding or updating tests, e.g. add integration tests using detox.
-- `chore`: tooling changes, e.g. change CI config.
+- `fix`: a bug fix
+- `feat`: a new feature
+- `refactor`: a change to code structure that keeps behavior the same
+- `docs`: a documentation change
+- `test`: a new or changed test
+- `chore`: a tooling or CI change
 
-### Sending a pull request
+## Open a pull request
 
-> **Working on your first pull request?** You can learn how from this _free_ series: [How to Contribute to an Open Source Project on GitHub](https://app.egghead.io/playlists/how-to-contribute-to-an-open-source-project-on-github).
+- Keep each pull request to one change.
+- Make sure the linters and tests pass.
+- Update the documentation that the change affects.
+- Before you change the API or the implementation, open an issue to discuss
+  it with the maintainers.
 
-When you're sending a pull request:
+## Release
 
-- Prefer small pull requests focused on one change.
-- Verify that linters and tests are passing.
-- Review the documentation to make sure it looks good.
-- Follow the pull request template when opening a pull request.
-- For pull requests that change the API or implementation, discuss with maintainers first by opening an issue.
+Maintainers publish releases. The steps are in
+[`docs/releasing.md`](docs/releasing.md).
