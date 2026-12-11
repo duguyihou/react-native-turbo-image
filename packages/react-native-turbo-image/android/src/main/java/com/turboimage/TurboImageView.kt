@@ -9,6 +9,7 @@ import android.graphics.drawable.Drawable
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.util.Size
 import android.widget.ImageView
 import androidx.appcompat.widget.AppCompatImageView
 import com.facebook.react.bridge.Arguments
@@ -495,8 +496,6 @@ class TurboImageView internal constructor(
 
   private fun startLoad(request: ResolvedRequest, token: Long) {
     emitStart()
-    // The decode size if already laid out; otherwise the adapter waits for layout.
-    val sizeAtStart = contentWidth() to contentHeight()
     // A load started in the background (the app runs briefly after a pause)
     // has not yet survived the trip it started in, so it counts as starting
     // before it: a failure after the return then retries at once.
@@ -520,13 +519,19 @@ class TurboImageView internal constructor(
             emitProgress(completed, total)
           }
 
-          override fun onSuccess(width: Int, height: Int, animated: Boolean, cacheType: CacheType) = perform(
+          override fun onSuccess(
+            width: Int,
+            height: Int,
+            animated: Boolean,
+            cacheType: CacheType,
+            decodedFor: Size?,
+          ) = perform(
             lifecycle.loadSucceeded(token),
             object : StepEffects() {
               override fun deliverSuccess() {
                 cancelPlaceholderLoad()
                 deliverSuccess(width, height, request.url, cacheType, animated)
-                remember(request, width, height, animated, sizeAtStart)
+                remember(request, width, height, animated, decodedFor)
               }
             },
           )
@@ -553,30 +558,33 @@ class TurboImageView internal constructor(
   private fun contentWidth() = width - paddingLeft - paddingRight
   private fun contentHeight() = height - paddingTop - paddingBottom
 
-  /** Records a view-sized image, then checks whether the view already outgrew it. */
+  /**
+   * Records a view-sized image, then checks whether the view already outgrew
+   * it. [decodedFor] is the size the adapter bounded the decode by, which the
+   * view may have left since (as iOS keeps the request's `decodeSize`).
+   */
   private fun remember(
     request: ResolvedRequest,
     width: Int,
     height: Int,
     animated: Boolean,
-    sizeAtStart: Pair<Int, Int>,
+    decodedFor: Size?,
   ) {
     val decode = request.decode as? ResolvedRequest.DecodeSize.View
     // Never upgrade an animation: the reload would restart it (as on iOS).
-    if (decode == null || animated) {
+    // Nor a decode the view did not bound (an empty view gets the original).
+    if (decode == null || animated || decodedFor == null) {
       upgradable = null
       return
     }
-    val (startWidth, startHeight) = sizeAtStart
-    val laidOut = startWidth > 0 && startHeight > 0
     upgradable =
       Upgradable(
         request,
         decode.fill,
         width,
         height,
-        loadedForWidth = if (laidOut) startWidth else contentWidth(),
-        loadedForHeight = if (laidOut) startHeight else contentHeight(),
+        loadedForWidth = decodedFor.width,
+        loadedForHeight = decodedFor.height,
       )
     // The view may have grown while the load ran.
     upgradeIfOutgrown()
@@ -613,10 +621,18 @@ class TurboImageView internal constructor(
         object : ImageLoaderAdapter.Listener {
           override fun onProgress(completed: Long, total: Long) = Unit
 
-          override fun onSuccess(width: Int, height: Int, animated: Boolean, cacheType: CacheType) {
+          override fun onSuccess(
+            width: Int,
+            height: Int,
+            animated: Boolean,
+            cacheType: CacheType,
+            decodedFor: Size?,
+          ) {
             // Coil has painted it; false only if already cancelled.
             if (!lifecycle.upgradeSucceeded(token)) return
             handle = null
+            // An upgrade starts only once laid out, so the adapter sized
+            // the decode at once: `decodedFor` is `now`.
             upgradable =
               shown.copy(
                 request = upgradeRequest,

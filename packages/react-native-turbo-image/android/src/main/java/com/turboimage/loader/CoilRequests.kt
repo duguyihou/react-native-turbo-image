@@ -250,10 +250,20 @@ private class CoreProcessingTransformation(private val processorKey: String) : T
  * view gets the original, as on iOS.
  */
 private class LaidOutSizeResolver(private val view: View) : SizeResolver {
+  /**
+   * The size [size] last answered; null before it has, or when it gave the
+   * original. Main thread. The view may have resized by the time the load
+   * ends, so this, not its size then, is what the decode was bounded by.
+   */
+  var resolved: Size? = null
+    private set
+
   // On the main thread: the vector decoder asks from Coil's decode thread,
   // and the view's size and layout listeners are main-thread state.
   // `immediate` keeps a call already on main (the load's start) synchronous.
-  override suspend fun size(): Size = withContext(Dispatchers.Main.immediate) { sizeOnMain() }
+  override suspend fun size(): Size = withContext(Dispatchers.Main.immediate) {
+    sizeOnMain().also { resolved = it.takeIf { size -> size != Size.ORIGINAL } }
+  }
 
   private suspend fun sizeOnMain(): Size {
     if (view.isLaidOut) return currentSize()
@@ -294,6 +304,16 @@ private class LaidOutSizeResolver(private val view: View) : SizeResolver {
     val height = view.height - view.paddingTop - view.paddingBottom
     return if (width > 0 && height > 0) Size(width, height) else Size.ORIGINAL
   }
+}
+
+/**
+ * The view size, in pixels, that [this] finished request's decode was
+ * bounded by; null if it was not bounded by the view's size. Main thread.
+ */
+internal fun ImageRequest.laidOutDecodeSize(): android.util.Size? = (sizeResolver as? LaidOutSizeResolver)?.resolved?.let { size ->
+  val width = size.width as? Dimension.Pixels ?: return null
+  val height = size.height as? Dimension.Pixels ?: return null
+  android.util.Size(width.px, height.px)
 }
 
 /** Where to draw a vector image, when that is not the request's own size. */
