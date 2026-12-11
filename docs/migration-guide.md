@@ -12,7 +12,7 @@ For app developers. The reasons behind each change are in the [RFC](rfc/0001-tur
 | React Native | not pinned | **0.89 or newer** |
 | iOS | 13.0 | **16.0**, built with **Xcode 27 or newer** |
 | Android | the app's `minSdk` | `minSdk` **24**, **Kotlin 2.3 or newer** |
-| tvOS (experimental) | listed in the podspec | **16.0**, with [react-native-tvos](https://github.com/react-native-tvos/react-native-tvos) 0.88 or newer |
+| tvOS | listed in the podspec | **not supported**: stay on 1.x |
 
 Stay on 1.x until your app is on the New Architecture. An app below a floor fails at `pod install` or Gradle configuration with a message that names the requirement.
 
@@ -24,16 +24,6 @@ Stay on 1.x until your app is on the New Architecture. An app below a floor fail
 - platform :ios, min_ios_version_supported
 + platform :ios, '16.0'
 ```
-
-**tvOS** is experimental: it compiles in CI and has run on the simulator in a fresh react-native-tvos 0.88 app, not yet on a device (see the compatibility matrix). It is the iOS implementation, but `enableLiveTextInteraction` does nothing, as tvOS has no Live Text. An Apple TV app may need two fixes, neither specific to TurboImage:
-
-- **Installed with npm:** react-native-tvos 0.88's `@react-native-tvos/virtualized-lists` makes npm install upstream React Native beside the fork, which breaks native components (`View config getter callback for component ... must be a function`). Check with `npm ls react-native`; fix it with an override in `package.json`:
-
-  ```json
-  "overrides": { "react-native": "npm:react-native-tvos@0.88.1-0" }
-  ```
-
-- **Built with Xcode 27:** the app must adopt the UIScene lifecycle, or UIKit stops it at launch. React Native 0.88's iOS template has a `SceneDelegate`; react-native-tvos's (0.83) does not yet.
 
 ## 2. Install
 

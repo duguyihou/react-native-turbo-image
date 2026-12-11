@@ -12,7 +12,6 @@ Performant image component for React Native, backed by
 
 - React Native 0.89 or newer, New Architecture only
 - iOS 16.0 or newer, built with Xcode 27 or newer. React Native's template targets 15.1: raise `platform :ios` in the `Podfile` and the app's deployment target
-- tvOS 16.0 or newer, with react-native-tvos 0.88 or newer: **experimental**, built in CI but never run on a device (Live Text is iOS only)
 - Android `minSdk` 24, Kotlin 2.3 or newer. React Native's template ships 2.2 and declares the Kotlin Gradle plugin without a version: in `android/build.gradle`, raise `kotlinVersion` and also add `:$kotlinVersion` to the plugin's `classpath`, or the compiler stays at 2.2 ([diff](https://github.com/duguyihou/react-native-turbo-image/blob/main/docs/migration-guide.md#1-check-the-requirements))
 
 ## Installation

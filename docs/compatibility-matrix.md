@@ -12,9 +12,8 @@ Legend: ✅ verified by building (and running, where noted) · 🟡 builds, need
 | Component | Pinned | Requires |
 |---|---|---|
 | React Native | 0.89.0 (the oldest supported; 0.88 was dropped before 2.0.0) | Node ≥ 22.11, New Architecture |
-| Nuke (SwiftPM) | 14.0.0, the vendored `TINuke` xcframeworks as binary targets (since 2026-11-29) | iOS 16, tvOS 16, Swift tools 6.4 (Xcode 27) |
-| Nuke (CocoaPods) | 14.0.0, vendored as `TINuke.xcframework` and `TINukeUI.xcframework` | Same tag, built by `build-nuke-xcframework.sh`; iOS and tvOS slices |
-| react-native-tvos (tvOS) | 0.88.1-0 | tvOS 16.0; app from `@react-native-tvos/template-tv` 0.83.0-0, the newest published, with React Native 0.88's scene delegate and an npm `overrides` entry (see the migration guide) |
+| Nuke (SwiftPM) | 14.0.0, the vendored `TINuke` xcframeworks as binary targets (since 2026-11-29) | iOS 16, Swift tools 6.4 (Xcode 27) |
+| Nuke (CocoaPods) | 14.0.0, vendored as `TINuke.xcframework` and `TINukeUI.xcframework` | Same tag, built by `build-nuke-xcframework.sh`; iOS slices |
 | Coil | 3.6.3 (`coil-core`, `coil-network-okhttp`, `coil-network-cache-control`, `coil-gif`, `coil-svg`) | **Kotlin ≥ 2.3** in the app (built with 2.4.10) |
 | Kotlin (app) | 2.4.21 | — |
 | AGP | 9.2.1 (from RN) | Gradle 9.4.1, JDK 17 |
@@ -27,9 +26,8 @@ Legend: ✅ verified by building (and running, where noted) · 🟡 builds, need
 | Xcode | 27.2 (local) | Swift tools ≥ 6.4 for Package.swift (Nuke 14) |
 | blurhash / thumbhash (npm, devDependencies) | 2.0.5 / 0.1.1 | Reference implementations for the C++ goldens only |
 
-tvOS is experimental: `test-packed-install.sh tvos` loads an image in a
-Release app on the Apple TV 4K simulator, and the library builds for the
-tvOS device SDK. It has never run on a device. Android TV has not been tried.
+tvOS is not supported in 2.0 (dropped with React Native 0.88: react-native-tvos had
+no stable 0.89). Android TV has not been tried.
 
 ## Cross-version matrix
 
@@ -45,7 +43,7 @@ RN 0.89 app-side changes, none of them in TurboImage itself:
 - `DefaultReactActivityDelegate(activity, name, fabricEnabled)` is removed. The example uses the two-argument form, which also works on 0.88.
 - **Open:** the 0.89 template sets `RCTUseAssetCatalog` in `Info.plist`, so a Release build compiles `require()` images into `RNAssets.bundle` instead of copying them as files. TurboImage on iOS loads the file path and fails (`requireAsset` smoke scenario, reported as `network`). Apps upgraded from 0.88 don't have the key; new 0.89 apps do. The example leaves it out until the loader resolves catalog assets.
 - Upgrading an existing app: `pod install` keeps `React-Core-prebuilt` at the old version that `Podfile.lock` records, and the build fails on a missing `React/RCTArrayBuffer.h`. Run `pod update React-Core-prebuilt` once.
-- The library's `react-native` peer range is `*`, so a pre-release raises no peer warning. A range such as `>=0.88.0` excludes every pre-release, and every react-native-tvos version is one (`0.88.1-0`), so `npm install` would fail for Apple TV apps.
+- The library's `react-native` peer range is `*`, so a pre-release raises no peer warning. A range such as `>=0.89.0` excludes every pre-release, so `npm install` would fail on a React Native release candidate.
 
 Reproduce with `scripts/eval-rn-version.sh <version>`. The 0.88 columns are history: 0.88 was supported until 2.0.0-beta.3.
 

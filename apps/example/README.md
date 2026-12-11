@@ -222,7 +222,7 @@ These are differences in TurboImage itself:
 - **Cookies**: iOS sends the cookies `fetch` stored in `HTTPCookieStorage`.
   Android sends none. Use `source.headers` or signed URLs behind a login.
 - **`allowHardware`** is Android-only. **`enableLiveTextInteraction`** is
-  iOS-only (not tvOS).
+  iOS-only.
 - **`urlCache`** on iOS keeps its own 150 MB store and never stores responses
   over 7.5 MB.
 - **Animated images on iOS** show their first frame only while Reduce Motion

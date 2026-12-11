@@ -62,8 +62,6 @@ rename 1 's/\bNuke\.makeThumbnail\(/TINuke.makeThumbnail(/g' "${work_dir}/src/So
 destinations=(
   "generic/platform=iOS"
   "generic/platform=iOS Simulator"
-  "generic/platform=tvOS"
-  "generic/platform=tvOS Simulator"
 )
 # The NukeUI scheme builds Nuke too, and SKIP_INSTALL=NO installs both
 # into each archive.

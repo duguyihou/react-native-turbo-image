@@ -6,8 +6,8 @@ package = JSON.parse(File.read(File.join(__dir__, "package.json")))
 # android/build.gradle.
 minimum_react_native = "0.89"
 
-# Checked here because the peer range must be `*`: react-native-tvos
-# versions are pre-releases no `>=0.88.0` range accepts.
+# Checked here because the peer range must be `*`: a range such as
+# `>=0.89.0` rejects every React Native release candidate.
 react_native_manifest = nil
 dir = __dir__
 loop do
@@ -47,7 +47,7 @@ Pod::Spec.new do |s|
   s.license      = package["license"]
   s.authors      = package["author"]
   # Nuke 14's floor. Must match Package.swift.
-  s.platforms    = { :ios => "16.0", :tvos => "16.0" }
+  s.platforms    = { :ios => "16.0" }
   s.source       = { :git => "https://github.com/duguyihou/react-native-turbo-image.git", :tag => "v#{s.version}" }
   s.swift_version = "6.0"
 
@@ -60,9 +60,8 @@ Pod::Spec.new do |s|
     "ios/Fabric/**/*.{h,mm}",
   ]
   # Network: the path monitor that retries a load failed offline.
-  s.frameworks = "Network"
-  # Live Text; tvOS has no VisionKit.
-  s.ios.frameworks = "VisionKit"
+  # VisionKit: Live Text.
+  s.frameworks = ["Network", "VisionKit"]
   s.public_header_files = "ios/LoaderAPI/include/*.h"
   s.private_header_files = ["cpp/include/**/*.h", "ios/Fabric/**/*.h"]
 

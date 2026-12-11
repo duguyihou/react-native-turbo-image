@@ -121,7 +121,7 @@ export interface NativeProps extends ViewProps {
   // Android only. False uses a software bitmap, needed only to read pixels
   // or draw to a software canvas.
   allowHardware?: CodegenTypes.WithDefault<boolean, true>;
-  // iOS only (not tvOS): VisionKit Live Text on the loaded image.
+  // iOS only: VisionKit Live Text on the loaded image.
   enableLiveTextInteraction?: CodegenTypes.WithDefault<boolean, false>;
   // Holds an animated image (GIF, APNG, animated WebP) on its current frame;
   // false resumes it. Stills ignore it. iOS also holds every animation still
