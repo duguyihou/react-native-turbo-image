@@ -439,6 +439,10 @@ function TurboImageComponent({
       // A new object each render is fine: native compares by value.
       source={toNativeSource(source)}
       placeholder={toNativePlaceholder(placeholder)}
+      // iOS Smart Invert leaves images alone by default, as Apple advises for
+      // photos; `false` lets an icon invert with the rest of the screen.
+      // React Native's prop defaults to false, which cannot say "unset".
+      accessibilityIgnoresInvertColors={props.accessibilityIgnoresInvertColors ?? true}
       {...toContentPosition(contentPosition)}
       style={needsContainer ? StyleSheet.absoluteFill : imageStyle}
       cachePolicy={resolveCachePolicy(cachePolicy)}
