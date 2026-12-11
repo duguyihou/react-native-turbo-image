@@ -9,27 +9,14 @@ For app developers. The reasons behind each change are in the [RFC](rfc/0001-tur
 | | 1.x | 2.0 |
 |---|---|---|
 | Architecture | Old or New | **New Architecture only** |
-| React Native | not pinned | **0.88 or newer** |
+| React Native | not pinned | **0.89 or newer** |
 | iOS | 13.0 | **16.0**, built with **Xcode 27 or newer** |
 | Android | the app's `minSdk` | `minSdk` **24**, **Kotlin 2.3 or newer** |
 | tvOS (experimental) | listed in the podspec | **16.0**, with [react-native-tvos](https://github.com/react-native-tvos/react-native-tvos) 0.88 or newer |
 
 Stay on 1.x until your app is on the New Architecture. An app below a floor fails at `pod install` or Gradle configuration with a message that names the requirement.
 
-**Kotlin.** React Native 0.88's template ships 2.2 and declares the Kotlin Gradle plugin without a version, so change both lines in `android/build.gradle`. Setting `kotlinVersion` alone leaves the compiler at 2.2.
-
-```diff
-  buildscript {
-    ext {
--     kotlinVersion = "2.2.0"
-+     kotlinVersion = "2.4.21"
-    }
-    dependencies {
--     classpath("org.jetbrains.kotlin:kotlin-gradle-plugin")
-+     classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlinVersion")
-    }
-  }
-```
+**Kotlin.** React Native 0.89's template uses Kotlin 2.3.21, which is new enough: nothing to change. An app that pins an older `kotlinVersion` needs 2.3 or newer, and the library's Gradle check says so.
 
 **iOS.** The template targets 15.1. Raise it in the `Podfile` and in the app target's **Minimum Deployments** in Xcode (`IPHONEOS_DEPLOYMENT_TARGET`):
 
@@ -306,7 +293,7 @@ On iOS, 2.0 renders SVG as 1.x did, through Apple's private CoreSVG framework, l
 
 ## 6. Checklist
 
-- [ ] New Architecture, React Native 0.88+, Kotlin 2.3+, iOS 16.0+ (in the `Podfile` and Xcode)
+- [ ] New Architecture, React Native 0.89+, Kotlin 2.3+, iOS 16.0+ (in the `Podfile` and Xcode)
 - [ ] No `Podfile` or script names the `react-native-turbo-image` pod
 - [ ] `cachePolicy="dataCache"` replaced with `"default"`
 - [ ] Images relying on `Cache-Control` with no `cachePolicy`, and their `prefetch` calls, set `cachePolicy="urlCache"`
