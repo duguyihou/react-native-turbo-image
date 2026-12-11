@@ -54,6 +54,22 @@ internal class LoadingTest : AdapterTest() {
     val outcome = loadInto(view, resolve(photo()))
 
     assertEquals(150 to 100, outcome.width to outcome.height)
+    assertEquals("the bound is reported", 150 to 100, outcome.decodedFor)
+  }
+
+  /**
+   * A view not laid out when its load starts is decoded for its first
+   * layout. The view cannot tell that size at success, when it may have
+   * resized again, so the adapter reports it.
+   */
+  @Test
+  fun aViewLaidOutAfterItsLoadStartedReportsItsFirstLayoutAsTheBound() {
+    val view = detachedView()
+    val pending = start(view, resolve(photo()))
+    attach(view, width = 300, height = 100)
+
+    assertTrue(pending.await())
+    assertEquals(300 to 100, pending.outcome().decodedFor)
   }
 
   @Test
@@ -216,6 +232,7 @@ internal class LoadingTest : AdapterTest() {
     val outcome = load(resolve(photo(), allowDownscaling = false))
 
     assertEquals(PHOTO_WIDTH to PHOTO_HEIGHT, outcome.width to outcome.height)
+    assertNull("not bounded by the view", outcome.decodedFor)
   }
 
   @Test
