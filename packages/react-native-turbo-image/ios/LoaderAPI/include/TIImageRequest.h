@@ -5,6 +5,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// Returns the processed image, or nil. Pure and thread-safe; called off the
 /// main thread.
 typedef UIImage *_Nullable (^TIImageProcessor)(UIImage *image);
+/// Returns an image the app bundles, or nil if it has none by that name.
+/// Thread-safe; called off the main thread.
+typedef UIImage *_Nullable (^TIBundledImageProvider)(void);
 
 /// A request already resolved by the C++ core. Adapters map fields as-is and
 /// never re-derive keys or policies (RFC rule 2): a memory key may add
@@ -45,6 +48,12 @@ typedef UIImage *_Nullable (^TIImageProcessor)(UIImage *image);
 @property(nonatomic, readonly) BOOL vectorDecodeFill;
 /// Pixels per point of the screen the image is for.
 @property(nonatomic, readonly) CGFloat displayScale;
+/// Set when the image is compiled into the app rather than at `url`: a
+/// `require()` image in RN's asset catalog (`RCTUseAssetCatalog`), where
+/// `url` names a file that does not exist. Adapters take the image from it
+/// and do not read `url`; there is nothing to decode, so `decodeSize` does
+/// not apply, while `processor` still runs. nil: load `url`.
+@property(nonatomic, readonly, copy, nullable) TIBundledImageProvider bundledImage;
 
 - (instancetype)initWithURL:(NSURL *)url
                    cacheKey:(NSString *)cacheKey
@@ -61,7 +70,8 @@ typedef UIImage *_Nullable (^TIImageProcessor)(UIImage *image);
                  decodeFill:(BOOL)decodeFill
            vectorDecodeSize:(CGSize)vectorDecodeSize
            vectorDecodeFill:(BOOL)vectorDecodeFill
-               displayScale:(CGFloat)displayScale NS_DESIGNATED_INITIALIZER;
+               displayScale:(CGFloat)displayScale
+               bundledImage:(nullable TIBundledImageProvider)bundledImage NS_DESIGNATED_INITIALIZER;
 
 - (instancetype)init NS_UNAVAILABLE;
 + (instancetype)new NS_UNAVAILABLE;

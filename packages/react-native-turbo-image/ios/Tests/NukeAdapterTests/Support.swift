@@ -101,7 +101,8 @@ struct Adapter {
     memoryCacheWrite: Bool = true,
     allowNetwork: Bool = true,
     processorKey: String = "",
-    processor: TIImageProcessor? = nil
+    processor: TIImageProcessor? = nil,
+    bundledImage: TIBundledImageProvider? = nil
   ) -> TIImageRequest {
     TIImageRequest(
       url: file, cacheKey: cacheKey,
@@ -110,7 +111,7 @@ struct Adapter {
       processorKey: processorKey, processor: processor, headers: [], httpCache: false,
       decode: decodeSize, decodeFill: decodeFill,
       vectorDecode: vectorSize ?? decodeSize, vectorDecodeFill: decodeFill,
-      displayScale: displayScale)
+      displayScale: displayScale, bundledImage: bundledImage)
   }
 }
 

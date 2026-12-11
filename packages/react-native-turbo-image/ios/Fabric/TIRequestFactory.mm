@@ -2,6 +2,8 @@
 
 #import "TIImageLoading.h"
 
+#import <React/RCTUtils.h>
+
 #include <cmath>
 #include <exception>
 #include <memory>
@@ -107,6 +109,30 @@ std::optional<std::string> TIOptionalCacheKey(const std::string &cacheKey) {
 
 namespace {
 
+// RN reads `RCTUseAssetCatalog` once per launch (RCTUtils.mm); so do we.
+BOOL TIUseAssetCatalog() {
+  static BOOL useAssetCatalog = NO;
+  static dispatch_once_t onceToken;
+  dispatch_once(&onceToken, ^{
+    useAssetCatalog =
+        [[[NSBundle mainBundle] objectForInfoDictionaryKey:@"RCTUseAssetCatalog"] boolValue];
+  });
+  return useAssetCatalog;
+}
+
+// With the asset catalog on (RN 0.89's new-app default), a `require()` image
+// is compiled into RNAssets.bundle and the `file://` URL JS resolves names a
+// file that is not there. RN's <Image> asks RCTImageFromLocalAssetURL, which
+// looks it up by RCTAssetCatalogNameForURL; the same test picks it out here,
+// without touching the file system. Other file URLs (gifs, files the app
+// wrote) get nil and load from disk.
+TIBundledImageProvider TIBundledImage(NSURL *url) {
+  if (!url.isFileURL || !TIUseAssetCatalog() || RCTAssetCatalogNameForURL(url) == nil) {
+    return nil;
+  }
+  return ^UIImage *_Nullable { return RCTImageFromLocalAssetURL(url); };
+}
+
 // The core's decode target as the seam's pixel bound (TIImageRequest.h).
 CGSize TIDecodeSize(const turboimage::DecodeSize &decode, CGSize viewPixelSize) {
   switch (decode.kind) {
@@ -177,6 +203,7 @@ TIRequestResult TIMakeImageRequest(const turboimage::ImageRequest &imageRequest,
                                decodeFill:resolved.decode.fill
                          vectorDecodeSize:TIDecodeSize(resolved.vectorDecode, viewPixelSize)
                          vectorDecodeFill:resolved.vectorDecode.fill
-                             displayScale:imageRequest.pixelRatio];
+                             displayScale:imageRequest.pixelRatio
+                             bundledImage:TIBundledImage(url)];
   return {.request = request, .error = turboimage::LoadErrorCode::Unknown, .message = nil};
 }

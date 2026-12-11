@@ -140,6 +140,57 @@ struct LoadingTests {
     #expect(seen.value == CGSize(width: 20, height: 15))
   }
 
+  // MARK: Bundled images (`TIImageRequest.bundledImage`)
+
+  /// RN's asset catalog: the URL names a file that is not there, and the
+  /// image comes from the provider instead.
+  @Test func aBundledImageLoadsThoughItsURLHasNoFile() async {
+    let bundled = UncheckedImage(Self.bundledPicture)
+    let loaded = await adapter.load(
+      adapter.request(for: Fixture.missing(), bundledImage: { bundled.image }))
+
+    #expect(loaded.error == nil)
+    #expect(loaded.pixelSize == CGSize(width: 12, height: 8))
+    #expect(loaded.cacheType == .uncached)
+  }
+
+  @Test func aBundledImageIsKeptInMemoryUnderItsCacheKey() async {
+    let bundled = UncheckedImage(Self.bundledPicture)
+    let request = adapter.request(for: Fixture.missing(), bundledImage: { bundled.image })
+    _ = await adapter.load(request)
+
+    let again = await adapter.load(request)
+
+    #expect(again.fromMemoryCache)
+  }
+
+  @Test func aBundledImageGoesThroughTheProcessor() async {
+    let bundled = UncheckedImage(Self.bundledPicture)
+    let replacement = UncheckedImage(
+      UIGraphicsImageRenderer(size: CGSize(width: 3, height: 2)).image { _ in })
+    let loaded = await adapter.load(
+      adapter.request(
+        for: Fixture.missing(), processorKey: "replace", processor: { _ in replacement.image },
+        bundledImage: { bundled.image }))
+
+    #expect(loaded.image === replacement.image)
+  }
+
+  /// As a missing local file is, on both platforms.
+  @Test func aBundledImageTheAppLacksIsANetworkError() async {
+    let loaded = await adapter.load(adapter.request(for: Fixture.missing(), bundledImage: { nil }))
+
+    #expect(loaded.image == nil)
+    #expect(loaded.errorCode == .network)
+  }
+
+  private static let bundledPicture: UIImage = {
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    return UIGraphicsImageRenderer(size: CGSize(width: 12, height: 8), format: format).image { _ in
+    }
+  }()
+
   // MARK: Cancel and prefetch
 
   /// A cancelled load never completes (recycled views rely on this).
