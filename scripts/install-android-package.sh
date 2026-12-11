@@ -36,6 +36,8 @@ for attempt in 1 2 3; do
   fi
   echo "Attempt ${attempt} failed (sdkmanager exit ${status}); left behind:"
   ls -la "$installed" 2>&1 || true
+  # A full disk would look like a bad download, and retries would hide it.
+  df -h "$ANDROID_HOME" 2>&1 || true
   rm -rf "$installed"
   sleep 15
 done
