@@ -17,7 +17,8 @@
                  decodeFill:(BOOL)decodeFill
            vectorDecodeSize:(CGSize)vectorDecodeSize
            vectorDecodeFill:(BOOL)vectorDecodeFill
-               displayScale:(CGFloat)displayScale {
+               displayScale:(CGFloat)displayScale
+               bundledImage:(TIBundledImageProvider)bundledImage {
   if ((self = [super init])) {
     _url = [url copy];
     _cacheKey = [cacheKey copy];
@@ -35,6 +36,7 @@
     _vectorDecodeSize = vectorDecodeSize;
     _vectorDecodeFill = vectorDecodeFill;
     _displayScale = displayScale;
+    _bundledImage = [bundledImage copy];
   }
   return self;
 }
