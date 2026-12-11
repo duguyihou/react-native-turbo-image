@@ -107,6 +107,25 @@ struct SVGTests {
     #expect(same.fromMemoryCache)
   }
 
+  /// `scale-down` draws a vector at its own size for a view-sized decode.
+  /// A `contain` view of that size must not hand it its view-sized drawing.
+  @Test func anOwnSizeDrawingIsCachedApartFromAViewSizedOne() async throws {
+    let file = try Fixture.svg()
+    let key = UUID().uuidString
+    let view = CGSize(width: 300, height: 200)
+    func request(vectorSize: CGSize) -> TIImageRequest {
+      adapter.request(
+        for: file, cacheKey: key, decodeSize: view, vectorSize: vectorSize,
+        processorKey: "tint", processor: { $0 })
+    }
+    _ = await adapter.load(request(vectorSize: view))
+
+    let ownSize = await adapter.load(request(vectorSize: .zero))
+
+    #expect(ownSize.fromMemoryCache == false)
+    #expect(ownSize.pixelSize == canvas)
+  }
+
   /// The alpha of `image`, drawn at its point size and 1x, at `point`.
   private func alpha(of image: UIImage, at point: CGPoint) -> CGFloat {
     let format = UIGraphicsImageRendererFormat()

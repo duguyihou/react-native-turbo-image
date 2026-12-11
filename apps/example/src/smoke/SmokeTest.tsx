@@ -84,6 +84,8 @@ type Scenario = {
   allowDownscaling?: boolean;
   // Half a card wide, for one image at two sizes.
   halfWidth?: boolean;
+  // Default `cover`.
+  resizeMode?: TurboImageProps['resizeMode'];
   processing?: Pick<TurboImageProps, 'resize' | 'blur' | 'monochrome' | 'tint'>;
   expect: Outcome;
   // Expected loads: the exact onSuccess size in pixels.
@@ -578,6 +580,29 @@ const SCENARIOS: Scenario[] = [
     after: 'svgFullSizeTinted',
   },
   {
+    id: 'svgScaleDown',
+    title: 'scale-down draws an SVG smaller than its view at its own size',
+    // A 120×80 logo in a wider card stays 120×80 points/dp. iOS keeps the
+    // vector and reports its canvas.
+    source: { uri: svg('scale-down') },
+    cachePolicy: 'default',
+    resizeMode: 'scale-down',
+    expect: 'load',
+    ...(Platform.OS === 'android'
+      ? { expectSizeNear: SVG_OWN_SIZE }
+      : { expectSize: { width: 120, height: 80 } }),
+  },
+  {
+    id: 'svgScaleDownTinted',
+    title: 'scale-down draws a processed SVG at its own size too',
+    source: { uri: svg('scale-down-tinted') },
+    processing: { tint: '#2060c0' },
+    cachePolicy: 'default',
+    resizeMode: 'scale-down',
+    expect: 'load',
+    expectSizeNear: SVG_OWN_SIZE,
+  },
+  {
     id: 'svgBlurred',
     title: 'blur without resize acts on an SVG at its own size in points/dp',
     // `blur` is in image pixels: the view size must not matter, the screen scale must.
@@ -976,7 +1001,7 @@ function PlainImage({ scenario, settle }: { scenario: Scenario; settle: Settle }
       allowHardware={scenario.allowHardware}
       allowDownscaling={scenario.allowDownscaling}
       {...scenario.processing}
-      resizeMode="cover"
+      resizeMode={scenario.resizeMode ?? 'cover'}
       onSuccess={(e) => {
         const { width, height, source, cacheType, animated } = e.nativeEvent;
         const near = scenario.expectSizeNear;
