@@ -96,21 +96,23 @@ std::array<int, 3> boxRadiiForSigma(double sigma) {
   return radii;
 }
 
-// `(sum + size / 2) / size` via multiply by ceil(2^32 / size) and shift, to
-// avoid a hardware divide per byte. Exact for size <= 1023 and
-// sum <= 255 * size (error < 2^-4); boxes here are at most 501.
+// `sum / size` rounded to nearest, as a float multiply: unlike the 64-bit
+// multiply-and-shift it replaced, it vectorises, which made the blur about
+// a quarter faster (tmp/blur-perf, 2026-12-11). Exact, with or without a
+// fused multiply-add: a box size is always odd, so `sum / size` is never a
+// half and lies at least 1 / (2 * size) from one, far beyond float's error
+// for sum <= 255 * size. Checked for every sum of every odd size up to 1001;
+// boxes here are at most 501.
 class BoxAverage {
  public:
-  explicit BoxAverage(std::uint32_t size)
-      : half_(size / 2), reciprocal_(((std::uint64_t{1} << 32) + size - 1) / size) {}
+  explicit BoxAverage(std::uint32_t size) : inverse_(1.0f / static_cast<float>(size)) {}
 
   std::uint8_t operator()(std::uint32_t sum) const {
-    return static_cast<std::uint8_t>(((sum + half_) * reciprocal_) >> 32);
+    return static_cast<std::uint8_t>(static_cast<float>(sum) * inverse_ + 0.5f);
   }
 
  private:
-  std::uint32_t half_;
-  std::uint64_t reciprocal_;
+  float inverse_;
 };
 
 // Horizontal box pass, in place. `scratch` copies the row, since the window

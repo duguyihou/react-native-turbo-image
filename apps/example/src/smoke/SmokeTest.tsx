@@ -540,7 +540,7 @@ const SCENARIOS: Scenario[] = [
   },
   {
     id: 'svg',
-    title: 'SVG (size is the view size on Android, the canvas on iOS)',
+    title: 'SVG (size is the view size on Android, the canvas at screen scale on iOS)',
     source: { uri: `${BASE}/logo.svg` },
     cachePolicy: 'default',
     expect: 'load',
@@ -549,14 +549,12 @@ const SCENARIOS: Scenario[] = [
     id: 'svgFullSize',
     title: 'allowDownscaling={false} does not shrink an SVG to its own size',
     // Original size: Android draws the SVG for the card; iOS keeps the vector
-    // and reports its canvas.
+    // and reports its canvas at screen scale.
     source: { uri: svg('full-size') },
     cachePolicy: 'default',
     allowDownscaling: false,
     expect: 'load',
-    ...(Platform.OS === 'android'
-      ? { expectSizeNear: SVG_IN_CARD }
-      : { expectSize: { width: 120, height: 80 } }),
+    expectSizeNear: Platform.OS === 'android' ? SVG_IN_CARD : SVG_OWN_SIZE,
   },
   {
     id: 'svgTinted',
@@ -596,14 +594,12 @@ const SCENARIOS: Scenario[] = [
     id: 'svgScaleDown',
     title: 'scale-down draws an SVG smaller than its view at its own size',
     // A 120×80 logo in a wider card stays 120×80 points/dp. iOS keeps the
-    // vector and reports its canvas.
+    // vector and reports its canvas at screen scale.
     source: { uri: svg('scale-down') },
     cachePolicy: 'default',
     resizeMode: 'scale-down',
     expect: 'load',
-    ...(Platform.OS === 'android'
-      ? { expectSizeNear: SVG_OWN_SIZE }
-      : { expectSize: { width: 120, height: 80 } }),
+    expectSizeNear: SVG_OWN_SIZE,
   },
   {
     id: 'svgScaleDownTinted',
