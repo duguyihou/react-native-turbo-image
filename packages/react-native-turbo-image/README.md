@@ -88,6 +88,7 @@ accessibility) and these. It takes no children; use `TurboImageBackground`.
 | `tint` | colour | | Fills the opaque area with the colour |
 | `paused` | `boolean` | `false` | Holds a GIF, APNG or animated WebP on its current frame |
 | `enableLiveTextInteraction` | `boolean` | `false` | iOS only |
+| `accessibilityIgnoresInvertColors` | `boolean` | `true` | iOS only. Keeps the image out of Smart Invert; `false` lets it invert, as for an icon. React Native's `<Image>` defaults to `false` |
 | `allowHardware` | `boolean` | `true` | Android only. `false` gives a software bitmap, for code that reads pixels |
 
 Processors run in the order `resize`, `blur`, `monochrome`, `tint`. An

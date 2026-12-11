@@ -59,8 +59,11 @@ of the same bytes.
 - An animation shows a still while Reduce Motion is on or Auto-Play Animated
   Images is off, and pauses outside a window, hidden or transparent. Android
   does neither.
-- Every TurboImage view ignores Smart Invert (`accessibilityIgnoresInvertColors`),
-  stills included: the image view sets it.
+- NukeUI's image view ignores Smart Invert (`accessibilityIgnoresInvertColors`),
+  stills included, so no image could invert. Amended 2026-12-11: the adapter
+  turns that off, and `<TurboImage>` sets React Native's prop on its view
+  instead, which covers the image view. It defaults to `true` there, so
+  images still ignore Smart Invert; `false` lets one invert.
 - CocoaPods vendors a second framework, NukeUI (`TINukeUI.xcframework` since ADR 0006's rename). The tarball is
   about 21 MB (14.2 MB with Nuke alone); 10.3 MB since the simulator
   slices lost their dSYMs (ADR 0006).
