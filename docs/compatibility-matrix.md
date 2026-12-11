@@ -11,15 +11,15 @@ Legend: ✅ verified by building (and running, where noted) · 🟡 builds, need
 
 | Component | Pinned | Requires |
 |---|---|---|
-| React Native | 0.88.1 | Node ≥ 22.11, New Architecture |
+| React Native | 0.89.0 (supported from 0.88; CI smoke-tests 0.88.1, report only) | Node ≥ 22.11, New Architecture |
 | Nuke (SwiftPM) | 14.0.0, the vendored `TINuke` xcframeworks as binary targets (since 2026-11-29) | iOS 16, tvOS 16, Swift tools 6.4 (Xcode 27) |
 | Nuke (CocoaPods) | 14.0.0, vendored as `TINuke.xcframework` and `TINukeUI.xcframework` | Same tag, built by `build-nuke-xcframework.sh`; iOS and tvOS slices |
 | react-native-tvos (tvOS) | 0.88.1-0 | tvOS 16.0; app from `@react-native-tvos/template-tv` 0.83.0-0, the newest published, with React Native 0.88's scene delegate and an npm `overrides` entry (see the migration guide) |
 | Coil | 3.6.3 (`coil-core`, `coil-network-okhttp`, `coil-network-cache-control`, `coil-gif`, `coil-svg`) | **Kotlin ≥ 2.3** in the app (built with 2.4.10) |
 | Kotlin (app) | 2.4.21 | — |
 | AGP | 9.2.1 (from RN) | Gradle 9.4.1, JDK 17 |
-| Android NDK | 27.1.12297006 | — |
-| compileSdk / targetSdk / minSdk | 37 / 36 / 24 | — |
+| Android NDK | 28.2.13676358 (from RN 0.89) | — |
+| compileSdk / targetSdk / minSdk | 37 / 37 / 24 | — |
 | C++ standard | C++20 | Apple Clang (Xcode 27.2), NDK Clang, CMake ≥ 3.22 |
 | GoogleTest | 1.17.0 | — |
 | Bun | 1.3.13, hoisted linker | — |
@@ -33,19 +33,21 @@ tvOS device SDK. It has never run on a device. Android TV has not been tried.
 
 ## Cross-version matrix
 
-| | RN 0.88.1 (Kotlin 2.2.0 default) | RN 0.88.1 + Kotlin 2.4.21 | RN 0.89.0-rc.1 (Kotlin 2.3.21, NDK 28.2) |
+| | RN 0.88.1 (Kotlin 2.2.0 default) | RN 0.88.1 + Kotlin 2.4.21 | RN 0.89.0 (Kotlin 2.3.21 default, NDK 28.2; the workspace pin since 2026-12-11) |
 |---|---|---|---|
-| Coil 3.6.3 | ❌ metadata 2.4 unreadable by 2.2. The library's Gradle check fails early with a fix-it message | ✅ | ✅ R8 release smoke test passes, so Kotlin 2.3 reads Coil's 2.4 metadata |
+| Coil 3.6.3 | ❌ metadata 2.4 unreadable by 2.2. The library's Gradle check fails early with a fix-it message | ✅ | ✅ R8 release smoke test passes (0.89.0-rc.1 with Kotlin 2.3.21, so 2.3 reads Coil's 2.4 metadata; 0.89.0 with the pinned 2.4.21, 54/54, 2026-12-11) |
 | Android NDK | 27.1 ✅ | 27.1 ✅ | 28.2 ✅ (AGP auto-installs it) |
-| iOS (CocoaPods, Release simulator) | — | ✅ | ✅ smoke test passes |
+| iOS (CocoaPods, Release simulator) | — | ✅ | ✅ smoke 54/54 and view tests 45/45 (2026-12-11). ❌ with `RCTUseAssetCatalog` (below) |
 
 RN 0.89 app-side changes, none of them in TurboImage itself:
 
 - Apps must add `@react-native/community-cli-plugin` as a devDependency. `bundle` moved there, and release bundling fails without it.
 - `DefaultReactActivityDelegate(activity, name, fabricEnabled)` is removed. The example uses the two-argument form, which also works on 0.88.
+- **Open:** the 0.89 template sets `RCTUseAssetCatalog` in `Info.plist`, so a Release build compiles `require()` images into `RNAssets.bundle` instead of copying them as files. TurboImage on iOS loads the file path and fails (`requireAsset` smoke scenario, reported as `network`). Apps upgraded from 0.88 don't have the key; new 0.89 apps do. The example leaves it out until the loader resolves catalog assets.
+- Upgrading an existing app: `pod install` keeps `React-Core-prebuilt` at the old version that `Podfile.lock` records, and the build fails on a missing `React/RCTArrayBuffer.h`. Run `pod update React-Core-prebuilt` once.
 - The library's `react-native` peer range is `*`, so a pre-release raises no peer warning. A range such as `>=0.88.0` excludes every pre-release, and every react-native-tvos version is one (`0.88.1-0`), so `npm install` would fail for Apple TV apps.
 
-Reproduce with `scripts/eval-rn-version.sh <version>`. CI job: `eval-rn-0-89`.
+Reproduce with `scripts/eval-rn-version.sh <version>`. CI job: `eval-rn-floor` (RN 0.88.1).
 
 | | iOS 15.1 floor (RN default) | iOS 16.0 floor |
 |---|---|---|

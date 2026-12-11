@@ -1,5 +1,5 @@
 // TurboImage Android library (toolchain: docs/compatibility-matrix.md).
-// AGP, NDK and compileSdk come from the host app; defaults match RN 0.88.1.
+// AGP, NDK and compileSdk come from the host app; defaults match RN 0.89.0.
 // Coil is built with Kotlin 2.4, so the app needs Kotlin >= 2.3; checked below.
 
 buildscript {
@@ -7,8 +7,8 @@ buildscript {
     kotlinVersion    : "2.4.21",
     minSdkVersion    : 24,
     compileSdkVersion: 37,
-    targetSdkVersion : 36,
-    ndkVersion       : "27.1.12297006",
+    targetSdkVersion : 37,
+    ndkVersion       : "28.2.13676358",
   ]
   ext.getExtOrDefault = { prop ->
     rootProject.ext.has(prop) ? rootProject.ext.get(prop) : TurboImage[prop]
