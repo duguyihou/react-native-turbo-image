@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
-"""Generates the smoke test's image fixtures into apps/example/fixtures/.
+"""Generates the smoke test's image fixtures, and the demo lists' landscapes
+(scenes/), into apps/example/fixtures/.
 
 The fixtures are committed; rerun only to change one. Generated, not
-downloaded, so the repo carries no third-party artwork.
+downloaded, so they carry no third-party artwork. The real photos in pd/
+come from scripts/import-pd-photos.py, which checks each licence.
 
 Needs `sips` (macOS) for JPEG and `img2webp` (libwebp) for animated WebP.
 
 Usage: python3 scripts/generate-fixtures.py
 """
 
+import math
 import pathlib
+import random
 import struct
 import subprocess
 import tempfile
@@ -128,6 +132,78 @@ def photo_rows(width: int, height: int) -> list[bytes]:
     return rows
 
 
+# Demo scenes for the example's lists (`/scene/` in fixture-server.py): one
+# landscape per index, so neighbouring rows look different and a recycled row
+# showing another row's image is visible. Each scene is drawn from its own
+# seed: a time of day picks the sky, then a sun or moon, three ridges that
+# fade into the haze, and sometimes a lake that mirrors the sky.
+SCENE_COUNT = 60
+
+# (sky top, sky at the horizon, sun or moon, nearest ridge) per time of day.
+SKIES = [
+    ((52, 120, 210), (170, 210, 240), (255, 250, 220), (34, 70, 48)),  # noon
+    ((250, 140, 90), (255, 210, 150), (255, 240, 190), (70, 40, 60)),  # dawn
+    ((70, 40, 110), (240, 110, 80), (255, 200, 120), (40, 24, 40)),  # dusk
+    ((10, 16, 40), (40, 60, 110), (235, 235, 245), (12, 16, 30)),  # night
+    ((120, 160, 190), (215, 225, 230), (245, 245, 240), (60, 80, 90)),  # overcast
+]
+
+
+def mix(a: tuple[int, ...], b: tuple[int, ...], t: float) -> tuple[int, ...]:
+    return tuple(round(x + (y - x) * t) for x, y in zip(a, b))
+
+
+def scene_rows(width: int, height: int, index: int) -> list[bytes]:
+    """A landscape for scene `index`: deterministic, photo-like for a JPEG."""
+    rng = random.Random(index)
+    top, horizon_color, light, near = SKIES[index % len(SKIES)]
+    night = index % len(SKIES) == 3
+    horizon = int(height * rng.uniform(0.55, 0.7))
+    lake = rng.random() < 0.4
+    sun_x, sun_y = rng.uniform(0.15, 0.85) * width, rng.uniform(0.15, 0.45) * height
+    sun_r = rng.uniform(0.04, 0.08) * height
+
+    # Each ridge is a sum of sines; the far ones are higher, paler and smoother.
+    ridges = []
+    for depth in range(3):
+        base = horizon - (2 - depth) * height * 0.08
+        waves = [(rng.uniform(0.5, 3.0) * (depth + 1), rng.uniform(0, 6.3), rng.uniform(8, 30) / (depth + 1))
+                 for _ in range(3)]
+        heights = [base - sum(a * math.sin(f * 2 * math.pi * x / width + p) for f, p, a in waves) - (2 - depth) * 20
+                   for x in range(width)]
+        color = mix(near, horizon_color, (2 - depth) * 0.35)
+        ridges.append((heights, color))
+    stars = {(rng.randrange(width), rng.randrange(horizon)) for _ in range(120)} if night else set()
+
+    def land(x: int, y: int) -> tuple[int, ...]:
+        """The scene without the lake: sky, sun or moon, then the ridges."""
+        color = mix(top, horizon_color, min(1.0, y / horizon))
+        d = math.hypot(x - sun_x, y - sun_y)
+        if d < sun_r:
+            color = light
+        else:
+            glow = max(0.0, 1 - (d - sun_r) / (sun_r * 4)) ** 2 * 0.6
+            color = (255, 255, 255) if (x, y) in stars else mix(color, light, glow)
+        for heights, ridge in ridges:
+            if y >= heights[x]:
+                # Lighter at the crest, as if lit from above.
+                color = mix(ridge, (0, 0, 0), min(0.4, (y - heights[x]) / height))
+        return color
+
+    rows = []
+    for y in range(height):
+        row = bytearray()
+        for x in range(width):
+            if lake and y >= horizon:
+                # Mirror the scene above the waterline, darker, with a ripple.
+                mirror_y = max(0, 2 * horizon - y - 1 + int(2 * math.sin(y * 0.9 + x * 0.02)))
+                row += bytes(mix(land(x, mirror_y), (20, 40, 60), 0.35))
+            else:
+                row += bytes(land(x, y))
+        rows.append(bytes(row))
+    return rows
+
+
 PALETTE = [(24, 32, 56), (240, 196, 64), (230, 57, 70), (255, 255, 255)]
 
 
@@ -237,6 +313,11 @@ def main() -> None:
         subprocess.run(
             ["img2webp", "-loop", "0", "-d", "100", "-lossless", *frames, "-o", str(OUT / "anim-160x120.webp")],
             check=True, stdout=subprocess.DEVNULL)
+
+    scenes = OUT / "scenes"
+    scenes.mkdir(exist_ok=True)
+    for index in range(SCENE_COUNT):
+        to_jpeg(png(600, 400, scene_rows(600, 400, index)), f"scenes/scene-{index:02}.jpg")
 
     for path in sorted(OUT.iterdir()):
         print(f"{path.stat().st_size:>8}  {path.name}")

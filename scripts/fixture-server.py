@@ -12,6 +12,11 @@ Routes (<name> is free, so each scenario gets its own URL and cache entry):
   /large/<name>.jpg            3000x2000 JPEG
   /slow/photo/<name>.jpg       the same two, sent slowly (progress events,
   /slow/large/<name>.jpg         and a load still running when JS reacts)
+  /scene/<name><n>.jpg         600x400 JPEG landscape number n (mod 60), n being
+                               the name's trailing digits: a different picture
+                               per row for the demo lists (perf-u-17.jpg)
+  /pd/<n>.jpg                  public-domain photo n (fixtures/pd/, see its
+                               LICENSES.md), for the Gallery and Detail screens
   /text.png /logo.svg          Live Text image; SVG
   /anim.gif /anim.png /anim.webp   animated GIF, APNG, WebP
   /anim/<name>.gif|.png|.webp  the same three under a free name
@@ -44,6 +49,7 @@ Usage: python3 scripts/fixture-server.py [--port 8765] [--host 127.0.0.1] [--log
 import argparse
 import json
 import pathlib
+import re
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -64,6 +70,10 @@ def fixture(name):
 
 
 PHOTO = (fixture("photo-600x400.jpg"), "image/jpeg")
+# Demo pictures; the smoke suite keeps using PHOTO and LARGE, whose bytes it
+# was written against.
+SCENES = [(path.read_bytes(), "image/jpeg") for path in sorted((FIXTURES / "scenes").glob("scene-*.jpg"))]
+PD_PHOTOS = {path.name: (path.read_bytes(), "image/jpeg") for path in (FIXTURES / "pd").glob("*.jpg")}
 LARGE = (fixture("photo-3000x2000.jpg"), "image/jpeg")
 EXACT = {
     "/text.png": (fixture("text-600x400.png"), "image/png"),
@@ -162,6 +172,13 @@ class Handler(BaseHTTPRequestHandler):
                 if "ETag" in headers and validator == ETAG:
                     return self.reply(304, b"", None, headers)
                 return self.reply(200, *PHOTO, headers)
+        if path.startswith("/scene/"):
+            number = re.search(r"(\d+)\.jpg$", path)
+            if number and SCENES:
+                return self.reply(200, *SCENES[int(number.group(1)) % len(SCENES)])
+            return self.reply(404, b"", "text/plain")
+        if path.startswith("/pd/") and path[len("/pd/") :] in PD_PHOTOS:
+            return self.reply(200, *PD_PHOTOS[path[len("/pd/") :]])
         slow = path.startswith("/slow/")
         kind = path[len("/slow") :] if slow else path
         if kind.startswith("/photo/"):
