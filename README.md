@@ -1,67 +1,80 @@
-# TurboImage 2.0 (beta)
+# TurboImage
 
-New Architecture-only rewrite of `react-native-turbo-image`. The published
-package's README is [`packages/react-native-turbo-image/README.md`](packages/react-native-turbo-image/README.md).
-1.x is maintained on the [`1.x`](https://github.com/duguyihou/react-native-turbo-image/tree/1.x) branch.
+[![npm](https://img.shields.io/npm/v/react-native-turbo-image/next?label=npm%40next)](https://www.npmjs.com/package/react-native-turbo-image)
+[![CI](https://github.com/duguyihou/react-native-turbo-image/actions/workflows/v2-ci.yml/badge.svg?branch=main)](https://github.com/duguyihou/react-native-turbo-image/actions/workflows/v2-ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-- Architecture: [`docs/architecture.md`](docs/architecture.md)
-- Decisions and their reasons: [`docs/adr/`](docs/adr/README.md)
-- Detailed behaviour: [`docs/rfc/0001-turbo-image-2-native-toolchain.md`](docs/rfc/0001-turbo-image-2-native-toolchain.md)
-- Dependency matrix: [`docs/compatibility-matrix.md`](docs/compatibility-matrix.md)
-- Migrating an app from 1.x: [`docs/migration-guide.md`](docs/migration-guide.md)
+TurboImage is an image component for React Native's New Architecture. It
+loads images with [Nuke](https://github.com/kean/Nuke) on iOS and
+[Coil](https://github.com/coil-kt/coil) on Android. A shared C++ core makes
+the caching and loading decisions, so both platforms behave the same way.
 
-## Quick start
+> [!NOTE]
+> TurboImage 2.0 is in beta and is published under npm's `next` tag.
+> `npm install react-native-turbo-image` still installs 1.x, which is
+> maintained on the [`1.x`](https://github.com/duguyihou/react-native-turbo-image/tree/1.x) branch.
+
+## Features
+
+- Memory and disk caching, with five cache policies. One policy follows HTTP `Cache-Control`.
+- Placeholders from a BlurHash, a ThumbHash, or another image.
+- Animated GIF, APNG, and WebP images that you can pause.
+- SVG images.
+- Native image processing: resize, blur, monochrome, and tint.
+- Prefetching and cache control from JavaScript.
+- Live Text on iOS.
+
+## Requirements
+
+- React Native 0.89 or newer, with the New Architecture
+- iOS 16.0 or newer, built with Xcode 27 or newer
+- Android `minSdk` 24, with Kotlin 2.3 or newer
+
+## Installation
 
 ```sh
-bun install                         # hoisted node_modules (see bunfig.toml)
-bun run check:versions              # manifests agree with scripts/native-versions.env
-bun run test                        # JS unit tests (Jest) for src/index.tsx
-bun run test:core                   # C++ core + GoogleTest
-bun run test:ios                    # Nuke adapter tests on an iPhone simulator
-bun run test:android                # Coil adapter and Android view tests on the connected device or emulator
-bun run test:ios:view               # iOS view tests, hosted by the example app (after its pod install)
-
-# iOS (CocoaPods)
-bun run vendor:nuke                 # builds TINuke.xcframework and TINukeUI.xcframework (Nuke, renamed) from the pinned tag
-(cd apps/example/ios && pod install)
-bun run example:ios
-
-# Android
-bun run example:android             # debug
-(cd apps/example && bun run build:android:release)   # R8 release build
+npm install react-native-turbo-image@next
+cd ios && pod install
 ```
 
-After changing the Codegen spec (`src/TurboImageViewNativeComponent.ts`),
-re-run `pod install`: iOS Codegen runs there, not during the Xcode build.
+React Native's app template targets iOS 15.1. Raise the deployment target
+to 16.0, as the [migration guide](docs/migration-guide.md#1-check-the-requirements)
+shows.
 
-Run the app with `cd apps/example && npx react-native start`, then launch it
-from Xcode or Android Studio, or with `npx react-native run-ios` / `run-android`.
+## Usage
 
-## Releasing
+```tsx
+import { TurboImage } from 'react-native-turbo-image';
 
-`.github/workflows/v2-publish.yml` publishes a pre-release (such as
-`2.0.0-beta.2`) under npm's `next` dist-tag, and a stable version (such as
-`2.0.0`) under `latest`, which is what `npm install react-native-turbo-image`
-installs.
+export function Avatar({ uri }: { uri: string }) {
+  return (
+    <TurboImage
+      source={{ uri }}
+      style={{ width: 96, height: 96 }}
+      resizeMode="cover"
+      placeholder={{ blurhash: 'LEHV6nWB2yk8pyo0adR*.7kCMdnj' }}
+    />
+  );
+}
+```
 
-1. Set the version in `packages/react-native-turbo-image/package.json` and get
-   that commit through `v2 CI` (push it to the pull request).
-2. Tag it and push the tag:
+The [API reference](packages/react-native-turbo-image/README.md) lists every
+prop, event, and static method.
 
-   ```sh
-   git tag v2.0.0-beta.2 && git push origin v2.0.0-beta.2
-   ```
+## Documentation
 
-The workflow checks the tag against `package.json` and that `v2 CI` passed on
-the commit, builds the Nuke frameworks, and publishes with npm's trusted
-publishing, which adds a provenance attestation. It then creates a GitHub
-release for the tag, with notes GitHub writes from the pull requests merged
-since the previous `v2.*` tag, so pull request titles are the changelog. A
-pre-release gets a GitHub pre-release. A stable version gets a full release,
-marked latest, with notes since the previous stable `v2.*` tag. To rehearse,
-run the workflow by hand from the Actions tab: that is a dry run unless told
-otherwise.
+- [API reference](packages/react-native-turbo-image/README.md)
+- [Migrating from 1.x](docs/migration-guide.md)
+- [Architecture](docs/architecture.md)
+- [Design decisions](docs/adr/README.md)
+- [Compatibility matrix](docs/compatibility-matrix.md)
+- [Benchmark results](docs/benchmark/RESULTS.md)
 
-One-time setup on npmjs.com: react-native-turbo-image → Settings → Trusted
-publisher → GitHub Actions, repository `duguyihou/react-native-turbo-image`,
-workflow `v2-publish.yml`.
+## Contributing
+
+Read the [contributing guide](CONTRIBUTING.md) to set up the repository, run
+the checks, and open a pull request.
+
+## License
+
+TurboImage uses the [MIT license](LICENSE).
