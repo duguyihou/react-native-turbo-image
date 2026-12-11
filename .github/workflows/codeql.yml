@@ -94,6 +94,15 @@ jobs:
       - if: matrix.language == 'swift' && steps.nuke-cache.outputs.cache-hit != 'true'
         run: bash scripts/build-nuke-xcframework.sh
 
+      # Resolve the package graph before tracing starts. Under CodeQL's
+      # tracer, SwiftPM's manifest sandbox (`sandbox-exec`) fails to spawn
+      # ("Bad CPU type in executable"), so the traced build below neither
+      # resolves packages nor sandboxes the manifest. The manifest is this
+      # repository's own Package.swift, and the build only feeds the scan.
+      - if: matrix.language == 'swift'
+        working-directory: packages/react-native-turbo-image
+        run: xcodebuild -resolvePackageDependencies -scheme TurboImage
+
       - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           languages: ${{ matrix.language }}
@@ -112,7 +121,10 @@ jobs:
           --no-daemon --no-build-cache --console=plain
       - if: matrix.language == 'swift'
         working-directory: packages/react-native-turbo-image
-        run: xcodebuild -scheme TurboImage -destination 'generic/platform=iOS Simulator' build
+        run: >-
+          xcodebuild -scheme TurboImage -destination 'generic/platform=iOS Simulator'
+          -disableAutomaticPackageResolution -IDEPackageSupportDisableManifestSandbox=YES
+          build
 
       - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
