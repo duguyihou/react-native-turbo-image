@@ -1,0 +1,6 @@
+https://User@Images.Example.com:443/a/b.jpg?w=1#frag
+https://images.example.com/c.png
+
+default
+Authorization
+Bearer token
