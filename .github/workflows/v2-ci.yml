@@ -45,7 +45,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: bash scripts/check-native-versions.sh
       - run: shellcheck -x scripts/*.sh
 
@@ -56,7 +56,7 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"
       # The version the script requires, read from the script so it is
       # pinned in one place.
@@ -68,7 +68,7 @@ jobs:
           echo "${RUNNER_TEMP}/clang-format/bin" >> "${GITHUB_PATH}"
       # ktlint runs on Java; the script downloads the pinned jar into tmp/
       # and checks its hash, cached or not.
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: '${{ env.JAVA_VERSION }}' }
       - uses: actions/cache@v6
         with:
@@ -96,7 +96,7 @@ jobs:
       CC: ${{ matrix.cc }}
       CXX: ${{ matrix.cxx }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: >-
           cmake -S packages/react-native-turbo-image/cpp -B build/core
           -DCMAKE_BUILD_TYPE=${{ matrix.build }}
@@ -117,8 +117,8 @@ jobs:
     # Mac); a 4-core runner should need about 5.
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-java@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: '${{ env.JAVA_VERSION }}' }
       # The script pins TLC's version and hash, and checks the hash on a hit too.
       - uses: actions/cache@v6
@@ -145,7 +145,7 @@ jobs:
     timeout-minutes: 10
     env: { CC: clang, CXX: clang++ }
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: >-
           cmake -S packages/react-native-turbo-image/cpp -B build/fuzz
           -DCMAKE_BUILD_TYPE=Debug
@@ -177,11 +177,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with: { bun-version: '${{ env.BUN_VERSION }}' }
       # Jest runs on Node (the React Native preset targets it).
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with: { node-version: '${{ env.NODE_VERSION }}', package-manager-cache: false }
       - run: bun install --frozen-lockfile
       # Cheap checks first.
@@ -207,14 +207,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with: { bun-version: '${{ env.BUN_VERSION }}' }
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with: { node-version: '${{ env.NODE_VERSION }}', package-manager-cache: false }
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: '${{ env.JAVA_VERSION }}' }
-      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+      # `basic`: v6 defaults to a closed-source cache provider whose use means
+      # accepting Gradle's separate terms of use. Basic is MIT, built on
+      # actions/cache; it has no restore keys, so a build-file change starts
+      # the next run with an empty cache. Keep this on future bumps.
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with: { cache-provider: basic }
       - run: bun install --frozen-lockfile
       - name: Install pinned NDK
         run: |
@@ -283,11 +288,11 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with: { bun-version: '${{ env.BUN_VERSION }}' }
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with: { node-version: '${{ env.NODE_VERSION }}', package-manager-cache: false }
       - run: bun install --frozen-lockfile
       # Building takes minutes and depends only on the Nuke tag, the script
@@ -349,7 +354,7 @@ jobs:
     # Room for building the xcframeworks on a cache miss (~1.5 min locally).
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"
       # Package.swift links the vendored xcframeworks, as the podspec does.
       - name: Cache the Nuke and NukeUI xcframeworks
