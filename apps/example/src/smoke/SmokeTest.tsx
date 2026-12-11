@@ -121,6 +121,7 @@ type Scenario = {
     | 'cookie'
     | 'dispose'
     | 'clearCaches'
+    | 'clearMidLoad'
     | 'urlCache';
 };
 
@@ -445,6 +446,16 @@ const SCENARIOS: Scenario[] = [
     expect: 'load',
     after: 'urlCacheRevalidate',
     kind: 'syncReload',
+  },
+  {
+    id: 'urlCacheClearMidLoad',
+    title: 'clearDiskCache during a urlCache download: it and the next load succeed',
+    // Clears the disk, so it runs after the scenarios that read it.
+    source: { uri: `${BASE}/slow/cache/fresh/${RUN}.jpg` },
+    cachePolicy: 'urlCache',
+    expect: 'load',
+    after: 'syncReload',
+    kind: 'clearMidLoad',
   },
   {
     id: 'liveText',
@@ -1147,6 +1158,68 @@ const ClearCachesProbe = (p: { scenario: Scenario; settle: Settle }) => (
   />
 );
 
+// `clearDiskCache` while a `urlCache` body is still arriving: on iOS the
+// download finishes on the HTTP cache the clear replaced, whose folder is
+// deleted under it. Both loads must succeed. Whether the overlapping
+// download stays cached may differ by platform, so the server's request
+// count is reported, not checked. The body takes ~2 s, and the server must
+// still be sending it when the clear resolves, or the scenario proves nothing.
+function ClearMidLoadProbe({ scenario, settle }: { scenario: Scenario; settle: Settle }) {
+  const [phase, setPhase] = useState<'first' | 'clearing' | 'again' | 'counting'>('first');
+  const cleared = useRef<Promise<boolean> | null>(null);
+  const fail = (what: string) => settle(scenario.id, false, 'error', `${phase}: ${what}`);
+  useEffect(() => {
+    if (phase === 'clearing') {
+      // The disk clear began mid-body; memory goes too, so the next load
+      // reaches the HTTP cache.
+      Promise.all([cleared.current, TurboImage.clearMemoryCache()]).then(
+        ([overlapped]) =>
+          overlapped ? setPhase('again') : fail('the body was complete before the clear resolved'),
+        (e) => fail(`a clear rejected: ${e}`)
+      );
+    }
+    if (phase === 'counting') {
+      const path = uriOf(scenario.source).slice(BASE.length);
+      fetch(`${BASE}/__hits?path=${encodeURIComponent(path)}`)
+        .then((response) => response.json())
+        .then(
+          (hits: { count: number }) =>
+            settle(scenario.id, true, 'load', `both loaded; ${hits.count} request(s)`),
+          (e) =>
+            settle(scenario.id, false, 'error', `could not read the server's request count: ${e}`)
+        );
+    }
+    // oxlint-disable-next-line react/exhaustive-deps
+  }, [phase]);
+  if (phase === 'clearing') {
+    return <View style={styles.image} />;
+  }
+  return (
+    <TurboImage
+      key={phase === 'first' ? 'first' : 'again'}
+      style={styles.image}
+      source={scenario.source}
+      cachePolicy="urlCache"
+      resizeMode="cover"
+      onProgress={() => {
+        if (phase === 'first' && cleared.current === null) {
+          cleared.current = TurboImage.clearDiskCache()
+            .then(() => fetch(`${BASE}/__hits?path=/`))
+            .then((response) => response.json())
+            .then((hits: { inFlight: number }) => hits.inFlight > 0);
+        }
+      }}
+      onSuccess={() => {
+        if (phase === 'first') {
+          if (cleared.current === null) fail('the body arrived before any progress event');
+          else setPhase('clearing');
+        } else if (phase === 'again') setPhase('counting');
+      }}
+      onFailure={(e) => fail(`${e.nativeEvent.code}: ${e.nativeEvent.error}`)}
+    />
+  );
+}
+
 function PrefetchInvalidProbe({ scenario, settle }: { scenario: Scenario; settle: Settle }) {
   useEffect(() => {
     TurboImage.prefetch([scenario.source]).then(
@@ -1233,6 +1306,7 @@ const PROBES = {
   dispose: DisposeProbe,
   cookie: CookieProbe,
   clearCaches: ClearCachesProbe,
+  clearMidLoad: ClearMidLoadProbe,
   recycle: RecycleProbe,
   reattach: ReattachProbe,
   flatList: FlatListProbe,

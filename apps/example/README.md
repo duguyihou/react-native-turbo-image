@@ -121,7 +121,7 @@ answer.
 
 ## Smoke test
 
-54 scenarios, each checking one cross-platform contract through the real view
+55 scenarios, each checking one cross-platform contract through the real view
 and loader. When all have settled, the screen logs
 `TURBOIMAGE_SMOKE {"pass":true,...}`.
 
