@@ -583,14 +583,12 @@ const SCENARIOS: Scenario[] = [
     id: 'svgScaleDown',
     title: 'scale-down draws an SVG smaller than its view at its own size',
     // A 120×80 logo in a wider card stays 120×80 points/dp. iOS keeps the
-    // vector and reports its canvas.
+    // vector and reports its canvas at screen scale.
     source: { uri: svg('scale-down') },
     cachePolicy: 'default',
     resizeMode: 'scale-down',
     expect: 'load',
-    ...(Platform.OS === 'android'
-      ? { expectSizeNear: SVG_OWN_SIZE }
-      : { expectSize: { width: 120, height: 80 } }),
+    expectSizeNear: SVG_OWN_SIZE,
   },
   {
     id: 'svgScaleDownTinted',
