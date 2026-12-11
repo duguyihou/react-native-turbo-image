@@ -372,8 +372,11 @@ jobs:
         working-directory: packages/react-native-turbo-image
         run: xcodebuild -scheme TurboImage -destination 'generic/platform=tvOS Simulator' build
 
-  eval-rn-0-89:
-    name: Evaluate React Native 0.89 (${{ matrix.platform }}, pre-release)
+  # The workspace is pinned to the newest React Native; this builds and
+  # smoke-tests the oldest one the library still accepts
+  # (MIN_REACT_NATIVE_VERSION). Report only (RFC rule 8).
+  eval-rn-floor:
+    name: React Native 0.88 floor (${{ matrix.platform }}, report only)
     continue-on-error: true
     needs: [core, js]
     strategy:
@@ -383,7 +386,7 @@ jobs:
     runs-on: ${{ matrix.platform == 'ios' && 'xcode-27' || 'ubuntu-latest' }}
     timeout-minutes: 40
     env:
-      EVAL_RN_VERSION: 0.89.0-rc.1
+      EVAL_RN_VERSION: 0.88.1
     steps:
       - uses: actions/checkout@v5
       - if: matrix.platform == 'ios'
