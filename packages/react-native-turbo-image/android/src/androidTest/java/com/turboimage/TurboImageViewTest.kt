@@ -27,6 +27,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -649,7 +650,11 @@ class TurboImageViewTest {
         }.isFailure
       assumeTrue("this system did not limit network callbacks", refused)
 
-      assertFalse(NetworkReturns.tryRegister(connectivity, object : ConnectivityManager.NetworkCallback() {}))
+      val callback = object : ConnectivityManager.NetworkCallback() {}
+      NetworkReturns.tryRegister(connectivity, callback)
+
+      // The system unregisters only a callback it holds.
+      assertThrows(IllegalArgumentException::class.java) { connectivity.unregisterNetworkCallback(callback) }
     } finally {
       held.forEach(connectivity::unregisterNetworkCallback)
     }
