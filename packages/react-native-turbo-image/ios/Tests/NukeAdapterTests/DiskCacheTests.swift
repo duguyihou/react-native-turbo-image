@@ -66,6 +66,20 @@ struct DiskCacheTests {
       for: NukeImageLoader.keyOnlyRequest(request.cacheKey))
   }
 
+  /// Whether a loader opened later, as at the app's next launch, serves
+  /// `request` from the HTTP cache. `URLCache` writes to disk after
+  /// `storeCachedResponse` returns: a loader opened at once missed in 3 of
+  /// 5 runs on a Mac, and a fixed 1 s wait was too short on a CI runner.
+  /// So this asks again until a deadline instead of sleeping.
+  func reachesDisk(_ request: TIImageRequest) async throws -> Bool {
+    let deadline = ContinuousClock.now + .seconds(10)
+    while ContinuousClock.now < deadline {
+      if await relaunch().load(request).image != nil { return true }
+      try await Task.sleep(for: .milliseconds(50))
+    }
+    return false
+  }
+
   func cachedFilePath(_ request: TIImageRequest) async -> String? {
     await withCheckedContinuation { continuation in
       adapter.loader.cachedFilePath(for: request) { continuation.resume(returning: $0) }
@@ -95,7 +109,7 @@ struct DiskCacheTests {
   @Test(arguments: 0..<5) func aUrlCacheLoadRightAfterTheClearMisses(round: Int) async throws {
     let cached = request(httpCache: true)
     try storeResponse(for: cached, in: adapter.loader)
-    try await Task.sleep(for: .milliseconds(300))
+    try #require(try await reachesDisk(cached))
 
     adapter.loader.clearDiskCache()
 
@@ -109,7 +123,9 @@ struct DiskCacheTests {
   @Test func aClearLeavesOneHttpCacheFolder() async throws {
     let cached = request(httpCache: true)
     try storeResponse(for: cached, in: adapter.loader)
-    try await Task.sleep(for: .milliseconds(300))
+    // Settled first. A write still pending at the clear lands later and
+    // makes its folder again after the delete; the next launch deletes it.
+    try #require(try await reachesDisk(cached))
 
     adapter.loader.clearDiskCache()
     adapter.loader.clearDiskCache()
@@ -134,7 +150,7 @@ struct DiskCacheTests {
   @Test func aClearSurvivesAKillRightAfterIt() async throws {
     let cached = request(httpCache: true)
     try storeResponse(for: cached, in: adapter.loader)
-    try await Task.sleep(for: .seconds(1))
+    try #require(try await reachesDisk(cached))
     let fileManager = FileManager.default
     let before = fileManager.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try fileManager.copyItem(at: root, to: before)
@@ -160,11 +176,7 @@ struct DiskCacheTests {
     adapter.loader.clearDiskCache()
     let cached = request(httpCache: true)
     try storeResponse(for: cached, in: adapter.loader)
-    // `URLCache` writes to disk later; a new instance reads only the disk.
-    try await Task.sleep(for: .seconds(1))
 
-    let relaunched = relaunch()
-
-    #expect(await relaunched.load(cached).image != nil)
+    #expect(try await reachesDisk(cached))
   }
 }
