@@ -58,4 +58,6 @@ tmp-smoke-ios.*
 
 # Local notes and agent configuration
 /SESSION.md
-/.claude/
+# Shared Claude Code skills are tracked; everything else there is local.
+/.claude/*
+!/.claude/skills/

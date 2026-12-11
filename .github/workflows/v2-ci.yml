@@ -106,6 +106,71 @@ jobs:
       - run: cmake --build build/core -j
       - run: ctest --test-dir build/core --output-on-failure
 
+  # TLC checks every order of view-lifecycle events against the rules in
+  # verification/view-lifecycle/. What the model covers:
+  # .claude/skills/verify-view-lifecycle/SKILL.md.
+  view-lifecycle-model:
+    name: View lifecycle model (TLA+)
+    needs: versions
+    runs-on: ubuntu-latest
+    # About 20 CPU-minutes for both configs (10 cores, 2 min on an M-series
+    # Mac); a 4-core runner should need about 5.
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '${{ env.JAVA_VERSION }}' }
+      # The script pins TLC's version and hash, and checks the hash on a hit too.
+      - uses: actions/cache@v6
+        with:
+          path: tmp/tlc/tla2tools-*.jar
+          key: tlc-${{ hashFiles('scripts/check-view-lifecycle.sh') }}
+      - run: bash scripts/check-view-lifecycle.sh
+      - name: Keep TLC's output and counterexample
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: tlc-output
+          path: tmp/tlc/*.out
+          if-no-files-found: ignore
+
+  # Coverage-guided fuzzing of the parsers that take app data (cpp/fuzz/),
+  # under ASan and UBSan. Each run starts from the committed seeds, so a
+  # crash it finds is a real bug, not flakiness. Ubuntu's Clang ships
+  # libFuzzer; Apple Clang does not.
+  fuzz:
+    name: C++ core fuzzers
+    needs: versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env: { CC: clang, CXX: clang++ }
+    steps:
+      - uses: actions/checkout@v5
+      - run: >-
+          cmake -S packages/react-native-turbo-image/cpp -B build/fuzz
+          -DCMAKE_BUILD_TYPE=Debug
+          -DTURBOIMAGE_BUILD_FUZZERS=ON
+          -DTURBOIMAGE_SANITIZE=ON
+          -DTURBOIMAGE_WARNINGS_AS_ERRORS=ON
+      - run: cmake --build build/fuzz -j
+      - name: Fuzz for 60 s each
+        run: |
+          mkdir -p tmp/fuzz
+          for name in placeholder request; do
+            target="build/fuzz/${name^}Fuzzer"
+            mkdir -p "tmp/fuzz/${name}"
+            # New inputs go to the first directory, so the seeds stay untouched.
+            "$target" -max_total_time=60 -artifact_prefix=tmp/fuzz/ \
+              "tmp/fuzz/${name}" "packages/react-native-turbo-image/cpp/fuzz/corpus/${name}"
+          done
+      - name: Keep the crashing input
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fuzz-crash
+          path: tmp/fuzz/crash-*
+          if-no-files-found: ignore
+
   js:
     name: TypeScript and JS tests
     needs: versions
