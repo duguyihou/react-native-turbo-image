@@ -81,18 +81,19 @@ internal object NetworkReturns {
   }
 
   /**
-   * False when the system refuses the callback. It allows an app about 100
-   * of them, counted across every library in it, and throws past that
-   * (`TooManyRequestsException`, a `RuntimeException`). This runs in the
-   * first view's constructor, so the throw would crash the app as its first
-   * image mounts. A refused app retries on the return to the foreground
-   * only, like one without the permission.
+   * Registers `callback` unless the system refuses it. It allows an app
+   * about 100 of them, counted across every library in it, and throws past
+   * that (`TooManyRequestsException`, a `RuntimeException`). This runs in
+   * the first view's constructor, so the throw would crash the app as its
+   * first image mounts. A refused app retries on the return to the
+   * foreground only, like one without the permission.
    */
   @VisibleForTesting
-  fun tryRegister(connectivity: ConnectivityManager, callback: ConnectivityManager.NetworkCallback): Boolean = try {
-    connectivity.registerDefaultNetworkCallback(callback)
-    true
-  } catch (_: RuntimeException) {
-    false
+  fun tryRegister(connectivity: ConnectivityManager, callback: ConnectivityManager.NetworkCallback) {
+    try {
+      connectivity.registerDefaultNetworkCallback(callback)
+    } catch (_: RuntimeException) {
+      // The system refused the callback. There is nothing to undo.
+    }
   }
 }
