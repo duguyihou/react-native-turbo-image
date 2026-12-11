@@ -1,0 +1,19 @@
+# Keeps the workflows' action references current. Third-party actions are
+# pinned to a commit with the release in a comment; Dependabot moves the
+# commit and the comment together. `actions/*` stay on major tags.
+#
+# Only GitHub Actions: the npm packages move with React Native and the native
+# pins (scripts/native-versions.env), which Dependabot cannot bump in step.
+# The tool versions in the workflows' `env:` blocks are not covered either.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    # One pull request a month for all of them.
+    groups:
+      actions:
+        patterns: ['*']
+    commit-message:
+      prefix: ci
