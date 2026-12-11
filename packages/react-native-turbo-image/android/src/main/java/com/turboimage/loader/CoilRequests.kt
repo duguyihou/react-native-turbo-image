@@ -55,6 +55,11 @@ internal fun ResolvedRequest.toCoilRequest(context: Context, view: View?): Image
         memoryCacheKeyExtra(COIL_SIZE_EXTRA, Size.ORIGINAL.toString())
         if (vectorKey.isNotEmpty()) memoryCacheKeyExtra(VECTOR_SIZE_EXTRA, vectorKey)
       }
+    } else if (vectorDecode == ResolvedRequest.DecodeSize.Original) {
+      // `scale-down`: an SVG drawn at its own size must not share the entry
+      // of one drawn for a `contain` view of the same size. Vector-ness is
+      // unknown before decode, so a bitmap gets its own entry too.
+      memoryCacheKeyExtra(VECTOR_SIZE_EXTRA, VECTOR_OWN_SIZE)
     }
   }
   .diskCacheKey(diskKey())
@@ -87,6 +92,9 @@ internal const val COIL_SIZE_EXTRA = "coil#size"
 
 /** The size a processed vector is drawn at, when that is not the decode's. */
 private const val VECTOR_SIZE_EXTRA = "turboimage#vector"
+
+/** [VECTOR_SIZE_EXTRA] for a vector drawn at its own size for a view-sized decode. */
+private const val VECTOR_OWN_SIZE = "own"
 
 /** [vector] as a key part, in pixels; null if the view has no size yet. */
 private fun vectorKey(vector: ResolvedRequest.DecodeSize, view: View?): String? = when (vector) {
@@ -124,9 +132,10 @@ private fun ImageRequest.Builder.applyDecodeSize(decode: ResolvedRequest.DecodeS
   precision(Precision.INEXACT)
 }
 
-/** The vector target, or null for the SVG's own size. */
+/** Where to draw a vector; null to follow the request's own size. */
 private fun vectorTarget(decode: ResolvedRequest.DecodeSize, view: View?): VectorTarget? = when (decode) {
-  ResolvedRequest.DecodeSize.Original -> null
+  // Its own size (`scale-down`), when the bitmap decode is for the view.
+  ResolvedRequest.DecodeSize.Original -> VectorTarget(SizeResolver(Size.ORIGINAL), Scale.FIT)
 
   // A prefetch has no view.
   is ResolvedRequest.DecodeSize.View ->

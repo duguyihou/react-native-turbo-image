@@ -408,6 +408,19 @@ TEST(ResolveVectorDecodeSize, MatchesTheBitmapTargetWhileDownscalingIsOn) {
   }
 }
 
+TEST(ResolveVectorDecodeSize, ScaleDownDrawsAVectorAtItsOwnSize) {
+  // Drawn for the view, a 40×26 logo would fill a 300×300 tile; `scale-down`
+  // keeps it 40×26. A bitmap still decodes for the view: it never upscales.
+  const ImageRequest scaleDown{.uri = kLogo, .resizeMode = ResizeMode::ScaleDown};
+  EXPECT_EQ(vectorDecodeOf(scaleDown).kind, DecodeSize::Kind::Original);
+  EXPECT_EQ(decodeOf(scaleDown),
+            (DecodeSize{.kind = DecodeSize::Kind::View, .width = 0, .fill = false}));
+  // `resize` still names the width to draw at.
+  EXPECT_EQ(vectorDecodeOf(
+                {.uri = kLogo, .processing = {.resize = 120}, .resizeMode = ResizeMode::ScaleDown}),
+            (DecodeSize{.kind = DecodeSize::Kind::Width, .width = 120, .fill = false}));
+}
+
 TEST(ResolveVectorDecodeSize, OptOutStillDrawsAtTheViewSize) {
   // A vector's "original" is its nominal size, usually smaller than the view.
   const ImageRequest optOut{.uri = kLogo, .allowDownscaling = false};
