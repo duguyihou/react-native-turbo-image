@@ -1,7 +1,7 @@
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { TurboImage } from 'react-native-turbo-image';
 import type { Navigate } from '../../App';
-import { BLURHASH, photoUrl } from '../fixtures';
+import { BLURHASH, demoPhotoUrl } from '../fixtures';
 import { ServerBanner } from '../ServerBanner';
 import { useTheme } from '../theme';
 import { Caption, Code, NavRow, Screen, Section } from '../ui';
@@ -30,7 +30,7 @@ export function HomeScreen({
       <View style={styles.hero}>
         <TurboImage
           style={styles.heroImage}
-          source={{ uri: photoUrl('home') }}
+          source={{ uri: demoPhotoUrl('waterton-lakes') }}
           placeholder={{ blurhash: BLURHASH }}
           // Without the server, keep the blurhash rather than an empty box.
           showPlaceholderOnFailure

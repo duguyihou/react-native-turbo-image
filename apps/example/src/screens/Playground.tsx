@@ -13,7 +13,7 @@ import type {
   TurboImageProps,
 } from 'react-native-turbo-image';
 import { EventLog, useEventLog } from '../events';
-import { BLURHASH, DEMO_SOURCES, THUMBHASH, demoSource, photoUrl } from '../fixtures';
+import { BLURHASH, DEMO_SOURCES, THUMBHASH, demoPhotoUrl, demoSource } from '../fixtures';
 import { ServerBanner } from '../ServerBanner';
 import { useTheme } from '../theme';
 import { Button, ButtonRow, Choice, Code, Screen, Section, Toggle } from '../ui';
@@ -25,7 +25,7 @@ const PLACEHOLDERS = {
   none: undefined,
   blurhash: { blurhash: BLURHASH },
   thumbhash: { thumbhash: THUMBHASH },
-  uri: { uri: photoUrl('photo') },
+  uri: { uri: demoPhotoUrl('glacier-sunset') },
 } satisfies Record<string, TurboImageProps['placeholder']>;
 type PlaceholderName = keyof typeof PLACEHOLDERS;
 

@@ -22,6 +22,22 @@ export const largeUrl = (name: string) => `${BASE}/large/demo-${name}.jpg`;
 // About 2 s per image, so placeholders, progress and cancellation are visible.
 export const slowLargeUrl = (name: string) => `${BASE}/slow/large/demo-${name}.jpg`;
 
+// Real photos for the screens people look at: 1200×800 JPEGs, public domain
+// or CC0 (apps/example/fixtures/pd/LICENSES.md). One URL per photo, so two
+// screens showing the same photo share its cache entries.
+export type DemoPhoto =
+  | 'glacier-sunset'
+  | 'glacier-snow'
+  | 'black-bear'
+  | 'waterton-lakes'
+  | 'golden-eagle'
+  | 'sage-grouse'
+  | 'sage-steppe'
+  | 'iss'
+  | 'flower'
+  | 'butterfly';
+export const demoPhotoUrl = (photo: DemoPhoto) => `${BASE}/pd/${photo}.jpg`;
+
 // Sample hashes (the smoke test uses them too); any valid hash works.
 export const BLURHASH = 'LEHV6nWB2yk8pyo0adR*.7kCMdnj';
 export const THUMBHASH = '4AcKPJpwd3dwd3eHh3eAgAj3iA==';
@@ -42,8 +58,8 @@ export const DEMO_SOURCES: DemoSource[] = [
   {
     id: 'photo',
     label: 'Photo',
-    source: { uri: photoUrl('photo') },
-    note: 'A 600×400 JPEG. The second load is a memory-cache hit: no progress, no fade.',
+    source: { uri: demoPhotoUrl('glacier-sunset') },
+    note: 'A 1200×800 JPEG. The second load is a memory-cache hit: no progress, no fade.',
   },
   {
     id: 'large',

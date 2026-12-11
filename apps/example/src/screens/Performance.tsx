@@ -34,11 +34,13 @@ const COUNTS = [100, 500, 1000] as const;
 type Count = (typeof COUNTS)[number];
 
 const DATASETS = {
-  // N distinct 600×400 JPEGs (28 KB each): a feed.
-  unique: { label: 'Unique', path: (i: number) => `/photo/perf-u-${i}.jpg` },
+  // N distinct 600×400 JPEGs (about 25 KB each): a feed. Row i shows
+  // landscape i mod 60, so a recycled row showing another row's image is
+  // visible.
+  unique: { label: 'Unique', path: (i: number) => `/scene/perf-u-${i}.jpg` },
   // The same 12 URLs over and over: an avatar list. With working reuse, the
   // server sees about 12 requests however many rows there are.
-  repeated: { label: 'Repeated ×12', path: (i: number) => `/photo/perf-r-${i % 12}.jpg` },
+  repeated: { label: 'Repeated ×12', path: (i: number) => `/scene/perf-r-${i % 12}.jpg` },
   // N distinct 3000×2000 JPEGs (368 KB each), decoded at the cell's size.
   large: { label: '3000×2000', path: (i: number) => `/large/perf-l-${i}.jpg` },
   // N distinct 3000×2000 JPEGs sent over about 2 s each: scrolling past
@@ -458,7 +460,9 @@ const Cell = memo(function Cell({
         resizeMode="cover"
         {...handlers}
       />
-      {/* The row's index, to tell rows apart: every dataset is one photo. */}
+      {/* The row's index, to check a row against its picture: the photo
+          datasets show landscape index mod 60; the 3000×2000 ones are all
+          one photo. */}
       <Text style={styles.cellIndex}>{index}</Text>
     </View>
   );
