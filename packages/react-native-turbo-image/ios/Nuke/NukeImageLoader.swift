@@ -466,8 +466,9 @@ public final class NukeImageLoader: NSObject, TIImageLoading, @unchecked Sendabl
   private static let keyOnlyURL = URL(string: "turboimage://cache-key")
 
   /// Nuke keys caches by `imageID`, so this addresses a load's entries. The
-  /// URL is never fetched.
-  private static func keyOnlyRequest(_ cacheKey: String) -> ImageRequest {
+  /// URL is never fetched. Internal, not private, so the adapter tests can
+  /// fill the disk tier under a load's key.
+  static func keyOnlyRequest(_ cacheKey: String) -> ImageRequest {
     var request = ImageRequest(url: keyOnlyURL)
     request.imageID = cacheKey
     return request
