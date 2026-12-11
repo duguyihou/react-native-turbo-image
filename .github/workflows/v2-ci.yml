@@ -106,6 +106,43 @@ jobs:
       - run: cmake --build build/core -j
       - run: ctest --test-dir build/core --output-on-failure
 
+  # Coverage-guided fuzzing of the parsers that take app data (cpp/fuzz/),
+  # under ASan and UBSan. Each run starts from the committed seeds, so a
+  # crash it finds is a real bug, not flakiness. Ubuntu's Clang ships
+  # libFuzzer; Apple Clang does not.
+  fuzz:
+    name: C++ core fuzzers
+    needs: versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env: { CC: clang, CXX: clang++ }
+    steps:
+      - uses: actions/checkout@v5
+      - run: >-
+          cmake -S packages/react-native-turbo-image/cpp -B build/fuzz
+          -DCMAKE_BUILD_TYPE=Debug
+          -DTURBOIMAGE_BUILD_FUZZERS=ON
+          -DTURBOIMAGE_SANITIZE=ON
+          -DTURBOIMAGE_WARNINGS_AS_ERRORS=ON
+      - run: cmake --build build/fuzz -j
+      - name: Fuzz for 60 s each
+        run: |
+          mkdir -p tmp/fuzz
+          for name in placeholder request; do
+            target="build/fuzz/${name^}Fuzzer"
+            mkdir -p "tmp/fuzz/${name}"
+            # New inputs go to the first directory, so the seeds stay untouched.
+            "$target" -max_total_time=60 -artifact_prefix=tmp/fuzz/ \
+              "tmp/fuzz/${name}" "packages/react-native-turbo-image/cpp/fuzz/corpus/${name}"
+          done
+      - name: Keep the crashing input
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fuzz-crash
+          path: tmp/fuzz/crash-*
+          if-no-files-found: ignore
+
   js:
     name: TypeScript and JS tests
     needs: versions
