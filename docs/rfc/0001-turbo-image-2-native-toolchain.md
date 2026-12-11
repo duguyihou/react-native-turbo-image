@@ -336,7 +336,7 @@ New in 2.0, expo-image's props. `contentPosition` says where an image that does 
 | `TurboImageLiveText` | Swift 6 | `ios/LiveText` | LoaderAPI, VisionKit | Live Text |
 | `TurboImage` | ObjC++ | `ios/Fabric` | Core, LoaderAPI, TurboImageNuke, React products | RN integration |
 
-- **Public API**: the public headers are `ios/LoaderAPI/include/*.h`, plain ObjC. No Nuke type and no C++ type appears in them or in the JS API. SwiftPM needs a public-headers directory for the Fabric target, so its two plain-ObjC class headers sit in `ios/Fabric/include`; the podspec keeps them private.
+- **Public API**: the public headers are `ios/LoaderAPI/include/*.h`, plain ObjC. No Nuke type and no C++ type appears in them or in the JS API. The Fabric headers in `ios/Fabric` are private to the pod.
 - **No Swift/C++ interop**: the ObjC++ view converts core results into `TIImageRequest`. This avoids `-cxx-interoperability-mode`, which would spread to every target that imports the Swift module.
 - **Adapter lookup by name** ([ADR 0003](../adr/0003-plain-objc-seam-on-ios.md)): `TIImageLoaderRegistry` finds the adapter with `NSClassFromString(@"TurboImageNukeLoader")`. A name typo fails at runtime, not at link time; the example app exercises the lookup in CI. Tests replace the adapter through `TIImageLoaderRegistry+Testing.h` (ADR 0014).
 - **CocoaPods equivalence**: `TurboImage.podspec` compiles the same five trees into one pod, with the same Swift 6 mode, C++20 and Nuke tag.
