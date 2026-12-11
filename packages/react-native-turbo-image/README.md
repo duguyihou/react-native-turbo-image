@@ -1,18 +1,21 @@
 # react-native-turbo-image
 
-Performant image component for React Native, backed by
-[Nuke](https://github.com/kean/Nuke) on iOS and
+TurboImage is an image component for React Native's New Architecture. It
+loads images with [Nuke](https://github.com/kean/Nuke) on iOS and
 [Coil](https://github.com/coil-kt/coil) on Android.
 
-> **2.0 is in beta.** This is the New Architecture-only rewrite, published
-> under npm's `next` tag. Until 2.0.0, `npm install react-native-turbo-image`
-> still gives you the stable 1.x line.
+> **2.0 is in beta.** npm publishes it under the `next` tag. Until 2.0.0,
+> `npm install react-native-turbo-image` installs the stable 1.x release.
 
 ## Requirements
 
-- React Native 0.89 or newer, New Architecture only
-- iOS 16.0 or newer, built with Xcode 27 or newer. React Native's template targets 15.1: raise `platform :ios` in the `Podfile` and the app's deployment target
-- Android `minSdk` 24, Kotlin 2.3 or newer. React Native's template ships 2.2 and declares the Kotlin Gradle plugin without a version: in `android/build.gradle`, raise `kotlinVersion` and also add `:$kotlinVersion` to the plugin's `classpath`, or the compiler stays at 2.2 ([diff](https://github.com/duguyihou/react-native-turbo-image/blob/main/docs/migration-guide.md#1-check-the-requirements))
+- React Native 0.89 or newer, with the New Architecture
+- iOS 16.0 or newer, built with Xcode 27 or newer
+- Android `minSdk` 24, with Kotlin 2.3 or newer
+
+React Native's app template targets iOS 15.1. Raise the deployment target to
+16.0, as the [migration guide](https://github.com/duguyihou/react-native-turbo-image/blob/main/docs/migration-guide.md#1-check-the-requirements)
+shows.
 
 ## Installation
 
