@@ -1,100 +1,131 @@
-# For most projects, this workflow file will not need changing; you simply need
-# to commit it to your repository.
+# CodeQL code scanning for every language the package ships. Native code
+# handles the untrusted input (URIs, headers, image bytes, placeholder
+# hashes), so it is scanned alongside the JS.
 #
-# You may wish to alter this file to override the set of languages analyzed,
-# or to provide custom queries or build logic.
+# Compiled languages need a real build for CodeQL to trace:
+# - c-cpp: the C++ core, built standalone with CMake.
+# - java-kotlin: the library's Kotlin, compiled through the example app
+#   (Gradle needs an app to resolve React Native).
+# - swift: the SwiftPM package (Nuke adapter, Live Text), with the vendored
+#   Nuke xcframeworks built or restored first.
 #
-# ******** NOTE ********
-# We have attempted to detect the languages in your repository. Please check
-# the `language` matrix defined below to confirm you have the correct set of
-# supported CodeQL languages.
-#
-name: 'CodeQL Advanced'
+# TODO: the Fabric view (`ios/Fabric/*.mm`) only builds inside an app through
+# CocoaPods, so CodeQL never sees it. Scanning it needs a traced build of the
+# example app on macOS (~15 min).
+name: CodeQL
 
 on:
   push:
-    branches: ['main']
+    branches: [main]
   pull_request:
-    branches: ['main']
+    branches: [main]
   schedule:
     - cron: '37 3 * * 5'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # Keep in sync with v2-ci.yml.
+  BUN_VERSION: 1.3.13
+  NODE_VERSION: 22.14.0
+  JAVA_VERSION: '17'
+  XCODE_VERSION: '27.2'
 
 jobs:
   analyze:
     name: Analyze (${{ matrix.language }})
-    # Runner size impacts CodeQL analysis time. To learn more, please see:
-    #   - https://gh.io/recommended-hardware-resources-for-running-codeql
-    #   - https://gh.io/supported-runners-and-hardware-resources
-    #   - https://gh.io/using-larger-runners (GitHub.com only)
-    # Consider using larger runners or machines with greater resources for possible analysis time improvements.
-    runs-on: ${{ (matrix.language == 'swift' && 'macos-latest') || 'ubuntu-latest' }}
+    runs-on: ${{ matrix.language == 'swift' && 'xcode-27' || 'ubuntu-latest' }}
+    timeout-minutes: 30
     permissions:
-      # required for all workflows
       security-events: write
-
-      # required to fetch internal or private CodeQL packs
-      packages: read
-
-      # only required for workflows in private repositories
       actions: read
       contents: read
-
     strategy:
       fail-fast: false
       matrix:
         include:
-          # - language: c-cpp
-          #   build-mode: autobuild
-          # - language: java-kotlin
-          #   build-mode: autobuild
-          - language: javascript-typescript
-            build-mode: none
-        # - language: ruby
-        #   build-mode: none
-        # - language: swift
-        #   build-mode: autobuild
-        # CodeQL supports the following values keywords for 'language': 'c-cpp', 'csharp', 'go', 'java-kotlin', 'javascript-typescript', 'python', 'ruby', 'swift'
-        # Use `c-cpp` to analyze code written in C, C++ or both
-        # Use 'java-kotlin' to analyze code written in Java, Kotlin or both
-        # Use 'javascript-typescript' to analyze code written in JavaScript, TypeScript or both
-        # To learn more about changing the languages that are analyzed or customizing the build mode for your analysis,
-        # see https://docs.github.com/en/code-security/code-scanning/creating-an-advanced-setup-for-code-scanning/customizing-your-advanced-setup-for-code-scanning.
-        # If you are analyzing a compiled language, you can modify the 'build-mode' for that language to customize how
-        # your codebase is analyzed, see https://docs.github.com/en/code-security/code-scanning/creating-an-advanced-setup-for-code-scanning/codeql-code-scanning-for-compiled-languages
+          - { language: javascript-typescript, build-mode: none }
+          - { language: c-cpp, build-mode: manual }
+          - { language: java-kotlin, build-mode: manual }
+          - { language: swift, build-mode: manual }
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v5
+      - uses: actions/checkout@v5
 
-      # Initializes the CodeQL tools for scanning.
-      - name: Initialize CodeQL
-        uses: github/codeql-action/init@v3
+      # Toolchains, before CodeQL starts tracing.
+      - if: matrix.language == 'swift'
+        run: sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"
+      - if: matrix.language == 'java-kotlin'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with: { bun-version: '${{ env.BUN_VERSION }}' }
+      - if: matrix.language == 'java-kotlin'
+        uses: actions/setup-node@v5
+        with: { node-version: '${{ env.NODE_VERSION }}', package-manager-cache: false }
+      - if: matrix.language == 'java-kotlin'
+        uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '${{ env.JAVA_VERSION }}' }
+      - if: matrix.language == 'java-kotlin'
+        run: bun install --frozen-lockfile
+      - if: matrix.language == 'java-kotlin'
+        name: Install pinned NDK
+        run: |
+          source scripts/native-versions.env
+          # `yes` dies of SIGPIPE, which pipefail would report as a failure.
+          set +o pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;${ANDROID_NDK_VERSION}" > /dev/null
+
+      # The xcframeworks are binary targets, not scanned; restore or build
+      # them before tracing so their build isn't traced either.
+      - if: matrix.language == 'swift'
+        name: Cache the Nuke and NukeUI xcframeworks
+        id: nuke-cache
+        uses: actions/cache@v6
+        with:
+          path: packages/react-native-turbo-image/ios/vendor
+          key: nuke-xcframeworks-xcode-${{ env.XCODE_VERSION }}-${{ hashFiles('scripts/native-versions.env', 'scripts/build-nuke-xcframework.sh') }}
+      - if: matrix.language == 'swift' && steps.nuke-cache.outputs.cache-hit != 'true'
+        run: bash scripts/build-nuke-xcframework.sh
+
+      # Resolve the package graph before tracing starts. Under CodeQL's
+      # tracer, SwiftPM's manifest sandbox (`sandbox-exec`) fails to spawn
+      # ("Bad CPU type in executable"), so the traced build below neither
+      # resolves packages nor sandboxes the manifest. The manifest is this
+      # repository's own Package.swift, and the build only feeds the scan.
+      - if: matrix.language == 'swift'
+        working-directory: packages/react-native-turbo-image
+        run: xcodebuild -resolvePackageDependencies -scheme TurboImage
+
+      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
-          # If you wish to specify custom queries, you can do so here or in a config file.
-          # By default, queries listed here will override any specified in a config file.
-          # Prefix the list here with "+" to use these queries and those in the config file.
 
-          # For more details on CodeQL's query packs, refer to: https://docs.github.com/en/code-security/code-scanning/automatically-scanning-your-code-for-vulnerabilities-and-errors/configuring-code-scanning#using-queries-in-ql-packs
-          # queries: security-extended,security-and-quality
-
-      # If the analyze step fails for one of the languages you are analyzing with
-      # "We were unable to automatically build your code", modify the matrix above
-      # to set the build mode to "manual" for that language. Then modify this step
-      # to build your code.
-      # ℹ️ Command-line programs to run using the OS shell.
-      # 📚 See https://docs.github.com/en/actions/using-workflows/workflow-syntax-for-github-actions#jobsjob_idstepsrun
-      - if: matrix.build-mode == 'manual'
-        shell: bash
+      - if: matrix.language == 'c-cpp'
         run: |
-          echo 'If you are using a "manual" build mode for one or more of the' \
-            'languages you are analyzing, replace this with the commands to build' \
-            'your code, for example:'
-          echo '  make bootstrap'
-          echo '  make release'
-          exit 1
+          cmake -S packages/react-native-turbo-image/cpp -B build/core -DCMAKE_BUILD_TYPE=Debug
+          cmake --build build/core -j
+      # No daemon and no build cache, so every Kotlin file is compiled
+      # inside the traced process.
+      - if: matrix.language == 'java-kotlin'
+        working-directory: apps/example/android
+        run: >-
+          ./gradlew :react-native-turbo-image:compileDebugKotlin
+          --no-daemon --no-build-cache --console=plain
+      - if: matrix.language == 'swift'
+        working-directory: packages/react-native-turbo-image
+        run: >-
+          xcodebuild -scheme TurboImage -destination 'generic/platform=iOS Simulator'
+          -disableAutomaticPackageResolution -IDEPackageSupportDisableManifestSandbox=YES
+          build
 
-      - name: Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@v3
+      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
-          category: '/language:${{matrix.language}}'
+          category: '/language:${{ matrix.language }}'
