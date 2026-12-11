@@ -6,6 +6,7 @@ import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.net.ConnectivityManager
+import android.util.Size
 import android.view.View
 import android.widget.ImageView
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -147,6 +148,31 @@ class TurboImageViewTest {
     assertEquals(2, loader.loads.size)
   }
 
+  // Coil waits for the first layout and decodes for it; the view must judge
+  // the image by that size, not by its size when the load ends.
+  @Test
+  fun aViewThatGrewAfterTheLayoutItsLoadWaitedForUpgradesWhenTheLoadSucceeds() = onMain {
+    setSource(URL)
+    resize(300, 200)
+    resize(600, 400)
+
+    loader.loads.single().succeed(300, 200, decodedFor = Size(300, 200))
+
+    assertEquals(2, loader.loads.size)
+  }
+
+  @Test
+  fun anImageTheAdapterDidNotDecodeForTheViewIsNeverLoadedAgain() = onMain {
+    resize(300, 200)
+    setSource(URL)
+    // An empty view at the decode, say: Coil decoded the original.
+    loader.loads.single().succeed(300, 200, decodedFor = null)
+
+    resize(900, 600)
+
+    assertEquals(1, loader.loads.size)
+  }
+
   @Test
   fun anUpgradedImageCanBeUpgradedAgain() = onMain {
     showLoadedImage()
@@ -187,7 +213,7 @@ class TurboImageViewTest {
 
     // A callback after cancel (a seam violation) must be ignored.
     events.clear()
-    upgrade.listener.onSuccess(600, 400, false, CacheType.NONE)
+    upgrade.listener.onSuccess(600, 400, false, CacheType.NONE, Size(600, 400))
     assertEquals(emptyList<String>(), eventNames())
   }
 
@@ -767,6 +793,13 @@ class TurboImageViewTest {
   }
 }
 
+/** The area inside [view]'s padding, or null while it has none. */
+private fun contentSize(view: View): Size? {
+  val width = view.width - view.paddingLeft - view.paddingRight
+  val height = view.height - view.paddingTop - view.paddingBottom
+  return if (width > 0 && height > 0) Size(width, height) else null
+}
+
 /**
  * An adapter whose loads finish when a test says so. Like Coil, it sets the
  * image before reporting success and never calls back after a cancel.
@@ -780,10 +813,23 @@ private class FakeLoader : ImageLoaderAdapter {
   ) {
     var cancelled = false
 
-    fun succeed(width: Int, height: Int, animated: Boolean = false, cacheType: CacheType = CacheType.NONE) {
+    // Coil sizes a view-sized decode at once if the view is laid out.
+    private val sizeAtStart = contentSize(target)
+
+    /**
+     * [decodedFor] defaults to Coil's choice when nothing resized the view
+     * between its first layout and now.
+     */
+    fun succeed(
+      width: Int,
+      height: Int,
+      animated: Boolean = false,
+      cacheType: CacheType = CacheType.NONE,
+      decodedFor: Size? = sizeAtStart ?: contentSize(target),
+    ) {
       check(!cancelled) { "a cancelled load cannot succeed" }
       target.setImageDrawable(SizedDrawable(width, height))
-      listener.onSuccess(width, height, animated, cacheType)
+      listener.onSuccess(width, height, animated, cacheType, decodedFor)
     }
 
     fun fail(code: LoadErrorCode = LoadErrorCode.NETWORK) {
