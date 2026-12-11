@@ -88,6 +88,18 @@ use). The libraries alternate order per iteration (A B, then B A), so a
 device warming up or throttling hits both alike. Cold and warm runs of one
 library are adjacent.
 
+Both scripts also read these environment variables:
+
+- `PRESETS`: the presets to run. The default is all of them.
+- `CACHES`: the cache states. The default is `cold warm`.
+- `LIBS`: the libraries. The default is `turbo expo expoMem`. Add `rn`
+  for React Native's own `<Image>`.
+
+On a phone, `bench-ios.sh` also reads `BENCH_HOST`, the Mac's address as
+the phone sees it. The default is the address of the default route's
+interface. `bench-android.sh` also reads `COMPILE`, described in
+[Compilation on Android](#compilation-on-android).
+
 ## Metrics
 
 A metric is **direct** (measured as reported) or **derived** (computed
