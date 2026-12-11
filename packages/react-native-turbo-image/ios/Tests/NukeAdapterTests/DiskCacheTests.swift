@@ -20,7 +20,21 @@ import UIKit
 @MainActor
 @Suite(.serialized)
 struct DiskCacheTests {
-  let adapter = Adapter()
+  /// This test's own HTTP cache folder. Loaders in other suites use the
+  /// app's folder and delete old folders in it, and these tests count and
+  /// move the folders under their root. Not deleted after the test.
+  let root = FileManager.default.temporaryDirectory.appendingPathComponent(
+    UUID().uuidString, isDirectory: true)
+  let adapter: Adapter
+
+  init() {
+    adapter = Adapter(loader: NukeImageLoader(minimumSweepThreshold: 512, httpCacheRoot: root))
+  }
+
+  /// A loader on the same folder, as at the app's next launch.
+  func relaunch() -> Adapter {
+    Adapter(loader: NukeImageLoader(minimumSweepThreshold: 512, httpCacheRoot: root))
+  }
 
   /// A request under a fresh key, for a host that does not resolve.
   func request(httpCache: Bool) -> TIImageRequest {
@@ -103,9 +117,6 @@ struct DiskCacheTests {
     try storeResponse(for: request(httpCache: true), in: adapter.loader)
     try await Task.sleep(for: .milliseconds(300))
 
-    let root = try #require(
-      FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
-    ).appendingPathComponent("com.turboimage.URLCache")
     let folders = try FileManager.default.contentsOfDirectory(atPath: root.path)
     #expect(folders.count == 1, "\(folders)")
   }
@@ -119,8 +130,6 @@ struct DiskCacheTests {
     try storeResponse(for: cached, in: adapter.loader)
     try await Task.sleep(for: .seconds(1))
     let fileManager = FileManager.default
-    let root = try #require(fileManager.urls(for: .cachesDirectory, in: .userDomainMask).first)
-      .appendingPathComponent("com.turboimage.URLCache")
     let before = fileManager.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try fileManager.copyItem(at: root, to: before)
     let namesBefore = Set(try fileManager.contentsOfDirectory(atPath: root.path))
@@ -136,7 +145,7 @@ struct DiskCacheTests {
         at: root.appendingPathComponent(name), withIntermediateDirectories: true)
     }
 
-    let relaunched = Adapter()
+    let relaunched = relaunch()
     #expect(await relaunched.load(cached).image == nil)
   }
 
@@ -148,7 +157,7 @@ struct DiskCacheTests {
     // `URLCache` writes to disk later; a new instance reads only the disk.
     try await Task.sleep(for: .seconds(1))
 
-    let relaunched = Adapter()
+    let relaunched = relaunch()
 
     #expect(await relaunched.load(cached).image != nil)
   }

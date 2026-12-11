@@ -91,12 +91,19 @@ public final class NukeImageLoader: NSObject, TIImageLoading, @unchecked Sendabl
   /// Must equal `DISK_CACHE_BYTES` on Android (CoilLoaderSetup.kt).
   static let diskCacheBytes = 150 * 1024 * 1024
 
+  /// The app's HTTP cache folder.
+  static let defaultHTTPCacheRoot = FileManager.default.urls(
+    for: .cachesDirectory, in: .userDomainMask
+  ).first?.appendingPathComponent("com.turboimage.URLCache", isDirectory: true)
+
   @objc public override convenience init() {
     self.init(minimumSweepThreshold: 512)
   }
 
-  /// `minimumSweepThreshold` is lowered only by tests.
-  init(minimumSweepThreshold: Int) {
+  /// Only tests change these. They lower `minimumSweepThreshold`. They give a
+  /// loader its own `httpCacheRoot`, because every loader deletes the older
+  /// folders under its root and test suites run in parallel.
+  init(minimumSweepThreshold: Int, httpCacheRoot: URL? = defaultHTTPCacheRoot) {
     self.minimumSweepThreshold = minimumSweepThreshold
     sweepThreshold = minimumSweepThreshold
     // Own pipelines and caches, not Nuke's shared ones, so the host app's Nuke
@@ -131,8 +138,7 @@ public final class NukeImageLoader: NSObject, TIImageLoading, @unchecked Sendabl
     }
     // Continue the generation the last launch used. Folders it left behind
     // (and 2.0 betas' cache, kept in the root itself) are deleted.
-    httpCacheRoot = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
-      .appendingPathComponent("com.turboimage.URLCache", isDirectory: true)
+    self.httpCacheRoot = httpCacheRoot
     httpGeneration = Self.latestHTTPGeneration(in: httpCacheRoot)
     let cache = Self.makeURLCache(generation: httpGeneration, in: httpCacheRoot)
     httpTier = HTTPTier(cache: cache, pipeline: makeHTTPPipeline(cache))
