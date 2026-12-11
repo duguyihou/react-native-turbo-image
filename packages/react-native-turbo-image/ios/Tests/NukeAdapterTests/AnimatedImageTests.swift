@@ -16,6 +16,23 @@ import UniformTypeIdentifiers
 struct AnimatedImageTests {
   let adapter = Adapter()
 
+  // MARK: The image view
+
+  /// Smart Invert is decided by `accessibilityIgnoresInvertColors` on the
+  /// TurboImage view, which covers this subview. NukeUI's view opts out on
+  /// its own, which the app could not undo.
+  @Test func theImageViewLeavesSmartInvertToTheApp() async throws {
+    let view = try adapter.animatedView()
+    #expect(view.accessibilityIgnoresInvertColors == false)
+
+    // Still so once it shows an image and plays an animation.
+    let loaded = await adapter.load(
+      adapter.request(for: try Fixture.gif(), decodeSize: CGSize(width: 20, height: 15)))
+    adapter.loader.display(try #require(loaded.image), animation: loaded.animation, in: view)
+
+    #expect(view.accessibilityIgnoresInvertColors == false)
+  }
+
   // MARK: What a load delivers
 
   @Test func animatedImageArrivesAsAStillWithAnAnimation() async throws {

@@ -336,6 +336,19 @@ describe('allowDownscaling', () => {
   });
 });
 
+describe('accessibilityIgnoresInvertColors', () => {
+  it('keeps images out of Smart Invert by default', () => {
+    expect(nativeProps(render()).accessibilityIgnoresInvertColors).toBe(true);
+  });
+
+  it('lets an image invert when set to false', () => {
+    expect(
+      nativeProps(render({ accessibilityIgnoresInvertColors: false }))
+        .accessibilityIgnoresInvertColors
+    ).toBe(false);
+  });
+});
+
 describe('1.x props that 2.0 ignores', () => {
   it('does not forward format or isProgressiveImageRenderingEnabled to native', () => {
     const props = nativeProps(render({ format: 'gif', isProgressiveImageRenderingEnabled: false }));

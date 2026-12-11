@@ -230,6 +230,10 @@ public final class NukeImageLoader: NSObject, TIImageLoading, @unchecked Sendabl
     let imageView = AnimatedImageView()
     // Loop forever like Android, whatever the file says.
     imageView.playerOptions.loopCount = .infinite
+    // NukeUI opts every image out of Smart Invert, which the app could not
+    // undo. `accessibilityIgnoresInvertColors` on the TurboImage view decides
+    // instead (true unless the app says otherwise); it covers this subview.
+    imageView.accessibilityIgnoresInvertColors = false
     return imageView
   }
 

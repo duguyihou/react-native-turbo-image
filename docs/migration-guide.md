@@ -269,7 +269,7 @@ These compile unchanged but can change what your app does.
 
 - `format` is ignored: GIF, APNG, animated WebP and SVG are detected from the bytes. `isProgressiveImageRenderingEnabled` is ignored, and had no effect in 1.x either. Delete both.
 - On iOS an animation shows its first frame while Reduce Motion is on or Auto-Play Animated Images is off (Settings › Accessibility › Motion), and `paused={false}` does not override that. Animations loop while shown, on both platforms.
-- On iOS, Smart Invert no longer inverts images.
+- On iOS, Smart Invert no longer inverts images. Set `accessibilityIgnoresInvertColors={false}` on one that should invert, such as an icon.
 
 ### Jest
 
