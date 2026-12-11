@@ -115,9 +115,15 @@ struct DiskCacheTests {
     adapter.loader.clearDiskCache()
     // `URLCache` makes its folder on its first write.
     try storeResponse(for: request(httpCache: true), in: adapter.loader)
-    try await Task.sleep(for: .milliseconds(300))
 
-    let folders = try FileManager.default.contentsOfDirectory(atPath: root.path)
+    // The deletes run on a background queue. Poll for them: a fixed 300 ms
+    // wait was too short on a CI runner, which left all three folders.
+    var folders = try FileManager.default.contentsOfDirectory(atPath: root.path)
+    let deadline = ContinuousClock.now + .seconds(10)
+    while folders.count != 1, ContinuousClock.now < deadline {
+      try await Task.sleep(for: .milliseconds(50))
+      folders = try FileManager.default.contentsOfDirectory(atPath: root.path)
+    }
     #expect(folders.count == 1, "\(folders)")
   }
 
