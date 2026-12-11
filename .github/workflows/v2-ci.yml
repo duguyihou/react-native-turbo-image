@@ -247,8 +247,11 @@ jobs:
       - name: Install the emulator and its system image
         if: matrix.variant == 'release'
         run: |
+          # ldd, not `emulator -version`: that starts QEMU, which also needs host
+          # libraries (libpulse) no retry installs. A broken download shows up
+          # as one of the emulator's own libraries "not found".
           bash scripts/install-android-package.sh emulator "$ANDROID_HOME/emulator" \
-            "$ANDROID_HOME/emulator/emulator" -version
+            bash -c 'test -x "$1" && ! ldd "$1" | grep "not found"' _ "$ANDROID_HOME/emulator/emulator"
           image="$ANDROID_HOME/system-images/android-35/google_apis/x86_64"
           bash scripts/install-android-package.sh 'system-images;android-35;google_apis;x86_64' \
             "$image" test -f "$image/system.img"
@@ -425,8 +428,11 @@ jobs:
       - name: Install the emulator and its system image
         if: matrix.platform == 'android'
         run: |
+          # ldd, not `emulator -version`: that starts QEMU, which also needs host
+          # libraries (libpulse) no retry installs. A broken download shows up
+          # as one of the emulator's own libraries "not found".
           bash scripts/install-android-package.sh emulator "$ANDROID_HOME/emulator" \
-            "$ANDROID_HOME/emulator/emulator" -version
+            bash -c 'test -x "$1" && ! ldd "$1" | grep "not found"' _ "$ANDROID_HOME/emulator/emulator"
           image="$ANDROID_HOME/system-images/android-35/google_apis/x86_64"
           bash scripts/install-android-package.sh 'system-images;android-35;google_apis;x86_64' \
             "$image" test -f "$image/system.img"
