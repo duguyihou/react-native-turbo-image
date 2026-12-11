@@ -210,7 +210,8 @@ enum class LoadErrorCode : std::int32_t {
 [[nodiscard]] std::string_view loadErrorCodeName(LoadErrorCode code);
 
 // Canonical cache-key form of a URI: lower-case ASCII scheme and host (not
-// userinfo), fragment dropped. Path and query are kept byte for byte.
+// userinfo), fragment dropped. Path and query are kept byte for byte, and so
+// is all of a key whose "://" comes after its first '/', '?' or '#'.
 [[nodiscard]] std::string canonicalCacheKey(std::string_view uri);
 
 // Whether two URIs share an origin: scheme, host and port, ignoring case
