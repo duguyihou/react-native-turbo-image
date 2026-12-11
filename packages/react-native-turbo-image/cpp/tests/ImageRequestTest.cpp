@@ -20,6 +20,8 @@ TEST(IsRemoteSource, OnlyHttpAndHttpsAreFetched) {
   EXPECT_FALSE(isRemoteSource("android.resource://com.example/drawable/a"));
   EXPECT_FALSE(isRemoteSource("cdn.example.com/a.png"));
   EXPECT_FALSE(isRemoteSource(""));
+  // A "://" in the path or query ends no scheme.
+  EXPECT_FALSE(isRemoteSource("cdn.example.com/a?next=https://b"));
 }
 
 TEST(SameOrigin, ComparesSchemeHostAndPort) {
@@ -83,6 +85,16 @@ TEST(CanonicalCacheKey, EndsTheHostWhereOkHttpDoes) {
 
 TEST(CanonicalCacheKey, LeavesSchemelessInputUntouched) {
   EXPECT_EQ(canonicalCacheKey("Avatars/Ada.png"), "Avatars/Ada.png");
+}
+
+TEST(CanonicalCacheKey, LeavesAKeyWhoseOnlySchemeIsInItsQueryUntouched) {
+  // An explicit `cacheKey` may quote a URI. A "://" past the first '/' or
+  // '?' ends no scheme, as for `sameOrigin`, so nothing before it is a host.
+  EXPECT_EQ(canonicalCacheKey("User/1?src=HTTPS://CDN.example.com/a.png"),
+            "User/1?src=HTTPS://CDN.example.com/a.png");
+  EXPECT_EQ(canonicalCacheKey("Avatars/HTTPS://CDN"), "Avatars/HTTPS://CDN");
+  EXPECT_EQ(canonicalCacheKey("HTTPS://CDN.example.com/a?next=HTTPS://B"),
+            "https://cdn.example.com/a?next=HTTPS://B");
 }
 
 TEST(CanonicalCacheKey, KeepsUserinfoCase) {
