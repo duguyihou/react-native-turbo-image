@@ -33,6 +33,7 @@ import java.io.File
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.math.roundToInt
 
 /**
  * A load through the adapter: the decode size, the failure codes, progress,
@@ -250,6 +251,28 @@ internal class LoadingTest : AdapterTest() {
 
     assertEquals(150 to 100, contained.width to contained.height)
     assertEquals(300 to 200, covering.width to covering.height)
+  }
+
+  /**
+   * `scale-down` draws an SVG smaller than its view at its own size, even
+   * after a `contain` view of the same size drew it to fill: the two
+   * drawings must not share a memory entry.
+   */
+  @Test
+  fun underScaleDownAnSvgSmallerThanItsViewIsDrawnAtItsOwnSize() {
+    val density = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
+    // logo.svg is 120×80 dp; the view is wider than that on any screen.
+    val uri = fixture("logo.svg")
+    val width = (120 * density * 3).roundToInt()
+    val height = (80 * density * 3).roundToInt()
+    val contained = load(resolve(uri, resizeMode = ResizeMode.CONTAIN), width, height)
+
+    val scaledDown = load(resolve(uri, resizeMode = ResizeMode.SCALE_DOWN), width, height)
+
+    // One pixel of slack for rounding.
+    assertEquals("contain fills the view", width.toFloat(), checkNotNull(contained.width).toFloat(), 1f)
+    assertEquals(120 * density, checkNotNull(scaledDown.width).toFloat(), 1f)
+    assertEquals(80 * density, checkNotNull(scaledDown.height).toFloat(), 1f)
   }
 
   /** `resize` bounds the width, whatever the view's size. */

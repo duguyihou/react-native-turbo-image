@@ -521,16 +521,18 @@ TEST(Property, DecodeTargetsFollowTheirPrecedence) {
     request.headers.clear();
     const auto r = *resolveRequest(request).request;
     const auto spec = resolveProcessing(request.processing, request.pixelRatio);
-    // A vector ignores only `allowDownscaling`.
-    if (request.allowDownscaling) {
-      EXPECT_EQ(r.decode, r.vectorDecode);
-    } else {
+    // A vector ignores `allowDownscaling`, and `scale-down` draws it at its
+    // own size; otherwise it follows the bitmap's rules.
+    if (!request.allowDownscaling) {
       EXPECT_EQ(r.decode.kind, DecodeSize::Kind::Original);
+    } else if (request.resizeMode != ResizeMode::ScaleDown) {
+      EXPECT_EQ(r.decode, r.vectorDecode);
     }
     const auto& v = r.vectorDecode;
     if (spec.resizeWidth > 0) {
       EXPECT_EQ(v, (DecodeSize{DecodeSize::Kind::Width, spec.resizeWidth, false}));
-    } else if (spec.blurRadius > 0 || request.resizeMode == ResizeMode::Center) {
+    } else if (spec.blurRadius > 0 || request.resizeMode == ResizeMode::Center ||
+               request.resizeMode == ResizeMode::ScaleDown) {
       EXPECT_EQ(v.kind, DecodeSize::Kind::Original);
     } else {
       EXPECT_EQ(v.kind, DecodeSize::Kind::View);
