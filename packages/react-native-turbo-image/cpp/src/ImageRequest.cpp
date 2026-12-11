@@ -57,7 +57,8 @@ bool isValidHeader(const Header& header) {
 //   1. `allowDownscaling` off: original (skipped for vectors, `!hasPixels`).
 //   2. `resize`: that width.
 //   3. `blur`: original, since its radius is in image pixels.
-//   4. `center`: original, since it draws 1:1.
+//   4. `center`: original, since it draws 1:1. For a vector, `scale-down`
+//      too: it draws at its own size when that fits.
 //   5. Otherwise the view's size.
 DecodeSize resolveDecodeSize(const ImageRequest& request, const ProcessingSpec& processing,
                              bool hasPixels) {
@@ -69,6 +70,15 @@ DecodeSize resolveDecodeSize(const ImageRequest& request, const ProcessingSpec& 
     return {.kind = DecodeSize::Kind::Width, .width = processing.resizeWidth, .fill = false};
   }
   if (processing.blurRadius > 0 || request.resizeMode == ResizeMode::Center) {
+    return original;
+  }
+  // A bitmap decoded for the view is never upscaled, so it keeps its own
+  // size when smaller, which `scale-down` needs. A vector is drawn at any
+  // size it is given, so drawn for the view it would always fill it. Its
+  // own size instead: placement shrinks it when it does not fit.
+  // TODO: cap the draw at the view's size, for SVGs with a canvas far
+  // larger than their view (drawn up to 4096 px a side, as for `center`).
+  if (!hasPixels && request.resizeMode == ResizeMode::ScaleDown) {
     return original;
   }
   // Contain and scale-down fit inside the view; cover and stretch cover it.

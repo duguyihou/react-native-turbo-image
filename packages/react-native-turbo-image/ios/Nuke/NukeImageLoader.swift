@@ -590,8 +590,10 @@ public final class NukeImageLoader: NSObject, TIImageLoading, @unchecked Sendabl
     let vector = request.vectorDecodeSize
     let sameAsDecodeBound =
       vector == request.decodeSize && request.vectorDecodeFill == request.decodeFill
-    // Zero means the image's own size.
-    guard vector.width > 0, !sameAsDecodeBound else { return base }
+    guard !sameAsDecodeBound else { return base }
+    // Zero is the image's own size; with a view-sized decode bound that is
+    // `scale-down`, which must not share a `contain` view's drawing.
+    guard vector.width > 0 else { return "\(base)@vector=own" }
     // Same rounding as `VectorTarget.draw`.
     let size = "\(Int(vector.width.rounded()))x\(Int(vector.height.rounded()))"
     return "\(base)@vector=\(size)\(request.vectorDecodeFill ? ",fill" : "")"
