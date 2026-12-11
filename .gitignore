@@ -23,6 +23,8 @@ xcuserdata
 *.xccheckout
 *.moved-aside
 DerivedData
+# SwiftPM build cache
+.build/
 *.hmap
 *.ipa
 *.xcuserstate
