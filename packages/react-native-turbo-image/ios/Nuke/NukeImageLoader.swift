@@ -528,10 +528,24 @@ public final class NukeImageLoader: NSObject, TIImageLoading, @unchecked Sendabl
     if request.httpCache && !request.diskCacheRead {
       urlRequest.cachePolicy = .reloadIgnoringLocalCacheData
     }
-    var nukeRequest = ImageRequest(urlRequest: urlRequest, options: options)
-    // `imageID` keys both Nuke's memory and data caches.
-    nukeRequest.imageID = request.cacheKey
-    nukeRequest.thumbnail = thumbnail(for: request)
+    var nukeRequest: ImageRequest
+    if let bundledImage = request.bundledImage {
+      // Compiled into the app, not at `url` (TIImageRequest.h): nothing to
+      // download or decode, so no thumbnail. The id keys memory as `imageID`
+      // would; a local source has no disk tier.
+      let provider = UncheckedSendable(bundledImage)
+      nukeRequest = ImageRequest(
+        id: request.cacheKey,
+        image: {
+          guard let image = provider.value() else { throw BundledImageMissing() }
+          return ImageContainer(image: image)
+        }, options: options)
+    } else {
+      nukeRequest = ImageRequest(urlRequest: urlRequest, options: options)
+      // `imageID` keys both Nuke's memory and data caches.
+      nukeRequest.imageID = request.cacheKey
+      nukeRequest.thumbnail = thumbnail(for: request)
+    }
     // One opaque step. Its id keys memory; disk keeps the original (like
     // Coil). A nil result fails as `decode`.
     if let processor = request.processor, !request.processorKey.isEmpty {
@@ -626,6 +640,10 @@ private final class PlayableAnimation: NSObject, Sendable {
     self.fitsView = fitsView
   }
 }
+
+/// A bundled image the app does not have (RN logs the name). Classified
+/// like a missing local file, which is `network` on both platforms.
+struct BundledImageMissing: Error {}
 
 /// For values made safe by contract rather than by the type system.
 private struct UncheckedSendable<Value>: @unchecked Sendable {

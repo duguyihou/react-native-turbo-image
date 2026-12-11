@@ -16,6 +16,11 @@
 	<string>6.0</string>
 	<key>CFBundleName</key>
 	<string>$(PRODUCT_NAME)</string>
+	<!-- RN 0.89's new-app default: require() images are compiled into
+	     RNAssets.bundle (an asset catalog), not copied as files. On, so the
+	     smoke test covers the path new apps take. -->
+	<key>RCTUseAssetCatalog</key>
+	<true/>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

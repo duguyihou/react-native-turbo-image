@@ -37,13 +37,13 @@ tvOS device SDK. It has never run on a device. Android TV has not been tried.
 |---|---|---|---|
 | Coil 3.6.3 | ❌ metadata 2.4 unreadable by 2.2. The library's Gradle check fails early with a fix-it message | ✅ | ✅ R8 release smoke test passes (0.89.0-rc.1 with Kotlin 2.3.21, so 2.3 reads Coil's 2.4 metadata; 0.89.0 with the pinned 2.4.21, 54/54, 2026-12-11) |
 | Android NDK | 27.1 ✅ | 27.1 ✅ | 28.2 ✅ (AGP auto-installs it) |
-| iOS (CocoaPods, Release simulator) | — | ✅ | ✅ smoke 54/54 and view tests 45/45 (2026-12-11). ❌ with `RCTUseAssetCatalog` (below) |
+| iOS (CocoaPods, Release simulator) | — | ✅ | ✅ smoke 54/54 and view tests 45/45 (2026-12-11), with `RCTUseAssetCatalog` on (below) |
 
 RN 0.89 app-side changes, none of them in TurboImage itself:
 
 - Apps must add `@react-native/community-cli-plugin` as a devDependency. `bundle` moved there, and release bundling fails without it.
 - `DefaultReactActivityDelegate(activity, name, fabricEnabled)` is removed. The example uses the two-argument form, which also works on 0.88.
-- **Open:** the 0.89 template sets `RCTUseAssetCatalog` in `Info.plist`, so a Release build compiles `require()` images into `RNAssets.bundle` instead of copying them as files. TurboImage on iOS loads the file path and fails (`requireAsset` smoke scenario, reported as `network`). Apps upgraded from 0.88 don't have the key; new 0.89 apps do. The example leaves it out until the loader resolves catalog assets.
+- The 0.89 template sets `RCTUseAssetCatalog` in `Info.plist`, so a Release build compiles `require()` images into `RNAssets.bundle` instead of copying them as files, and the URL JS resolves names a file that isn't there. On iOS, TurboImage then takes the image from the catalog as React Native's `<Image>` does (`RCTImageFromLocalAssetURL`). Such an image has nothing to decode, so `allowDownscaling` doesn't shrink it; processing (blur, tint, `resize`) still applies. The example sets the key, so the `requireAsset` smoke scenario covers it. An incremental build can keep a copy of the image from before the key was set and hide a failure; CI builds from scratch.
 - Upgrading an existing app: `pod install` keeps `React-Core-prebuilt` at the old version that `Podfile.lock` records, and the build fails on a missing `React/RCTArrayBuffer.h`. Run `pod update React-Core-prebuilt` once.
 - The library's `react-native` peer range is `*`, so a pre-release raises no peer warning. A range such as `>=0.88.0` excludes every pre-release, and every react-native-tvos version is one (`0.88.1-0`), so `npm install` would fail for Apple TV apps.
 
