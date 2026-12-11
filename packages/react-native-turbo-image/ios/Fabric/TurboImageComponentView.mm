@@ -26,6 +26,14 @@ using namespace facebook::react;
 
 namespace {
 
+// An image's own size in pixels, as on Android. A vector has no `CGImage`
+// and its size is its canvas in points, so it counts at the screen's scale,
+// as `getSize` reports it.
+CGSize ownSizeInPixels(UIImage *image) {
+  const CGFloat scale = image.CGImage == nil ? RCTScreenScale() : image.scale;
+  return CGSizeMake(image.size.width * scale, image.size.height * scale);
+}
+
 // The seam's codes are cast to the core's, so they must match exactly.
 #define TI_ASSERT_SAME_CODE(seam, core)                                                      \
   static_assert(static_cast<int>(seam) == static_cast<int>(turboimage::LoadErrorCode::core), \
@@ -695,9 +703,7 @@ struct TIStepEffects {
   }
   [self showFinalImage:image animation:animation fade:!fromMemoryCache];
   [self updateLiveText];
-  // In pixels, as on Android.
-  const CGFloat scale = image.scale > 0 ? image.scale : 1;
-  [self emitSuccess:CGSizeMake(image.size.width * scale, image.size.height * scale)
+  [self emitSuccess:ownSizeInPixels(image)
              source:source
           cacheType:cacheType
            animated:animation != nil];
@@ -843,11 +849,11 @@ struct TIStepEffects {
     _imageView.frame = box;
     return;
   }
+  // Own size in points: a bitmap is drawn at pixels over the screen scale,
+  // as on Android; a vector at its canvas.
+  const CGSize pixels = ownSizeInPixels(image);
   const CGFloat screenScale = RCTScreenScale();
-  const CGSize points = image.CGImage == nil
-                            ? image.size
-                            : CGSizeMake(image.size.width * image.scale / screenScale,
-                                         image.size.height * image.scale / screenScale);
+  const CGSize points = CGSizeMake(pixels.width / screenScale, pixels.height / screenScale);
   const auto placed =
       turboimage::placeImage({points.width, points.height}, {box.size.width, box.size.height},
                              toCoreResizeMode(props.resizeMode),
