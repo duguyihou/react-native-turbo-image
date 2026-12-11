@@ -108,7 +108,7 @@ jobs:
 
   # TLC checks every order of view-lifecycle events against the rules in
   # verification/view-lifecycle/. What the model covers:
-  # .claude/skills/verify-view-lifecycle/SKILL.md.
+  # verification/view-lifecycle/README.md.
   view-lifecycle-model:
     name: View lifecycle model (TLA+)
     needs: versions
