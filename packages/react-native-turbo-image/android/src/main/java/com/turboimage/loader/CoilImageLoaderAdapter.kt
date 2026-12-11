@@ -101,6 +101,7 @@ internal class CoilImageLoaderAdapter(context: Context, cacheSizes: CacheSizes =
               result.image.height,
               isAnimated(result.image, target),
               cacheType(result.dataSource, request),
+              result.request.laidOutDecodeSize(),
             )
           },
           onError = { _, result ->

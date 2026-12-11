@@ -2,6 +2,7 @@ package com.turboimage.loader
 
 import android.content.res.Resources
 import android.graphics.drawable.Drawable
+import android.util.Size
 import android.widget.ImageView
 import com.turboimage.core.ResolvedRequest
 
@@ -110,9 +111,12 @@ internal interface ImageLoaderAdapter {
 
     /**
      * `animated`: the image plays (GIF, APNG, animated WebP). `cacheType`:
-     * which of TurboImage's caches served it.
+     * which of TurboImage's caches served it. `decodedFor`: for a
+     * view-sized decode, the target's size, in pixels inside its padding,
+     * that bounded the decode (taken at start, or at the first layout);
+     * null when the decode was not bounded by the view.
      */
-    fun onSuccess(width: Int, height: Int, animated: Boolean, cacheType: CacheType)
+    fun onSuccess(width: Int, height: Int, animated: Boolean, cacheType: CacheType, decodedFor: Size?)
 
     /**
      * @param code a `turboimage::LoadErrorCode` value.

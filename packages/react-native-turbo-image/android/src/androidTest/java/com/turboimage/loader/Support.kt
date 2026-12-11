@@ -2,6 +2,7 @@ package com.turboimage.loader
 
 import android.graphics.drawable.Drawable
 import android.os.Bundle
+import android.util.Size
 import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.activity.ComponentActivity
@@ -56,6 +57,8 @@ internal data class Outcome(
   val animated: Boolean = false,
   /** Which cache served it, or null if the load failed or never completed. */
   val cacheType: CacheType? = null,
+  /** The view size the decode was bounded by, or null if none. */
+  val decodedFor: Pair<Int, Int>? = null,
   /** A `LoadErrorCode`, or null if the load succeeded or never completed. */
   val error: LoadErrorCode? = null,
   val message: String? = null,
@@ -171,8 +174,16 @@ internal abstract class AdapterTest {
         }
     }
 
-    override fun onSuccess(width: Int, height: Int, animated: Boolean, cacheType: CacheType) {
-      result = result.copy(width = width, height = height, animated = animated, cacheType = cacheType, completed = true)
+    override fun onSuccess(width: Int, height: Int, animated: Boolean, cacheType: CacheType, decodedFor: Size?) {
+      result =
+        result.copy(
+          width = width,
+          height = height,
+          animated = animated,
+          cacheType = cacheType,
+          decodedFor = decodedFor?.let { it.width to it.height },
+          completed = true,
+        )
       done.countDown()
     }
 
@@ -200,6 +211,18 @@ internal abstract class AdapterTest {
     val pending = Pending(view)
     onMain { pending.handle = adapter.load(view, request, options, pending) }
     return pending
+  }
+
+  /** A new image view outside the window: not laid out until [attach]. */
+  protected fun detachedView(): ImageView {
+    lateinit var view: ImageView
+    scenario.onActivity { activity -> view = ImageView(activity) }
+    return view
+  }
+
+  /** Adds [view] to the window at exactly this size; it lays out on the next frame. */
+  protected fun attach(view: ImageView, width: Int, height: Int) {
+    scenario.onActivity { activity -> activity.root.addView(view, FrameLayout.LayoutParams(width, height)) }
   }
 
   /** A new image view in the window, laid out at exactly this size. */
