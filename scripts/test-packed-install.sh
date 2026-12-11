@@ -1,22 +1,20 @@
 #!/usr/bin/env bash
-# Packs the npm tarball, installs it into a new app from the RN template
-# (react-native-tvos for `tvos`), builds a release app, and waits for it to
+# Packs the npm tarball, installs it into a new app from the RN template,
+# builds a release app, and waits for it to
 # report an image loaded. Checks the *published* files are complete. The app
 # lives outside the repo so the workspace's node_modules can't hide a gap.
 #
-# Needs network, and a booted simulator (ios), Apple TV simulator (tvos), or
-# connected device (android).
+# Needs network, and a booted simulator (ios) or connected device (android).
 #
-# Usage: scripts/test-packed-install.sh <ios|tvos|android> [work-dir]
+# Usage: scripts/test-packed-install.sh <ios|android> [work-dir]
 #        work-dir defaults to a new temp dir, kept for inspection.
-# Exit:  0 on a loaded image, 1 on failure, 2 on bad usage; 3 (tvos) when it
-#        built but no Apple TV simulator is booted.
+# Exit:  0 on a loaded image, 1 on failure, 2 on bad usage.
 
 set -euo pipefail
 
 platform="${1:-}"
-if [[ "${platform}" != "ios" && "${platform}" != "tvos" && "${platform}" != "android" ]]; then
-  echo "usage: $0 <ios|tvos|android> [work-dir]" >&2
+if [[ "${platform}" != "ios" && "${platform}" != "android" ]]; then
+  echo "usage: $0 <ios|android> [work-dir]" >&2
   exit 2
 fi
 
@@ -25,10 +23,6 @@ v2_root="$(cd "${script_dir}/.." && pwd)"
 pkg="${v2_root}/packages/react-native-turbo-image"
 # shellcheck source=./native-versions.env source-path=SCRIPTDIR
 source "${script_dir}/native-versions.env"
-
-# Fork versions are <RN version>-<revision>; its template lags behind RN.
-tvos_fork_version="${REACT_NATIVE_VERSION}-0"
-tvos_template_version="0.83.0-0"
 
 work="${2:-$(mktemp -d "${TMPDIR:-/tmp}/turboimage-packed-install.XXXXXX")}"
 mkdir -p "${work}"
@@ -62,59 +56,18 @@ mv "${app}/_gitignore" "${app}/.gitignore"
 mv "${app}/_watchmanconfig" "${app}/.watchmanconfig"
 mv "${app}/ios/_xcode.env" "${app}/ios/.xcode.env"
 
-if [[ "${platform}" == "tvos" ]]; then
-  # Take only the iOS project from the tvOS template; keep the RN template's
-  # JS side so it matches the RN version under test.
-  (cd "${work}/template" \
-    && mkdir tv \
-    && npm pack --silent --pack-destination tv "@react-native-tvos/template-tv@${tvos_template_version}" > /dev/null \
-    && tar -xzf tv/*.tgz -C tv)
-  rm -rf "${app}/ios"
-  cp -R "${work}/template/tv/package/template/ios" "${app}/ios"
-  mv "${app}/ios/_xcode.env" "${app}/ios/.xcode.env"
-  # The tvOS SDK 27 traps apps without a scene lifecycle, which the tvOS
-  # template lacks; borrow the RN template's delegates and scene manifest
-  # (in AppDelegate.swift, the only file the tvOS project compiles).
-  # TODO: drop once a tvOS template with a scene delegate is published.
-  rn_template_app="${work}/template/package/template/ios/HelloWorld"
-  cat "${rn_template_app}/AppDelegate.swift" "${rn_template_app}/SceneDelegate.swift" \
-    > "${app}/ios/HelloWorld/AppDelegate.swift"
-  scene_manifest="$(plutil -extract UIApplicationSceneManifest xml1 -o - "${rn_template_app}/Info.plist")"
-  plutil -insert UIApplicationSceneManifest -xml "${scene_manifest}" "${app}/ios/HelloWorld/Info.plist"
-  # Install the fork as `react-native`. Drop new-app-screen: it peers on the
-  # exact upstream version, and the app below doesn't use it.
-  sed -i.bak -E \
-    -e "s|\"react-native\": \"${REACT_NATIVE_VERSION}\"|\"react-native\": \"npm:react-native-tvos@${tvos_fork_version}\"|" \
-    -e '/@react-native\/new-app-screen/d' \
-    "${app}/package.json"
-  rm "${app}/package.json.bak"
-  grep -q "npm:react-native-tvos@${tvos_fork_version}" "${app}/package.json"
-  # A fork dependency peers on upstream RN, so npm nests a second RN copy,
-  # which breaks Fabric components ("View config getter callback ... must be
-  # a function"). `overrides` forces one copy; spelled out because npm can't
-  # resolve `$react-native` to an alias.
-  # shellcheck disable=SC2016 # JavaScript, not shell: nothing to expand.
-  node -e '
-    const fs = require("fs");
-    const [file, spec] = process.argv.slice(1);
-    const manifest = JSON.parse(fs.readFileSync(file, "utf8"));
-    manifest.overrides = { ...manifest.overrides, "react-native": spec };
-    fs.writeFileSync(file, JSON.stringify(manifest, null, 2) + "\n");
-  ' "${app}/package.json" "npm:react-native-tvos@${tvos_fork_version}"
-fi
-
 # No Kotlin step: React Native 0.89's template uses 2.3.21, which reads
 # Coil's metadata (migration guide).
 
-# Migration-guide step: raise the iOS/tvOS target to 16.0 (Nuke 14), in both
-# the Podfile and the Xcode project.
+# Migration-guide step: raise the iOS target to 16.0 (Nuke 14), in both the
+# Podfile and the Xcode project.
 sed -i.bak -E \
-  -e "s/^platform :(ios|tvos), .*/platform :\1, '16.0'/" \
+  -e "s/^platform :ios, .*/platform :ios, '16.0'/" \
   "${app}/ios/Podfile"
 rm "${app}/ios/Podfile.bak"
-grep -qE "^platform :(ios|tvos), '16.0'" "${app}/ios/Podfile"
+grep -q "^platform :ios, '16.0'" "${app}/ios/Podfile"
 sed -i.bak -E \
-  -e 's/(IPHONEOS|TVOS)_DEPLOYMENT_TARGET = [0-9.]+;/\1_DEPLOYMENT_TARGET = 16.0;/' \
+  -e 's/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;/IPHONEOS_DEPLOYMENT_TARGET = 16.0;/' \
   "${app}/ios"/*.xcodeproj/project.pbxproj
 rm "${app}/ios"/*.xcodeproj/project.pbxproj.bak
 
@@ -164,11 +117,7 @@ TSX
 (cd "${app}" && npm install --no-audit --no-fund --loglevel=error "${tarball}")
 # Type-check against the package's built declarations.
 (cd "${app}" && npx tsc --noEmit)
-if [[ "${platform}" == "tvos" ]]; then
-  echo "Installed into a new react-native-tvos ${tvos_fork_version} app; types check"
-else
-  echo "Installed into a new React Native ${REACT_NATIVE_VERSION} app; types check"
-fi
+echo "Installed into a new React Native ${REACT_NATIVE_VERSION} app; types check"
 
 # --- 3. build, run, wait for the report -------------------------------------
 
@@ -194,22 +143,13 @@ if [[ "${platform}" == "android" ]]; then
   done
   "${adb}" uninstall com.helloworld > /dev/null || true
 else
-  # Pick a booted simulator of the right kind.
-  if [[ "${platform}" == "tvos" ]]; then
-    sdk="appletvsimulator"
-    udid="$(xcrun simctl list devices booted | grep 'Apple TV' | grep -m1 -oE '[0-9A-F-]{36}' || true)"
-    destination="${udid:+id=${udid}}"
-    # Still build without a simulator: nothing else links the view against the fork.
-    destination="${destination:-generic/platform=tvOS Simulator}"
-  else
-    sdk="iphonesimulator"
-    udid="$(xcrun simctl list devices booted | grep -v 'Apple TV' | grep -m1 -oE '[0-9A-F-]{36}' || true)"
-    if [[ -z "${udid}" ]]; then
-      echo "FAIL: no booted simulator" >&2
-      exit 1
-    fi
-    destination="id=${udid}"
+  sdk="iphonesimulator"
+  udid="$(xcrun simctl list devices booted | grep -v 'Apple TV' | grep -m1 -oE '[0-9A-F-]{36}' || true)"
+  if [[ -z "${udid}" ]]; then
+    echo "FAIL: no booted simulator" >&2
+    exit 1
   fi
+  destination="id=${udid}"
   (cd "${app}/ios" && pod install > "${work}/pod-install.log" 2>&1) || {
     tail -n 20 "${work}/pod-install.log" >&2
     exit 1
@@ -220,10 +160,6 @@ else
     grep -E "error:" "${work}/xcodebuild.log" | head -n 20 >&2
     exit 1
   }
-  if [[ -z "${udid}" ]]; then
-    echo "BUILT, NOT RUN (tvos, packed install): no booted Apple TV simulator" >&2
-    exit 3
-  fi
   built="${app}/ios/build/Build/Products/Release-${sdk}/HelloWorld.app"
   bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "${built}/Info.plist")"
   xcrun simctl uninstall "${udid}" "${bundle_id}" 2> /dev/null || true

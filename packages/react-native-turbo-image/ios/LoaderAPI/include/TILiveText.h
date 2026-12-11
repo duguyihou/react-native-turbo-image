@@ -22,7 +22,7 @@ NS_SWIFT_UI_ACTOR
 
 @end
 
-/// A new interaction, or nil if unsupported (always on tvOS) or not linked.
+/// A new interaction, or nil if unsupported or not linked.
 /// Main thread.
 FOUNDATION_EXPORT id<TILiveTextInteraction> _Nullable TIMakeLiveTextInteraction(void)
     NS_SWIFT_UI_ACTOR;

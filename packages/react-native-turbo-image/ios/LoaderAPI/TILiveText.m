@@ -5,7 +5,7 @@
 static NSString *const kLiveTextClassName = @"TurboImageLiveTextInteraction";
 
 id<TILiveTextInteraction> _Nullable TIMakeLiveTextInteraction(void) {
-  // No OS check: iOS 16 is the floor. On tvOS the class is absent, so nil.
+  // No OS check: iOS 16 is the floor.
   Class cls = NSClassFromString(kLiveTextClassName);
   if (![cls conformsToProtocol:@protocol(TILiveTextInteraction)]) {
     return nil;

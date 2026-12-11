@@ -347,7 +347,7 @@ jobs:
           if-no-files-found: ignore
 
   ios-spm-standalone:
-    # Adapter tests and the tvOS build. Apps use CocoaPods.
+    # Adapter tests. Apps use CocoaPods.
     name: iOS SwiftPM package (standalone)
     needs: core
     runs-on: xcode-27
@@ -371,8 +371,3 @@ jobs:
       # Nuke adapter tests; they need UIKit, so any iPhone simulator.
       - name: Adapter tests (simulator)
         run: bash scripts/test-ios-adapter.sh
-      # The only tvOS check in CI (no Fabric view; test-packed-install.sh
-      # covers that locally).
-      - name: Build for tvOS
-        working-directory: packages/react-native-turbo-image
-        run: xcodebuild -scheme TurboImage -destination 'generic/platform=tvOS Simulator' build

@@ -64,8 +64,8 @@ if (majorMinor(appKotlin) < majorMinor(minimumKotlinForCoil)) {
   )
 }
 
-// Checked here because the npm peer range is `*` (react-native-tvos versions
-// are pre-releases). Walks up like Node's resolver, so hoisted monorepos work.
+// Checked here because the npm peer range is `*` (a range would reject React
+// Native's release candidates). Walks up like Node's resolver, so hoisted monorepos work.
 def findReactNativeVersion = {
   for (def dir = projectDir; dir != null; dir = dir.parentFile) {
     def manifest = new File(dir, "node_modules/react-native/package.json")

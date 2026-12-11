@@ -83,7 +83,7 @@ The source comments cite these by number ("RFC rule 3").
 3. **Both platforms behave the same.** Where the loaders differ (cache tiers, progress cadence, placeholder lifetime, error codes), the difference is closed in the core or in the adapters, not left to JS.
 4. **One copy of shared logic.** The C++ in `cpp/` is compiled into both platforms from one source tree; nothing is ported or copied per platform.
 5. **No Swift/C++ interop.** Swift targets hold no C-family sources and never import C++; ObjC++ sits between them.
-6. **SwiftPM and CocoaPods build the same thing**: the same sources, flags, language modes and Nuke version. Apps use CocoaPods; `Package.swift` builds the same native layers without an app, for the adapter tests and tvOS ([ADR 0015](adr/0015-cocoapods-only-for-apps.md)).
+6. **SwiftPM and CocoaPods build the same thing**: the same sources, flags, language modes and Nuke version. Apps use CocoaPods; `Package.swift` builds the same native layers without an app, for the adapter tests ([ADR 0015](adr/0015-cocoapods-only-for-apps.md)).
 7. **Every production dependency is pinned**, in one place (`scripts/native-versions.env`), and CI fails when a manifest disagrees.
 8. **Pre-releases are evaluated apart from production**, in their own CI jobs, and are never a production dependency.
 
