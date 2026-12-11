@@ -21,6 +21,6 @@ target from the seam would invert the layering and create a SwiftPM cycle.
 
 - A typo in the class name fails at run time, not at link time. The example app exercises the lookup in CI.
 - An app replaces the loader by assigning `TIImageLoaderRegistry.sharedLoader`.
-- SwiftPM requires the Fabric target to name a public-headers directory. It holds only that target's two plain-ObjC class headers (`ios/Fabric/include`); the C++ factory header stays private on both paths.
+- SwiftPM requires the Fabric target to name a public-headers directory. It holds only that target's two plain-ObjC class headers (`ios/Fabric/include`); the C++ factory header stays private on both paths. Folded back into `ios/Fabric` once [ADR 0015](0015-cocoapods-only-for-apps.md) dropped the Fabric target from SwiftPM.
 
 More: RFC §4.7.
