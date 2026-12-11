@@ -23,6 +23,8 @@ xcuserdata
 *.xccheckout
 *.moved-aside
 DerivedData
+# SwiftPM build cache
+.build/
 *.hmap
 *.ipa
 *.xcuserstate
@@ -58,6 +60,4 @@ tmp-smoke-ios.*
 
 # Local notes and agent configuration
 /SESSION.md
-# Shared Claude Code skills are tracked; everything else there is local.
-/.claude/*
-!/.claude/skills/
+/.claude/

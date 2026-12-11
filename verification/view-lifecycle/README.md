@@ -1,8 +1,3 @@
----
-name: verify-view-lifecycle
-description: "Model-check the <TurboImage> native view's load lifecycle (TurboImageView.kt on Android, TurboImageComponentView.mm on iOS) with TLA+/TLC: no wrong or stale image on screen, placeholders never cover a loaded image, and every onStart gets exactly one onCompletion, in every order of prop changes, loader callbacks, placeholder decodes and recycles. Use when a change touches the core's ViewLifecycle (cpp/src/ViewLifecycle.cpp), either view file, the loader seam's callback or cancel contract (ImageLoaderAdapter.kt, TIImageLoading.h), or the callback timing of the Coil or Nuke adapter."
----
-
 # Verify the view lifecycle
 
 The two native views run one small state machine, the C++ core's
