@@ -19,6 +19,13 @@ if(TURBOIMAGE_SANITIZE)
   add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
   add_link_options(-fsanitize=address,undefined)
 endif()
+# libFuzzer targets in fuzz/ (see fuzz/README.md). Needs a Clang that ships
+# libFuzzer: upstream LLVM, not Apple Clang. Coverage instrumentation goes on
+# the whole directory so the fuzzers see branches inside the core.
+option(TURBOIMAGE_BUILD_FUZZERS "Build the libFuzzer targets" OFF)
+if(TURBOIMAGE_BUILD_FUZZERS)
+  add_compile_options(-fsanitize=fuzzer-no-link)
+endif()
 
 add_library(turboimage_core STATIC
   src/ImageRequest.cpp
@@ -76,4 +83,12 @@ if(TURBOIMAGE_BUILD_TESTS)
   # PRE_TEST: discover at ctest time so the suite can be cross-compiled and
   # run on a device.
   gtest_discover_tests(turboimage_core_tests DISCOVERY_MODE PRE_TEST)
+endif()
+
+if(TURBOIMAGE_BUILD_FUZZERS)
+  foreach(fuzzer PlaceholderFuzzer RequestFuzzer)
+    add_executable(${fuzzer} fuzz/${fuzzer}.cpp)
+    target_link_libraries(${fuzzer} PRIVATE turboimage_core)
+    target_link_options(${fuzzer} PRIVATE -fsanitize=fuzzer)
+  endforeach()
 endif()
