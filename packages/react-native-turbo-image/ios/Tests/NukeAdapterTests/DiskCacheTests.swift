@@ -110,6 +110,36 @@ struct DiskCacheTests {
     #expect(folders.count == 1, "\(folders)")
   }
 
+  /// A clear is on disk when it returns: an app killed at that moment does
+  /// not serve the cleared image at its next launch. The kill is simulated:
+  /// the folders as they were before the clear, plus any it made before
+  /// returning, are put back after the deletes that follow it.
+  @Test func aClearSurvivesAKillRightAfterIt() async throws {
+    let cached = request(httpCache: true)
+    try storeResponse(for: cached, in: adapter.loader)
+    try await Task.sleep(for: .seconds(1))
+    let fileManager = FileManager.default
+    let root = try #require(fileManager.urls(for: .cachesDirectory, in: .userDomainMask).first)
+      .appendingPathComponent("com.turboimage.URLCache")
+    let before = fileManager.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try fileManager.copyItem(at: root, to: before)
+    let namesBefore = Set(try fileManager.contentsOfDirectory(atPath: root.path))
+
+    adapter.loader.clearDiskCache()
+    let made = Set(try fileManager.contentsOfDirectory(atPath: root.path)).subtracting(namesBefore)
+
+    try await Task.sleep(for: .milliseconds(500))
+    try fileManager.removeItem(at: root)
+    try fileManager.moveItem(at: before, to: root)
+    for name in made {
+      try fileManager.createDirectory(
+        at: root.appendingPathComponent(name), withIntermediateDirectories: true)
+    }
+
+    let relaunched = Adapter()
+    #expect(await relaunched.load(cached).image == nil)
+  }
+
   /// What the app stores after a clear is still there at its next launch.
   @Test func aNewLoaderReadsWhatWasCachedAfterTheLastClear() async throws {
     adapter.loader.clearDiskCache()

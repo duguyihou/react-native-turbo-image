@@ -485,6 +485,14 @@ public final class NukeImageLoader: NSObject, TIImageLoading, @unchecked Sendabl
     // it; clears are rare.
     let generation = httpTierLock.withLock {
       httpGeneration += 1
+      // Made now, not at the new cache's first write: until the old folders
+      // are deleted, the newest folder is how the next launch knows of the
+      // clear. An app killed right after it would otherwise reopen the old
+      // cache. One empty folder; the deletes stay off the main thread.
+      let folder = httpCacheRoot?.appendingPathComponent(String(httpGeneration))
+      if let folder {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+      }
       let cache = Self.makeURLCache(generation: httpGeneration, in: httpCacheRoot)
       httpTier = HTTPTier(cache: cache, pipeline: makeHTTPPipeline(cache))
       return httpGeneration
