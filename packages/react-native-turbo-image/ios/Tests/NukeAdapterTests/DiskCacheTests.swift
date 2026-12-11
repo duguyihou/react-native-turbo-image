@@ -85,12 +85,29 @@ struct DiskCacheTests {
 
     adapter.loader.clearDiskCache()
 
-    // TODO: the next commit fixes this; then the known issue goes.
-    await withKnownIssue("URLCache's late removal races the load", isIntermittent: true) {
-      #expect(await adapter.load(cached).image == nil)
-      try await Task.sleep(for: .milliseconds(300))
-      #expect(await adapter.load(cached).image == nil, "written back")
-    }
+    #expect(await adapter.load(cached).image == nil)
+    try await Task.sleep(for: .milliseconds(300))
+    #expect(await adapter.load(cached).image == nil, "written back")
+  }
+
+  /// A clear deletes the HTTP cache it replaced, or each one would leave up
+  /// to 150 MB behind.
+  @Test func aClearLeavesOneHttpCacheFolder() async throws {
+    let cached = request(httpCache: true)
+    try storeResponse(for: cached, in: adapter.loader)
+    try await Task.sleep(for: .milliseconds(300))
+
+    adapter.loader.clearDiskCache()
+    adapter.loader.clearDiskCache()
+    // `URLCache` makes its folder on its first write.
+    try storeResponse(for: request(httpCache: true), in: adapter.loader)
+    try await Task.sleep(for: .milliseconds(300))
+
+    let root = try #require(
+      FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
+    ).appendingPathComponent("com.turboimage.URLCache")
+    let folders = try FileManager.default.contentsOfDirectory(atPath: root.path)
+    #expect(folders.count == 1, "\(folders)")
   }
 
   /// What the app stores after a clear is still there at its next launch.
