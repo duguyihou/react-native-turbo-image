@@ -30,6 +30,16 @@ std::string lowerAscii(std::string_view s) {
   return out;
 }
 
+// The position of the "://" that ends `uri`'s scheme, or npos if it has
+// none. A "://" after the first '/', '?' or '#' is in the path, query or
+// fragment and ends no scheme. So an explicit `cacheKey` that quotes a URI,
+// such as "user/1?src=https://b", has no scheme. Neither has a URI whose
+// only "://" is in its fragment.
+std::size_t schemeEndOf(std::string_view uri) {
+  const auto schemeEnd = uri.find("://");
+  return uri.find_first_of("/?#") < schemeEnd ? std::string_view::npos : schemeEnd;
+}
+
 // RFC 9110 §5.6.2 `tchar`.
 bool isTokenChar(char c) {
   if ((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) {
@@ -97,7 +107,7 @@ std::string canonicalCacheKey(std::string_view uri) {
   }
 
   // No "scheme://": nothing to normalise.
-  const auto schemeEnd = uri.find("://");
+  const auto schemeEnd = schemeEndOf(uri);
   if (schemeEnd == std::string_view::npos) {
     return std::string(uri);
   }
@@ -130,12 +140,8 @@ namespace {
 // "scheme://host:port", lower-case, with the default port made explicit;
 // empty when `uri` has no "scheme://".
 std::string originOf(std::string_view uri) {
-  // A "://" past the first '/', '?' or '#' sits in the path, query or
-  // fragment and ends no scheme. Read as one, a URI whose only "://" is in
-  // its fragment would have an origin that its cache key, which drops the
-  // fragment, has not.
-  const auto schemeEnd = uri.find("://");
-  if (schemeEnd == std::string_view::npos || uri.find_first_of("/?#") < schemeEnd) {
+  const auto schemeEnd = schemeEndOf(uri);
+  if (schemeEnd == std::string_view::npos) {
     return {};
   }
   const auto authorityStart = schemeEnd + 3;
@@ -195,7 +201,7 @@ namespace {
 
 // The lower-case scheme before "://", or empty without one.
 std::string schemeOf(std::string_view uri) {
-  const auto schemeEnd = uri.find("://");
+  const auto schemeEnd = schemeEndOf(uri);
   return schemeEnd == std::string_view::npos ? std::string{} : lowerAscii(uri.substr(0, schemeEnd));
 }
 
