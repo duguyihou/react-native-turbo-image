@@ -103,17 +103,8 @@ if [[ "${platform}" == "tvos" ]]; then
   ' "${app}/package.json" "npm:react-native-tvos@${tvos_fork_version}"
 fi
 
-# Migration-guide step: raise Kotlin for Coil. The plugin line needs the
-# version too, or the compiler stays on the old Kotlin.
-# shellcheck disable=SC2016 # `$kotlinVersion` is Gradle's variable, written literally.
-sed -i.bak -E \
-  -e "s/kotlinVersion = \"[^\"]+\"/kotlinVersion = \"${KOTLIN_VERSION}\"/" \
-  -e 's/classpath\("org.jetbrains.kotlin:kotlin-gradle-plugin"\)/classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlinVersion")/' \
-  "${app}/android/build.gradle"
-rm "${app}/android/build.gradle.bak"
-grep -q "kotlinVersion = \"${KOTLIN_VERSION}\"" "${app}/android/build.gradle"
-# shellcheck disable=SC2016 # as above
-grep -qF 'kotlin-gradle-plugin:$kotlinVersion' "${app}/android/build.gradle"
+# No Kotlin step: React Native 0.89's template uses 2.3.21, which reads
+# Coil's metadata (migration guide).
 
 # Migration-guide step: raise the iOS/tvOS target to 16.0 (Nuke 14), in both
 # the Podfile and the Xcode project.

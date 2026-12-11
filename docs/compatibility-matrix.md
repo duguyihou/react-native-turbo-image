@@ -11,7 +11,7 @@ Legend: ✅ verified by building (and running, where noted) · 🟡 builds, need
 
 | Component | Pinned | Requires |
 |---|---|---|
-| React Native | 0.89.0 (supported from 0.88; CI smoke-tests 0.88.1, report only) | Node ≥ 22.11, New Architecture |
+| React Native | 0.89.0 (the oldest supported; 0.88 was dropped before 2.0.0) | Node ≥ 22.11, New Architecture |
 | Nuke (SwiftPM) | 14.0.0, the vendored `TINuke` xcframeworks as binary targets (since 2026-11-29) | iOS 16, tvOS 16, Swift tools 6.4 (Xcode 27) |
 | Nuke (CocoaPods) | 14.0.0, vendored as `TINuke.xcframework` and `TINukeUI.xcframework` | Same tag, built by `build-nuke-xcframework.sh`; iOS and tvOS slices |
 | react-native-tvos (tvOS) | 0.88.1-0 | tvOS 16.0; app from `@react-native-tvos/template-tv` 0.83.0-0, the newest published, with React Native 0.88's scene delegate and an npm `overrides` entry (see the migration guide) |
@@ -47,7 +47,7 @@ RN 0.89 app-side changes, none of them in TurboImage itself:
 - Upgrading an existing app: `pod install` keeps `React-Core-prebuilt` at the old version that `Podfile.lock` records, and the build fails on a missing `React/RCTArrayBuffer.h`. Run `pod update React-Core-prebuilt` once.
 - The library's `react-native` peer range is `*`, so a pre-release raises no peer warning. A range such as `>=0.88.0` excludes every pre-release, and every react-native-tvos version is one (`0.88.1-0`), so `npm install` would fail for Apple TV apps.
 
-Reproduce with `scripts/eval-rn-version.sh <version>`. CI job: `eval-rn-floor` (RN 0.88.1).
+Reproduce with `scripts/eval-rn-version.sh <version>`. The 0.88 columns are history: 0.88 was supported until 2.0.0-beta.3.
 
 | | iOS 15.1 floor (RN default) | iOS 16.0 floor |
 |---|---|---|

@@ -4,7 +4,7 @@ package = JSON.parse(File.read(File.join(__dir__, "package.json")))
 
 # Oldest supported React Native. Must match native-versions.env and
 # android/build.gradle.
-minimum_react_native = "0.88"
+minimum_react_native = "0.89"
 
 # Checked here because the peer range must be `*`: react-native-tvos
 # versions are pre-releases no `>=0.88.0` range accepts.
