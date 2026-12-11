@@ -2,7 +2,7 @@
 # Model-checks the <TurboImage> view lifecycle
 # (verification/view-lifecycle/ViewLifecycle.tla) with TLC. What the model
 # covers and how to keep it in step with the code:
-# .claude/skills/verify-view-lifecycle/SKILL.md.
+# verification/view-lifecycle/README.md.
 #
 #   check-view-lifecycle.sh       run every config, compare with the expected results
 #   check-view-lifecycle.sh Ios   run only Ios.cfg
