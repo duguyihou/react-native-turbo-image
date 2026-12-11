@@ -107,11 +107,8 @@ internal class LoadingTest : AdapterTest() {
     assertTrue(pending.await())
     assertPlays("view in flight, then prefetch", pending.outcome())
 
-    // No disk tier: the prefetch decodes in memory. Coil keeps no animated
-    // image there (its drawable is not shareable), so the view downloads it
-    // again; it must still play.
-    // TODO: a memoryOnly prefetch of an animated image keeps nothing on
-    // Android (SESSION.md).
+    // No disk tier: the prefetch keeps the bytes in memory, and the view
+    // decodes its own drawable from them, which must play.
     val memoryOnly = resolve(fixture("anim.gif"), CachePolicy.MEMORY_ONLY, allowDownscaling = false)
     assertTrue(prefetch(memoryOnly))
     assertPlays("memoryOnly prefetch, then a full-size view", load(memoryOnly))

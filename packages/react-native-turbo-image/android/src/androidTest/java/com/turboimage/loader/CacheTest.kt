@@ -17,6 +17,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -195,6 +196,92 @@ internal class CacheTest : AdapterTest() {
     assertNotNull("memory is a separate call", memoryCached(resolve(uri)))
     clearMemoryCache()
     assertFalse(isCached(uri))
+  }
+
+  // MARK: Animated images in memory
+
+  /**
+   * The memory tier holds animated images too, as on iOS, so `memoryOnly`
+   * does not download one again for every view.
+   */
+  @Test
+  fun memoryOnlyKeepsAnAnimatedImageInMemory() {
+    for (format in listOf("gif", "png", "webp")) {
+      val uri = animation(format)
+      load(resolve(uri, CachePolicy.MEMORY_ONLY))
+
+      val again = load(resolve(uri, CachePolicy.MEMORY_ONLY))
+      assertTrue(format, again.succeeded && again.animated)
+      assertEquals(format, CacheType.MEMORY, again.cacheType)
+      assertEquals("$format: a memory hit", 1, requestsReceived(uri))
+    }
+  }
+
+  @Test
+  fun aMemoryOnlyPrefetchKeepsAnAnimatedImage() {
+    val uri = animation("gif")
+    assertTrue(prefetch(resolve(uri, CachePolicy.MEMORY_ONLY)))
+
+    assertTrue(load(resolve(uri, CachePolicy.MEMORY_ONLY)).animated)
+    assertEquals(1, requestsReceived(uri))
+  }
+
+  /**
+   * With a disk tier the file is there to stream frames from, so memory
+   * keeps no second copy of an animation.
+   */
+  @Test
+  fun aDefaultAnimatedImageIsServedFromDisk() {
+    val uri = animation("gif")
+    load(resolve(uri))
+
+    assertEquals(CacheType.DISK, load(resolve(uri)).cacheType)
+    assertEquals(1, requestsReceived(uri))
+  }
+
+  /** A prefetch for the disk tier writes it, though memory has the bytes. */
+  @Test
+  fun aDiskPrefetchOfAnAnimationInMemoryStillWritesTheDisk() {
+    val uri = animation("gif")
+    load(resolve(uri, CachePolicy.MEMORY_ONLY))
+
+    val toDisk = TurboImageCore.resolveForCache(uri, null, CachePolicy.DEFAULT, emptyList(), prefetch = true)
+    assertTrue(prefetch(toDisk as ResolvedRequest))
+    assertNotNull(cachedFilePath(resolve(uri)))
+  }
+
+  /** Two views of one animation each play their own copy. */
+  @Test
+  fun viewsOfAnAnimationInMemoryDoNotShareADrawable() {
+    val request = resolve(animation("gif"), CachePolicy.MEMORY_ONLY)
+    val first = load(request).view
+    val second = load(request).view
+
+    assertNotSame(onMain { first.drawable }, onMain { second.drawable })
+  }
+
+  @Test
+  fun anAnimatedImageInMemoryIsEvictedWithTheRest() {
+    val uri = animation("gif")
+    val request = resolve(uri, CachePolicy.MEMORY_ONLY)
+    load(request)
+
+    remove(request)
+    load(request)
+    assertEquals("disposed", 2, requestsReceived(uri))
+
+    clearMemoryCache()
+    load(request)
+    assertEquals("cleared", 3, requestsReceived(uri))
+  }
+
+  /** `placeholder={{ memoryCacheKey }}` shows decoded images only. */
+  @Test
+  fun anAnimatedImageInMemoryIsNotAPlaceholder() {
+    val request = resolve(animation("gif"), CachePolicy.MEMORY_ONLY)
+    load(request)
+
+    assertNull(memoryCached(request))
   }
 
   // MARK: Original-size entries

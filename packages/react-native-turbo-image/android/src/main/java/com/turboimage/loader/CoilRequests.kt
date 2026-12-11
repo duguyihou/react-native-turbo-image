@@ -64,6 +64,8 @@ internal fun ResolvedRequest.toCoilRequest(context: Context, view: View?): Image
   .apply {
     // Read by PolicyCacheStrategy to apply HTTP freshness.
     if (httpCache) extras[PolicyCacheStrategy.HTTP_CACHE] = true
+    // Options carry no memory key; animated images keep their bytes under it.
+    extras[ENCODED_CACHE_KEY] = cacheKey
     applyDecodeSize(decode, view)
     // Only the decoder knows it's an SVG, so the vector size travels as an
     // extra for VectorSizeDecoderFactory.

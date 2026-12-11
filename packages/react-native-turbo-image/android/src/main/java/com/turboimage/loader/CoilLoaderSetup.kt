@@ -46,13 +46,16 @@ internal fun buildImageLoader(context: Context, cacheSizes: CacheSizes = CacheSi
 
   return ImageLoader.Builder(context)
     .components {
-      // Tried before Coil's built-in bitmap decoder.
-      add(ApngDecoder.Factory())
+      // Tried before Coil's built-in bitmap decoder. Each keeps a download's
+      // bytes in memory when no disk tier will (AnimatedInMemory.kt).
+      add(KeepEncodedInMemory(ApngDecoder.Factory()))
       if (Build.VERSION.SDK_INT >= 28) {
-        add(AnimatedImageDecoder.Factory())
+        add(KeepEncodedInMemory(AnimatedImageDecoder.Factory()))
       } else {
-        add(GifDecoder.Factory())
+        add(KeepEncodedInMemory(GifDecoder.Factory()))
       }
+      // Before every other fetcher: an animated image's bytes in memory.
+      add(EncodedMemoryFetcher.Factory(), coil3.Uri::class)
       // `scaleToDensity`: an SVG's own size is in dp, as iOS uses points.
       // The wrapper handles `allowDownscaling={false}`.
       add(VectorSizeDecoderFactory(SvgDecoder.Factory(scaleToDensity = true)))
