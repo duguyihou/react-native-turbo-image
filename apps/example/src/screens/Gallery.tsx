@@ -7,7 +7,15 @@ import type { StyleProp, ViewStyle } from 'react-native';
 import { TurboImage, TurboImageBackground } from 'react-native-turbo-image';
 import type { ResizeMode, Source } from 'react-native-turbo-image';
 import type { Navigate } from '../../App';
-import { BASE, BLURHASH, THUMBHASH, largeUrl, photoUrl, slowLargeUrl } from '../fixtures';
+import {
+  BASE,
+  BLURHASH,
+  THUMBHASH,
+  demoPhotoUrl,
+  largeUrl,
+  photoUrl,
+  slowLargeUrl,
+} from '../fixtures';
 import { ServerBanner } from '../ServerBanner';
 import { useTheme } from '../theme';
 import { Button, ButtonRow, Screen, Section } from '../ui';
@@ -36,7 +44,11 @@ export function GalleryScreen({ navigate, onBack }: { navigate: Navigate; onBack
       <Section title="Remote and local">
         <View style={styles.row}>
           <Tile label="Remote URL" onPress={open('photo')}>
-            <TurboImage style={imageStyle} source={{ uri: photoUrl('photo') }} resizeMode="cover" />
+            <TurboImage
+              style={imageStyle}
+              source={{ uri: demoPhotoUrl('glacier-sunset') }}
+              resizeMode="cover"
+            />
           </Tile>
           <Tile label="require() asset" onPress={open('local')}>
             <TurboImage
@@ -75,7 +87,7 @@ export function GalleryScreen({ navigate, onBack }: { navigate: Navigate; onBack
             <Tile key={mode} label={mode} compact>
               <TurboImage
                 style={[imageStyle, styles.square]}
-                source={{ uri: photoUrl('photo') }}
+                source={{ uri: demoPhotoUrl('golden-eagle') }}
                 resizeMode={mode}
               />
             </Tile>
@@ -111,7 +123,7 @@ export function GalleryScreen({ navigate, onBack }: { navigate: Navigate; onBack
               key={`uri-${replay}`}
               style={imageStyle}
               source={{ uri: slowLargeUrl('placeholder-uri') }}
-              placeholder={{ uri: photoUrl('photo') }}
+              placeholder={{ uri: demoPhotoUrl('glacier-sunset') }}
               resizeMode="cover"
             />
           </Tile>
@@ -151,14 +163,14 @@ export function GalleryScreen({ navigate, onBack }: { navigate: Navigate; onBack
           <Tile label="borderRadius: 12">
             <TurboImage
               style={[imageStyle, { borderRadius: 12 }]}
-              source={{ uri: photoUrl('photo') }}
+              source={{ uri: demoPhotoUrl('butterfly') }}
               resizeMode="cover"
             />
           </Tile>
           <Tile label="borderRadius: 9999">
             <TurboImage
               style={[imageStyle, styles.square, { borderRadius: 9999 }]}
-              source={{ uri: photoUrl('photo') }}
+              source={{ uri: demoPhotoUrl('flower') }}
               resizeMode="cover"
             />
           </Tile>
@@ -172,7 +184,7 @@ export function GalleryScreen({ navigate, onBack }: { navigate: Navigate; onBack
         <TurboImageBackground
           style={styles.image}
           imageStyle={{ borderRadius: 6 }}
-          source={{ uri: photoUrl('photo') }}
+          source={{ uri: demoPhotoUrl('sage-steppe') }}
           resizeMode="cover"
         >
           <View style={styles.banner}>
