@@ -1,6 +1,7 @@
 // Shared helpers: drive the real `NukeImageLoader` through the seam with local
-// files. Each suite has its own loader and memory cache. Disk and HTTP caches
-// need a server, so the smoke suite covers them.
+// files. Each suite has its own loader and memory cache. `DiskCacheTests`
+// covers the disk and HTTP caches by writing entries straight into them;
+// loading over HTTP needs a server, so the smoke suite covers that.
 
 import ImageIO
 import TINukeUI
