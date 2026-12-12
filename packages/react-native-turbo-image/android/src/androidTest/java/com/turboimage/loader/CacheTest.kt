@@ -198,6 +198,29 @@ internal class CacheTest : AdapterTest() {
     assertFalse(isCached(uri))
   }
 
+  /**
+   * `clearDiskCache` promises that an entry fully cached before the clear
+   * is not served after it, from either disk tier. A load running during
+   * the clear may cache its result afterwards. The promise allows that, so
+   * no test checks it.
+   */
+  @Test
+  fun aLoadRightAfterTheDiskCacheIsClearedGoesToTheNetwork() {
+    val keyed = photo()
+    val http = photo("cache/fresh")
+    load(resolve(keyed))
+    load(resolve(http, CachePolicy.URL_CACHE))
+
+    clearDiskCache()
+    // Memory is a separate call; without it the next loads are memory hits.
+    clearMemoryCache()
+
+    assertTrue(load(resolve(keyed)).succeeded)
+    assertTrue(load(resolve(http, CachePolicy.URL_CACHE)).succeeded)
+    assertEquals("the keyed tier missed", 2, requestsReceived(keyed))
+    assertEquals("the HTTP cache missed", 2, requestsReceived(http))
+  }
+
   // MARK: Animated images in memory
 
   /**
