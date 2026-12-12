@@ -27,8 +27,10 @@ defaults:
 # iOS jobs run on `xcode-27` because `macos-latest` lacks Xcode 27; move them
 # back once it has it. The core's macOS leg only needs Apple Clang.
 #
-# setup-node: `package-manager-cache: false`, or v5 tries to cache Yarn (named
-# by the root package.json for 1.x) and fails in its post-step.
+# setup-node: since v6, setup-node caches on its own only when the
+# `packageManager` field in package.json names npm. Ours names Bun, so
+# `package-manager-cache: false` does nothing today. It stays so that a change
+# to that field cannot turn on a cache that no one configured.
 
 # Timeouts are 2-3x each job's longest run, so a hung emulator fails fast.
 

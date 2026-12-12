@@ -6,7 +6,7 @@ each metric per library across iterations, and for each metric a verdict of
 TurboImage ("turbo") against every other library in the run (`expo`, the
 default expo-image; `expoMem`, with its memory cache on; `rn`):
 
-  faster / slower / less / more   two-sided exact Mann-Whitney U test with
+  turbo better / turbo worse      two-sided exact Mann-Whitney U test with
                                   p < 0.05 AND medians more than 5% apart
   no significant difference      otherwise (including too few runs: with 5
                                   runs each, p < 0.05 needs no overlap at
