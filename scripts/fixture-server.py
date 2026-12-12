@@ -30,6 +30,8 @@ Routes (<name> is free, so each scenario gets its own URL and cache entry):
   /cache/fresh/<name>.jpg      Cache-Control: max-age=3600
   /cache/nostore/<name>.jpg    Cache-Control: no-store
   /cache/revalidate/<name>.jpg Cache-Control: no-cache + ETag (304 when matched)
+  /slow/cache/<kind>/<name>.jpg  the same headers on the 3000x2000 JPEG, sent
+                               slowly (~2 s: a load to act on mid-body)
   /__hits?path=<path>          JSON {"count", "conditional", "aborted"} for that path,
                                plus "inFlight": slow bodies being sent right now
                                (server-wide, whatever the path)
@@ -167,11 +169,13 @@ class Handler(BaseHTTPRequestHandler):
             if COOKIE in sent:
                 return self.reply(200, *PHOTO)
             return self.reply(403, b"", "text/plain")
+        slow = path.startswith("/slow/")
+        kind = path[len("/slow") :] if slow else path
         for prefix, headers in CACHE_HEADERS.items():
-            if path.startswith(prefix):
+            if kind.startswith(prefix):
                 if "ETag" in headers and validator == ETAG:
                     return self.reply(304, b"", None, headers)
-                return self.reply(200, *PHOTO, headers)
+                return self.reply(200, *(LARGE if slow else PHOTO), headers, slow=slow)
         if path.startswith("/scene/"):
             number = re.search(r"(\d+)\.jpg$", path)
             if number and SCENES:
@@ -179,8 +183,6 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(404, b"", "text/plain")
         if path.startswith("/pd/") and path[len("/pd/") :] in PD_PHOTOS:
             return self.reply(200, *PD_PHOTOS[path[len("/pd/") :]])
-        slow = path.startswith("/slow/")
-        kind = path[len("/slow") :] if slow else path
         if kind.startswith("/photo/"):
             return self.reply(200, *PHOTO, slow=slow)
         if kind.startswith("/large/"):

@@ -51,10 +51,24 @@ public final class NukeImageLoader: NSObject, TIImageLoading, @unchecked Sendabl
   /// Every policy but `urlCache`: disk tier is `DataCache` by `cacheKey`.
   /// Internal for tests.
   let pipeline: ImagePipeline
-  /// `urlCache` requests (`TIImageRequest.httpCache`): disk tier = `urlCache`.
-  private let httpPipeline: ImagePipeline
-  /// The HTTP cache behind `httpPipeline`. Internal for tests.
-  let urlCache: URLCache
+  /// `urlCache` requests (`TIImageRequest.httpCache`): a pipeline whose disk
+  /// tier is an HTTP cache. Replaced whole by `clearDiskCache`.
+  private struct HTTPTier {
+    let cache: URLCache
+    let pipeline: ImagePipeline
+  }
+  // Locked, though the seam calls in on the main thread only: the class is
+  // `@unchecked Sendable`, so nothing else would catch an off-main read.
+  private let httpTierLock = NSLock()
+  private var httpTier: HTTPTier
+  /// Numbers the HTTP cache's folders under `httpCacheRoot`; the highest is
+  /// the one in use.
+  private var httpGeneration: Int
+  private let httpCacheRoot: URL?
+  private let makeHTTPPipeline: (URLCache) -> ImagePipeline
+
+  /// The HTTP cache in use. Internal for tests.
+  var urlCache: URLCache { httpTierLock.withLock { httpTier.cache } }
 
   /// A non-original memory entry of a cache key (per processor and size).
   private struct Variant: Hashable {
@@ -77,12 +91,19 @@ public final class NukeImageLoader: NSObject, TIImageLoading, @unchecked Sendabl
   /// Must equal `DISK_CACHE_BYTES` on Android (CoilLoaderSetup.kt).
   static let diskCacheBytes = 150 * 1024 * 1024
 
+  /// The app's HTTP cache folder.
+  static let defaultHTTPCacheRoot = FileManager.default.urls(
+    for: .cachesDirectory, in: .userDomainMask
+  ).first?.appendingPathComponent("com.turboimage.URLCache", isDirectory: true)
+
   @objc public override convenience init() {
     self.init(minimumSweepThreshold: 512)
   }
 
-  /// `minimumSweepThreshold` is lowered only by tests.
-  init(minimumSweepThreshold: Int) {
+  /// Only tests change these. They lower `minimumSweepThreshold`. They give a
+  /// loader its own `httpCacheRoot`, because every loader deletes the older
+  /// folders under its root and test suites run in parallel.
+  init(minimumSweepThreshold: Int, httpCacheRoot: URL? = defaultHTTPCacheRoot) {
     self.minimumSweepThreshold = minimumSweepThreshold
     sweepThreshold = minimumSweepThreshold
     // Own pipelines and caches, not Nuke's shared ones, so the host app's Nuke
@@ -108,22 +129,51 @@ public final class NukeImageLoader: NSObject, TIImageLoading, @unchecked Sendabl
 
     // `urlCache` policy: a separate pipeline whose disk tier is a private
     // HTTP cache that honours `Cache-Control` (`DataCache` ignores freshness).
-    // No memory capacity (`imageCache` has it). Responses over 5% of capacity
-    // are not stored.
-    let cachesDirectory = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
-    urlCache = URLCache(
+    makeHTTPPipeline = { urlCache in
+      let sessionConfiguration = URLSessionConfiguration.default
+      sessionConfiguration.urlCache = urlCache
+      return Self.makePipeline(
+        ImagePipeline.Configuration(dataLoader: DataLoader(configuration: sessionConfiguration)),
+        imageCache: imageCache, animations: animations)
+    }
+    // Continue the generation the last launch used. Folders it left behind
+    // (and 2.0 betas' cache, kept in the root itself) are deleted.
+    self.httpCacheRoot = httpCacheRoot
+    httpGeneration = Self.latestHTTPGeneration(in: httpCacheRoot)
+    let cache = Self.makeURLCache(generation: httpGeneration, in: httpCacheRoot)
+    httpTier = HTTPTier(cache: cache, pipeline: makeHTTPPipeline(cache))
+    super.init()
+    Self.removeHTTPCaches(in: httpCacheRoot, olderThan: httpGeneration)
+  }
+
+  /// No memory capacity (`imageCache` has it). Responses over 5% of capacity
+  /// are not stored.
+  private static func makeURLCache(generation: Int, in root: URL?) -> URLCache {
+    URLCache(
       memoryCapacity: 0,
       // Not sized by `configureCache`.
       // TODO: an option of its own if apps need to size it.
-      diskCapacity: Self.diskCacheBytes,
-      directory: cachesDirectory?.appendingPathComponent(
-        "com.turboimage.URLCache", isDirectory: true))
-    let sessionConfiguration = URLSessionConfiguration.default
-    sessionConfiguration.urlCache = urlCache
-    httpPipeline = Self.makePipeline(
-      ImagePipeline.Configuration(dataLoader: DataLoader(configuration: sessionConfiguration)),
-      imageCache: imageCache, animations: animations)
-    super.init()
+      diskCapacity: diskCacheBytes,
+      directory: root?.appendingPathComponent(String(generation), isDirectory: true))
+  }
+
+  private static func latestHTTPGeneration(in root: URL?) -> Int {
+    guard let root, let names = try? FileManager.default.contentsOfDirectory(atPath: root.path)
+    else { return 1 }
+    return names.compactMap { Int($0) }.max() ?? 1
+  }
+
+  /// Off the main thread. Only older folders: a clear right after this one
+  /// may already have made a newer one.
+  private static func removeHTTPCaches(in root: URL?, olderThan generation: Int) {
+    guard let root else { return }
+    DispatchQueue.global(qos: .utility).async {
+      let fileManager = FileManager.default
+      for name in (try? fileManager.contentsOfDirectory(atPath: root.path)) ?? []
+      where Int(name).map({ $0 < generation }) ?? true {
+        try? fileManager.removeItem(at: root.appendingPathComponent(name))
+      }
+    }
   }
 
   /// Shared setup; the pipelines differ only in disk tier.
@@ -142,7 +192,7 @@ public final class NukeImageLoader: NSObject, TIImageLoading, @unchecked Sendabl
   }
 
   private func pipeline(for request: TIImageRequest) -> ImagePipeline {
-    request.httpCache ? httpPipeline : pipeline
+    request.httpCache ? httpTierLock.withLock { httpTier.pipeline } : pipeline
   }
 
   public func loadImage(
@@ -431,7 +481,29 @@ public final class NukeImageLoader: NSObject, TIImageLoading, @unchecked Sendabl
 
   public func clearDiskCache() {
     pipeline.cache.removeAll(caches: .disk)
-    urlCache.removeAllCachedResponses()
+    // A new, empty HTTP cache rather than `removeAllCachedResponses`, which
+    // lands after it returns (up to 26 ms on the simulator); a `URLSession`
+    // hit before then writes the entry back for good, so a load right after
+    // the clear could keep the image it cleared. Loads already running
+    // finish on the old cache, whose folder is deleted under them.
+    // TODO: the old pipeline's `URLSession` is never invalidated, so each
+    // clear leaves one behind. Invalidating it would fail the loads still on
+    // it; clears are rare.
+    let generation = httpTierLock.withLock {
+      httpGeneration += 1
+      // Made now, not at the new cache's first write: until the old folders
+      // are deleted, the newest folder is how the next launch knows of the
+      // clear. An app killed right after it would otherwise reopen the old
+      // cache. One empty folder; the deletes stay off the main thread.
+      let folder = httpCacheRoot?.appendingPathComponent(String(httpGeneration))
+      if let folder {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+      }
+      let cache = Self.makeURLCache(generation: httpGeneration, in: httpCacheRoot)
+      httpTier = HTTPTier(cache: cache, pipeline: makeHTTPPipeline(cache))
+      return httpGeneration
+    }
+    Self.removeHTTPCaches(in: httpCacheRoot, olderThan: generation)
   }
 
   public func memoryCachedImage(forKey cacheKey: String) -> UIImage? {
@@ -466,8 +538,9 @@ public final class NukeImageLoader: NSObject, TIImageLoading, @unchecked Sendabl
   private static let keyOnlyURL = URL(string: "turboimage://cache-key")
 
   /// Nuke keys caches by `imageID`, so this addresses a load's entries. The
-  /// URL is never fetched.
-  private static func keyOnlyRequest(_ cacheKey: String) -> ImageRequest {
+  /// URL is never fetched. Internal, not private, so the adapter tests can
+  /// fill the disk tier under a load's key.
+  static func keyOnlyRequest(_ cacheKey: String) -> ImageRequest {
     var request = ImageRequest(url: keyOnlyURL)
     request.imageID = cacheKey
     return request
@@ -527,8 +600,9 @@ public final class NukeImageLoader: NSObject, TIImageLoading, @unchecked Sendabl
     for pair in request.headers where pair.count == 2 {
       urlRequest.addValue(pair[1], forHTTPHeaderField: pair[0])
     }
-    // On `httpPipeline` the default policy honours `Cache-Control`. URLSession
-    // can't skip storing per request; the core never asks for that.
+    // On the HTTP tier's pipeline the default policy honours
+    // `Cache-Control`. URLSession can't skip storing per request; the core
+    // never asks for that.
     if request.httpCache && !request.diskCacheRead {
       urlRequest.cachePolicy = .reloadIgnoringLocalCacheData
     }
