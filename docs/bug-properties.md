@@ -64,7 +64,7 @@ above: a platform object, a build, or a promise held by the native module.
 |---|---|---|---|
 | #414 `914394d` | Coil's cross-fade kept the image's shape under `stretch` | Needs a drawn Android view | `LoadingTest.aFadedImageUnderStretchFillsTheView`, `underStretchTheImageFadedFromStaysStretched` |
 | #132 `37c1c48`, #225 `62068a1` | `prefetch` resolved before any request finished, or did nothing | The promise is the native module's | `prefetchReportsWhetherTheImageLoaded` (both adapters), smoke `prefetchThenCacheOnly` |
-| #425 `94a8929`, #396 | Overlapping `prefetch` calls, or an empty list on Android, never settled | As above | none found |
+| #425 `94a8929`, #396 | Overlapping `prefetch` calls, or an empty list on Android, never settled | As above | `overlappingPrefetchesSettleIndependently`, `prefetchingAnEmptyListResolvesTrue` (Android module test), their iOS view-test counterparts |
 | #165 `8e8987d` (Android), #340 `c0cae80` (payload) | `onFailure` registered under another name; `onSuccess` used the wrong key | Event names and payloads are Codegen's now | smoke `network`, `lifecycle` |
 | #126 `d1b0670` | `clearDiskCache` left the keyed disk cache | Needs both real disk caches | smoke `clearCaches` |
 | #292 `38127c1` | A release build's bare resource name reached the loader | Resolved in Kotlin (`SourceUris.kt`) | smoke `requireAsset` |
