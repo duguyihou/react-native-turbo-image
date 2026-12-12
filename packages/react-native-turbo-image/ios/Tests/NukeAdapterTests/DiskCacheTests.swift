@@ -66,13 +66,19 @@ struct DiskCacheTests {
       for: NukeImageLoader.keyOnlyRequest(request.cacheKey))
   }
 
+  /// How long to wait for background disk work: `URLCache`'s write, which
+  /// nothing signals, and the clear's deletes. A passing test waits only
+  /// as long as the work takes. On CI runners the write took from 0.3 s to
+  /// 6.8 s, slower when the whole run was slow, and once more than 11 s, in
+  /// a run where loading one stored response took 34 s.
+  static let diskWorkDeadline = Duration.seconds(60)
+
   /// Whether a loader opened later, as at the app's next launch, serves
   /// `request` from the HTTP cache. `URLCache` writes to disk after
-  /// `storeCachedResponse` returns: a loader opened at once missed in 3 of
-  /// 5 runs on a Mac, and a fixed 1 s wait was too short on a CI runner.
-  /// So this asks again until a deadline instead of sleeping.
+  /// `storeCachedResponse` returns, and no call waits for the write, so this
+  /// asks again until `diskWorkDeadline` instead of sleeping.
   func reachesDisk(_ request: TIImageRequest) async throws -> Bool {
-    let deadline = ContinuousClock.now + .seconds(10)
+    let deadline = ContinuousClock.now + Self.diskWorkDeadline
     while ContinuousClock.now < deadline {
       if await relaunch().load(request).image != nil { return true }
       try await Task.sleep(for: .milliseconds(50))
@@ -112,11 +118,13 @@ struct DiskCacheTests {
   }
 
   /// The race: a load the moment the clear returns, then the same load later.
-  /// Settled first, as an entry cached in an earlier session would be.
+  /// The entry need not be on disk first: a clear by
+  /// `removeAllCachedResponses` failed this test in 20 of 20 rounds either
+  /// way.
   @Test(arguments: 0..<5) func aUrlCacheLoadRightAfterTheClearMisses(round: Int) async throws {
     let cached = request(httpCache: true)
     try storeResponse(for: cached, in: adapter.loader)
-    try #require(try await reachesDisk(cached))
+    try #require(await adapter.load(cached).image != nil)
 
     adapter.loader.clearDiskCache()
 
@@ -140,9 +148,10 @@ struct DiskCacheTests {
     try storeResponse(for: request(httpCache: true), in: adapter.loader)
 
     // The deletes run on a background queue. Poll for them: a fixed 300 ms
-    // wait was too short on a CI runner, which left all three folders.
+    // wait was too short on a CI runner, which left all three folders, and
+    // so, once, was 10 s.
     var folders = try FileManager.default.contentsOfDirectory(atPath: root.path)
-    let deadline = ContinuousClock.now + .seconds(10)
+    let deadline = ContinuousClock.now + Self.diskWorkDeadline
     while folders.count != 1, ContinuousClock.now < deadline {
       try await Task.sleep(for: .milliseconds(50))
       folders = try FileManager.default.contentsOfDirectory(atPath: root.path)
