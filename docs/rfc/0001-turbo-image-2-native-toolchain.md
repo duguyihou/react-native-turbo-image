@@ -135,7 +135,7 @@ tier is an HTTP cache:
 - **A store of its own, keyed by URL.** HTTP caches know nothing of `cacheKey`. Nothing is read from or written to the keyed disk cache, so a `cacheOnly` load does not see what a `urlCache` load stored, and the reverse. Mixing them would let a keyed read serve an expired image.
 - **Why a second pipeline on iOS.** Nuke's `DataCache` sits in front of the data loader and has no notion of freshness. Not `URLCache.shared`, so the host app's networking cannot fill or clear it.
 - **The memory tier is shared**, keyed by `cacheKey`, and never expires within a process. Freshness is checked when an image is not in memory, not on every mount.
-- **Cache module.** `dispose` and `clearDiskCache` also evict from the HTTP cache (by URL).
+- **Cache module.** `dispose` evicts from the HTTP cache (by URL), and `clearDiskCache` empties it. On iOS `clearDiskCache` switches to a new, empty `URLCache` in a new folder and deletes the old folders: `URLCache.removeAllCachedResponses` lands after it returns, and a `URLSession` hit before then writes the entry back for good (measured; `DiskCacheTests`). Loads already running finish on the old cache.
 - **Limit (iOS).** `URLCache` does not store a response larger than 5% of its capacity, 7.5 MB here; such an image is refetched every time.
 - **Tests.** The smoke scenarios `urlCache`, `urlCacheNoStore` and `urlCacheRevalidate` ask the fixture server what it received (§8): one request for two loads of a `max-age=3600` image, two unconditional requests for `no-store`, and a 200 then a conditional 304 for `no-cache` + `ETag`.
 
