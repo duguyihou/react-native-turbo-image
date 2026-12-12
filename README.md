@@ -8,7 +8,7 @@
   </a>
 </div>
 <div align="center">
-  <img src="https://github.com/duguyihou/react-native-turbo-image/blob/main/example/assets/ios.gif" width="200" />
+  <img src="https://github.com/duguyihou/react-native-turbo-image/blob/1.x/example/assets/ios.gif" width="200" />
 
 > You can find more examples in [example folder](https://github.com/duguyihou/react-native-turbo-image/tree/main/example)
 
@@ -32,12 +32,12 @@ Performant image component for React Native. Powered by [Nuke](https://github.co
 
 For example, loading 120 images in flatlist. See the code in the example folder:
 
-With [React Native built-in image](https://github.com/duguyihou/react-native-turbo-image/blob/main/example/src/screens/list/ImageScreen.tsx) 🐢:
+With [React Native built-in image](https://github.com/duguyihou/react-native-turbo-image/blob/1.x/example/src/screens/list/ImageScreen.tsx) 🐢:
 ```
 took 15s
 ```
 
-With [react-native-turbo-image](https://github.com/duguyihou/react-native-turbo-image/blob/main/example/src/screens/list/DataCacheScreen.tsx) ⚡️:
+With [react-native-turbo-image](https://github.com/duguyihou/react-native-turbo-image/blob/1.x/example/src/screens/list/DataCacheScreen.tsx) ⚡️:
 ```
 took 2s
 ```
@@ -130,7 +130,7 @@ await TurboImage.clearDiskCache();
 
 | thumbhash                                                                                                              | blurhash                                                                                                              | memoryCacheKey                                                                                                              |
 | ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| <img src="https://github.com/duguyihou/react-native-turbo-image/blob/main/example/assets/thumbhash.gif" width="150" /> | <img src="https://github.com/duguyihou/react-native-turbo-image/blob/main/example/assets/blurhash.gif" width="150" /> | <img src="https://github.com/duguyihou/react-native-turbo-image/blob/main/example/assets/memoryCacheKey.gif" width="150" /> |
+| <img src="https://github.com/duguyihou/react-native-turbo-image/blob/1.x/example/assets/thumbhash.gif" width="150" /> | <img src="https://github.com/duguyihou/react-native-turbo-image/blob/1.x/example/assets/blurhash.gif" width="150" /> | <img src="https://github.com/duguyihou/react-native-turbo-image/blob/1.x/example/assets/memoryCacheKey.gif" width="150" /> |
 
 ### CachePolicy
 
