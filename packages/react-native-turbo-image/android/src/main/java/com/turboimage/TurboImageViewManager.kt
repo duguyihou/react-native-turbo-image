@@ -132,10 +132,6 @@ class TurboImageViewManager :
     super.onDropViewInstance(view)
   }
 
-  override fun getExportedCustomDirectEventTypeConstants(): Map<String, Any> = listOf("Start", "Progress", "Success", "Failure", "Completion").associate {
-    "top$it" to mapOf("registrationName" to "on$it")
-  }
-
   companion object {
     const val NAME = "TurboImageView"
   }
