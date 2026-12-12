@@ -9,7 +9,9 @@
 //     sending when the client hung up (`/__hits`): request reuse and
 //     cancellation, seen from the server.
 // What it does not measure: UI-thread FPS, memory, or which cache tier
-// served a load. The README says which tools measure those.
+// served a load. The bench app (`apps/bench`) measures the first two from
+// outside the app, see docs/benchmark/BENCHMARK_METHODOLOGY.md; each
+// onSuccess reports the third as `cacheType`, which this screen does not tally.
 //
 // Every dataset is a fixed list of URLs (no random or per-run names), so a
 // second run of a dataset is a warm-cache run and a run after "Clear disk"
@@ -533,7 +535,8 @@ function StatsPanel({
         <Button title="Refresh server counts" disabled={busy !== null} onPress={onRefreshServer} />
       </ButtonRow>
       <Text style={styles.statsHeading}>Not measured here</Text>
-      <Stat label="UI frame rate, memory, cache tier" value="see README" kind="unavailable" />
+      <Stat label="UI frame rate, memory" value="see docs/benchmark" kind="unavailable" />
+      <Stat label="Cache tier" value="onSuccess cacheType, not tallied" kind="unavailable" />
     </View>
   );
 }
