@@ -116,6 +116,10 @@ Every policy but `'urlCache'` ignores HTTP freshness headers: a cached image
 is served until it is evicted or disposed. The `'urlCache'` store is separate,
 so `'cacheOnly'` does not see what `'urlCache'` stored.
 
+For images that must not stay on disk, such as authenticated images an app
+removes at logout, use `'memoryOnly'` and call `clearMemoryCache()`. Do not
+rely on `clearDiskCache()` to stop downloads that are still running.
+
 ### Events
 
 Each handler receives `event.nativeEvent`. Per load:
@@ -125,10 +129,16 @@ Each handler receives `event.nativeEvent`. Per load:
 | Event | `nativeEvent` | |
 |---|---|---|
 | `onStart` | `{ state: 'running' }` | Not sent for a request rejected as `invalidRequest` |
-| `onProgress` | `{ completed, total }` | Bytes. `total` is `-1` without `Content-Length`. About one event per percent |
+| `onProgress` | `{ completed, total }` | Bytes. `total` is `-1` without `Content-Length`. About one event per percent. `completed` never decreases, and a successful load ends at 100% |
 | `onSuccess` | `{ width, height, source, cacheType, animated }` | The decoded size in pixels. `cacheType` is `'memory'`, `'disk'` or `'none'` |
 | `onFailure` | `{ code, error }` | `code` is `'invalidRequest'`, `'notCached'`, `'network'`, `'http'`, `'decode'` or `'unknown'`. Branch on `code`; `error` is diagnostic text |
 | `onCompletion` | `{ state }` | `'completed'`, or `'cancelled'` when a newer load replaced this one. One per `onStart` |
+
+Progress may pause, for example while a list has the view off screen. If
+the download starts again, its progress is not reported until it passes the
+point already reported. There is one exception. If the first download and
+the restarted one disagree on whether `total` is known, `completed` can go
+back once.
 
 After a `'network'` failure the view retries once when the app returns to
 the foreground, as a new load with its own events.
@@ -142,7 +152,7 @@ the foreground, as a new load with its own events.
 | `TurboImage.getCachePath(source)` | `Promise<string \| null>` | The cached file's path, or `null`. Never downloads |
 | `TurboImage.dispose(sources)` | `Promise<void>` | Evicts the sources from memory and disk |
 | `TurboImage.clearMemoryCache()` | `Promise<void>` | |
-| `TurboImage.clearDiskCache()` | `Promise<void>` | |
+| `TurboImage.clearDiskCache()` | `Promise<void>` | Everything on disk when it is called is gone once the promise resolves. A load still running may cache its image afterwards, so unmount image views first to be sure nothing stays on disk |
 | `TurboImage.configureCache({ maxDiskSize?, maxMemoryCost? })` | `boolean` | Sizes in bytes. Call once at startup, before any image; returns `false` if the caches already exist |
 
 ### TurboImageBackground

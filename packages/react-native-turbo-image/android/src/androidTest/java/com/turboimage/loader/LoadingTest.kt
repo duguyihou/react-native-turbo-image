@@ -521,6 +521,131 @@ internal class LoadingTest : AdapterTest() {
     assertSame("cancelling a finished load must not clear the view", shown, view.drawable)
   }
 
+  // MARK: Detach and reattach
+
+  /*
+   * A list takes a cell's view out of the window and may put it back. Coil
+   * cancels the view's request on the detach and enqueues it again on the
+   * reattach. That cancel does not end the load. The load goes on with the
+   * same progress listener, and only its handle cancels it. On the slow
+   * fixture, Coil reports the cancel when the first body ends, because it
+   * blocks in the read. It sends the second request after that.
+   */
+
+  /**
+   * Before the fix, this was the one case where JS saw progress stall. The
+   * download breaks while the view is detached, so the reattach downloads
+   * again from the start.
+   */
+  @Test
+  fun aDownloadThatBreaksWhileDetachedReportsTheRestartedDownload() {
+    // The server cuts the first request off 40% into the body.
+    val uri = photo("slow/drop-once")
+    val view = addView()
+    val pending = start(view, resolve(uri))
+    awaitFirstProgress(pending)
+
+    detach(view)
+    // Wait past the cut, which comes about 0.8 s into the slow body.
+    Thread.sleep(1500)
+    attach(view, VIEW_WIDTH, VIEW_HEIGHT)
+
+    assertTrue("the reattached load never completed", pending.await())
+    val outcome = pending.outcome()
+    assertTrue(outcome.succeeded)
+    assertEquals(1, outcome.completions)
+    assertEquals("the reattach downloaded again", 2, requestsReceived(uri))
+    val js = jsProgress(outcome)
+    val (_, total) = js.last()
+    assertTrue(
+      "JS saw no progress from the restarted download past the cut: $js",
+      js.any { (completed, _) -> completed > total / 2 && completed < total },
+    )
+    assertEquals(js.map { it.first }.sorted(), js.map { it.first })
+    assertEquals(listOf(total to total), js.filter { it.first == total })
+  }
+
+  /**
+   * Under `noCache` the reattach downloads the whole body again after the
+   * first one ends. Both downloads report progress, and JS must still see
+   * one run to 100%.
+   */
+  @Test
+  fun aReattachedLoadThatDownloadsAgainShowsOneRunOfProgress() {
+    val uri = photo("slow/large")
+    val view = addView()
+    val pending = start(view, resolve(uri, CachePolicy.NO_CACHE))
+    awaitFirstProgress(pending)
+
+    detach(view)
+    Thread.sleep(100)
+    attach(view, VIEW_WIDTH, VIEW_HEIGHT)
+
+    assertTrue("the reattached load never completed", pending.await())
+    settle(200)
+    val outcome = pending.outcome()
+    assertTrue(outcome.succeeded)
+    assertEquals(1, outcome.completions)
+    assertFalse(outcome.progressAfterCompletion)
+    assertEquals("both downloads ran", 2, requestsReceived(uri))
+    // The adapter's own callbacks start again from zero for the second body.
+    val received = outcome.progress.map { it.first }
+    assertTrue("the restarted download reported nothing", received.zipWithNext().any { (a, b) -> b < a })
+    // The throttle keeps JS's view monotonic, with one 100% event.
+    val js = jsProgress(outcome)
+    val (_, total) = js.last()
+    assertEquals(js.map { it.first }.sorted(), js.map { it.first })
+    assertEquals(listOf(total to total), js.filter { it.first == total })
+  }
+
+  /** After a reattach, cancelling the load still closes its download. */
+  @Test
+  fun cancellingAReattachedLoadClosesItsRestartedDownload() {
+    val uri = photo("slow/large")
+    val view = addView()
+    val pending = start(view, resolve(uri, CachePolicy.NO_CACHE))
+    awaitFirstProgress(pending)
+    detach(view)
+    Thread.sleep(100)
+    attach(view, VIEW_WIDTH, VIEW_HEIGHT)
+    awaitUntil(seconds = 10) { requestsReceived(uri) == 2 }
+    assertEquals("the reattach never sent its request", 2, requestsReceived(uri))
+
+    onMain { pending.handle.cancel() }
+
+    awaitUntil(seconds = 5) { downloadsClosedEarly(uri) == 1 }
+    assertEquals("the server saw the restarted download close", 1, downloadsClosedEarly(uri))
+    assertFalse("a cancelled load called back", pending.await(seconds = 1))
+  }
+
+  /** The token stays registered after Coil's cancel and goes when the load ends. */
+  @Test
+  fun aDetachedLoadLeavesNothingRegisteredOnceItEnds() {
+    val before = LoadCallInterceptor.registeredTokens()
+    fun leftover() = LoadCallInterceptor.registeredTokens() - before
+
+    // Reattached, then loaded.
+    val shown = addView()
+    val loaded = start(shown, resolve(photo("slow/large"), CachePolicy.NO_CACHE))
+    awaitFirstProgress(loaded)
+    detach(shown)
+    Thread.sleep(100)
+    attach(shown, VIEW_WIDTH, VIEW_HEIGHT)
+    assertTrue(loaded.await())
+    assertEquals(emptySet<Long>(), leftover())
+
+    // Never reattached: the view is dropped, which cancels through the handle.
+    val dropped = addView()
+    val abandoned = start(dropped, resolve(photo("slow/large"), CachePolicy.NO_CACHE))
+    awaitFirstProgress(abandoned)
+    detach(dropped)
+    // Wait past the end of the first body, when Coil's cancel arrives.
+    settle(3000)
+    assertEquals("Coil's cancel ended the load", 1, leftover().size)
+    onMain { abandoned.handle.cancel() }
+    assertEquals(emptySet<Long>(), leftover())
+  }
+
   // MARK: Prefetch
 
   @Test
