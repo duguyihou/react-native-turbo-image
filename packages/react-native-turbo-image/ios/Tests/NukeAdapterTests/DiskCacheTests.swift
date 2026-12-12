@@ -73,8 +73,17 @@ struct DiskCacheTests {
   /// So this asks again until a deadline instead of sleeping.
   func reachesDisk(_ request: TIImageRequest) async throws -> Bool {
     let deadline = ContinuousClock.now + .seconds(10)
+    let start = ContinuousClock.now  // PROBE
+    var attempts = 0  // PROBE
     while ContinuousClock.now < deadline {
-      if await relaunch().load(request).image != nil { return true }
+      attempts += 1  // PROBE
+      let t0 = ContinuousClock.now  // PROBE
+      let relaunched = relaunch()  // PROBE
+      let inRelaunched = relaunched.loader.urlCache.cachedResponse(for: URLRequest(url: request.url)) != nil  // PROBE
+      let inWriter = adapter.loader.urlCache.cachedResponse(for: URLRequest(url: request.url)) != nil  // PROBE
+      let hit = await relaunched.load(request).image != nil  // PROBE
+      print("PROBE attempt \(attempts) hit=\(hit) inRelaunched=\(inRelaunched) inWriter=\(inWriter) took=\(ContinuousClock.now - t0) since=\(ContinuousClock.now - start) folders=\((try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []) db=\(FileManager.default.fileExists(atPath: root.appendingPathComponent("1/Cache.db").path))")  // PROBE
+      if hit { return true }
       try await Task.sleep(for: .milliseconds(50))
     }
     return false
