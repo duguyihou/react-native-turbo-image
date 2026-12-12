@@ -47,7 +47,7 @@ Android `User-Agent` (§4.5b), `allowDownscaling` (§4.5c) and placement
 |---|---|---|
 | React Native | **0.88.1** (stable) | New Architecture only; Fabric component via Codegen. |
 | Next RN | 0.89.0-rc.1 tracked | Not a production dependency (§7). The smoke test passes on both platforms with no TurboImage changes. |
-| iOS language | Swift 6.2 tools, Swift 6 language mode | Nuke 14's manifest requires tools 6.4, so building needs Xcode 27. |
+| iOS language | Swift 6.4 tools, Swift 6 language mode | `Package.swift` declares tools 6.4 because Nuke 14's manifest requires them, so building needs Xcode 27. |
 | iOS loader | **Nuke 14.0.0** | Sets the iOS and tvOS floor at 16.0 (ADR 0006). NukeUI's player plays GIF, APNG and WebP (§4.5b, ADR 0012). |
 | Android loader | **Coil 3.6.3** (`coil-core`, `coil-network-okhttp`) | Compiled with Kotlin 2.4.10. |
 | Kotlin | **2.4.21** in the example | RN 0.88 ships 2.2.0, which cannot read Coil's metadata (§6.2). |
