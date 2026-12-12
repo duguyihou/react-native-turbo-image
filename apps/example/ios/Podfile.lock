@@ -2066,7 +2066,7 @@ PODS:
   - ReactNativeDependencies (0.89.0)
   - SocketRocket (0.7.1):
     - ReactNativeDependencies
-  - TurboImage (2.0.0-beta.3):
+  - TurboImage (2.0.0-beta.4):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -2449,7 +2449,7 @@ SPEC CHECKSUMS:
   ReactCommon: 5aac59507ae9a978ae0fcddc91deb00897bd34e7
   ReactNativeDependencies: 0a738c857a038978517a576cad35e0bf3bd7b437
   SocketRocket: 37aec555668fb852ec12e3c0de59a86ca58f0871
-  TurboImage: 4c28601e214ffe529061d9b5ba1e694de140b8fb
+  TurboImage: ab20937912f7bec6bce76497b51023bc33c7dbb8
   Yoga: d1c536142c5ff8ec8cd856ab2a7c227a1d875c8e
 
 PODFILE CHECKSUM: d1f02c00a8f176ec83110bfe63b79bbdad15f825

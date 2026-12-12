@@ -7,15 +7,16 @@
 # npmjs.com for repository duguyihou/react-native-turbo-image and workflow
 # `v2-publish.yml`.
 #
-# Refuses: a tag that doesn't match package.json, and a commit without a
-# green `v2 CI` run.
+# Refuses: a tag that doesn't match package.json, a version with no
+# CHANGELOG.md section, and a commit without a green `v2 CI` run.
 #
 # A pre-release (2.0.0-beta.2) goes to the `next` dist-tag, and a tag push
 # creates a GitHub pre-release. A stable version (2.0.0) goes to `latest`,
 # which is what `npm install react-native-turbo-image` installs, and a tag
-# push creates a full GitHub release marked latest. Release notes are
-# written by GitHub from the pull requests merged since the previous v2 tag
-# (pre-release) or the previous stable v2 tag (stable).
+# push creates a full GitHub release marked latest. The release notes are
+# the version's CHANGELOG.md section, then a list GitHub writes of the pull
+# requests merged since the previous v2 tag (pre-release) or the previous
+# stable v2 tag (stable).
 name: v2 publish
 
 on:
@@ -99,6 +100,12 @@ jobs:
           fi
           echo "Publishing ${version} to $(grep -o 'dist_tag=.*' "$GITHUB_OUTPUT" | cut -d= -f2) (dry run: $(grep -o 'dry_run=.*' "$GITHUB_OUTPUT" | cut -d= -f2))"
 
+      # Before anything is published: a version without a changelog entry
+      # stops here, in a dry run too. The section becomes the top of the
+      # GitHub release.
+      - name: Read the version's CHANGELOG.md section
+        run: bash scripts/changelog-section.sh "${{ steps.version.outputs.version }}" > "${RUNNER_TEMP}/release-notes.md"
+
       - name: Require a green v2 CI run for this commit
         env:
           GH_TOKEN: ${{ github.token }}
@@ -149,7 +156,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          args=(--generate-notes --verify-tag)
+          # The changelog section goes first; gh puts the generated list of
+          # pull requests under it.
+          args=(--generate-notes --notes-file "${RUNNER_TEMP}/release-notes.md" --verify-tag)
           if [[ "${{ steps.version.outputs.dist_tag }}" == "next" ]]; then
             args+=(--prerelease)
             previous="$(git describe --tags --abbrev=0 --match 'v2.*' "${GITHUB_SHA}^" 2> /dev/null || true)"

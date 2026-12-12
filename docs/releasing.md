@@ -8,8 +8,11 @@ installs the `latest` version.
 ## Publish a version
 
 1. Set the version in `packages/react-native-turbo-image/package.json`.
-2. Push that commit to a pull request, and wait for `v2 CI` to pass on it.
-3. Tag the commit and push the tag:
+2. Add a `## <version>` section to `CHANGELOG.md`, such as `## 2.0.0-beta.2`.
+   List what an app can notice: breaking changes, additions, fixes. The
+   workflow refuses to publish a version without one.
+3. Push that commit to a pull request, and wait for `v2 CI` to pass on it.
+4. Tag the commit and push the tag:
 
    ```sh
    git tag v2.0.0-beta.2 && git push origin v2.0.0-beta.2
@@ -17,16 +20,18 @@ installs the `latest` version.
 
 The workflow then does these steps:
 
-1. Checks that the tag matches `package.json` and that `v2 CI` passed on the
-   commit.
+1. Checks that the tag matches `package.json`, that `CHANGELOG.md` has a
+   section for the version, and that `v2 CI` passed on the commit.
 2. Builds the Nuke frameworks.
 3. Publishes with npm's trusted publishing, which adds a provenance
    attestation.
-4. Creates a GitHub release for the tag. GitHub writes the release notes from
-   the titles of the pull requests merged since the previous `v2.*` tag.
+4. Creates a GitHub release for the tag. Its notes are the version's
+   `CHANGELOG.md` section, followed by a list GitHub writes of the pull
+   requests merged since the previous `v2.*` tag.
 
 A pre-release gets a GitHub pre-release. A stable version gets a full
-release, marked latest, with notes since the previous stable `v2.*` tag.
+release, marked latest, whose list of pull requests starts at the previous
+stable `v2.*` tag.
 
 ## Rehearse a release
 
