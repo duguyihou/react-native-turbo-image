@@ -86,6 +86,14 @@ struct DiskCacheTests {
       if hit { return true }
       try await Task.sleep(for: .milliseconds(50))
     }
+    // PROBE: late or never? Ask the disk directly, without loads, for 120 s.
+    let generation = ((try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []).compactMap { Int($0) }.max() ?? 1  // PROBE
+    while ContinuousClock.now - start < .seconds(120) {  // PROBE
+      let onDisk = URLCache(memoryCapacity: 0, diskCapacity: 50_000_000, directory: root.appendingPathComponent(String(generation))).cachedResponse(for: URLRequest(url: request.url)) != nil  // PROBE
+      if onDisk { print("PROBE late landed since=\(ContinuousClock.now - start)"); return false }  // PROBE
+      try await Task.sleep(for: .milliseconds(500))  // PROBE
+    }  // PROBE
+    print("PROBE never landed within 120 s; inWriter=\(adapter.loader.urlCache.cachedResponse(for: URLRequest(url: request.url)) != nil) folders=\((try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? [])")  // PROBE
     return false
   }
 
@@ -149,6 +157,15 @@ struct DiskCacheTests {
       try await Task.sleep(for: .milliseconds(50))
       folders = try FileManager.default.contentsOfDirectory(atPath: root.path)
     }
+    if folders.count != 1 {  // PROBE: late or never?
+      let lateStart = ContinuousClock.now  // PROBE
+      var late = folders  // PROBE
+      while late.count != 1, ContinuousClock.now - lateStart < .seconds(110) {  // PROBE
+        try await Task.sleep(for: .milliseconds(500))  // PROBE
+        late = try FileManager.default.contentsOfDirectory(atPath: root.path)  // PROBE
+      }  // PROBE
+      print("PROBE folders after deadline=\(folders) then=\(late) extra=\(ContinuousClock.now - lateStart)")  // PROBE
+    }  // PROBE
     #expect(folders.count == 1, "\(folders)")
   }
 
