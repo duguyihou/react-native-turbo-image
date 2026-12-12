@@ -9,9 +9,11 @@
 //     sending when the client hung up (`/__hits`): request reuse and
 //     cancellation, seen from the server.
 // What it does not measure: UI-thread FPS, memory, or which cache tier
-// served a load. The bench app (`apps/bench`) measures the first two from
-// outside the app, see docs/benchmark/BENCHMARK_METHODOLOGY.md; each
-// onSuccess reports the third as `cacheType`, which this screen does not tally.
+// served a load. The bench app (`apps/bench`) measures memory on both
+// platforms and frame times on Android, from outside the app; iOS frame
+// times need Instruments on a device (docs/benchmark/BENCHMARK_METHODOLOGY.md).
+// Each onSuccess reports the cache tier as `cacheType`; this screen does not
+// tally it.
 //
 // Every dataset is a fixed list of URLs (no random or per-run names), so a
 // second run of a dataset is a warm-cache run and a run after "Clear disk"

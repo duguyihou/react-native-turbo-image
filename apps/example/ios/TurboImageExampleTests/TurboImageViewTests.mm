@@ -94,8 +94,10 @@ static NSString *const kTestHost = @"images.example.com";
 /// with `network` by the first test, and retries on each return to the
 /// foreground. Those loads are taken but never recorded or finished.
 @property(nonatomic, readonly) NSMutableArray<TIFakeLoad *> *loads;
-/// What the cache module asked to prefetch. Never completed.
+/// What the cache module asked to prefetch, and each one's completion, at
+/// the same index. A prefetch finishes only when a test calls its completion.
 @property(nonatomic, readonly) NSMutableArray<TIImageRequest *> *prefetches;
+@property(nonatomic, readonly) NSMutableArray<void (^)(BOOL)> *prefetchCompletions;
 /// Every `setPlaybackEnabled:inImageView:`, as (image view, enabled).
 @property(nonatomic, readonly) NSMutableArray<NSArray *> *playback;
 @end
@@ -106,6 +108,7 @@ static NSString *const kTestHost = @"images.example.com";
   if ((self = [super init])) {
     _loads = [NSMutableArray new];
     _prefetches = [NSMutableArray new];
+    _prefetchCompletions = [NSMutableArray new];
     _playback = [NSMutableArray new];
   }
   return self;
@@ -132,6 +135,7 @@ static NSString *const kTestHost = @"images.example.com";
 - (id<TIImageLoadTask>)prefetchRequest:(TIImageRequest *)request
                             completion:(void (^)(BOOL))completion {
   [_prefetches addObject:request];
+  [_prefetchCompletions addObject:completion];
   return [[TIFakeLoad alloc] initWithRequest:request
                                   completion:^(UIImage *, id, BOOL, TIImageCacheType, NSError *){
                                   }];
@@ -674,6 +678,56 @@ static NSString *const kThumbURL = @"https://images.example.com/photos/harbour-t
   XCTAssertFalse(prefetched.memoryCacheWrite, @"nothing is decoded");
   XCTAssertEqualObjects(prefetched.processorKey, @"");
   XCTAssertTrue(CGSizeEqualToSize(prefetched.decodeSize, CGSizeZero));
+}
+
+/// An empty list has nothing to wait for (1.x #396 never settled it on Android).
+- (void)testPrefetchingAnEmptyListResolvesTrue {
+  id module = [NSClassFromString(@"TurboImageModule") new];
+  __block id result = nil;
+  [module prefetch:@[]
+      cachePolicy:@"default"
+      resolve:^(id value) {
+        result = value;
+      }
+      reject:^(NSString *, NSString *, NSError *) {
+        XCTFail(@"rejected");
+      }];
+  XCTAssertEqualObjects(result, @YES);
+}
+
+/// Two prefetches in flight at once each settle with their own result, in
+/// whatever order their loads finish (1.x #425 left the first unsettled).
+- (void)testOverlappingPrefetchesSettleIndependently {
+  id module = [NSClassFromString(@"TurboImageModule") new];
+  __block id first = nil;
+  __block id second = nil;
+  void (^noReject)(NSString *, NSString *, NSError *) = ^(NSString *, NSString *, NSError *) {
+    XCTFail(@"rejected");
+  };
+  [module prefetch:@[ @{@"uri" : kURL}, @{@"uri" : kThumbURL} ]
+       cachePolicy:@"default"
+           resolve:^(id value) {
+             first = value;
+           }
+            reject:noReject];
+  [module prefetch:@[ @{@"uri" : kURL} ]
+       cachePolicy:@"default"
+           resolve:^(id value) {
+             second = value;
+           }
+            reject:noReject];
+  XCTAssertEqual(_loader.prefetchCompletions.count, 3u);
+
+  // The second call's only load finishes first, while the first's are pending.
+  _loader.prefetchCompletions[2](YES);
+  XCTAssertEqualObjects(second, @YES);
+  XCTAssertNil(first);
+
+  _loader.prefetchCompletions[0](NO);
+  XCTAssertNil(first, @"one of its loads is still pending");
+  _loader.prefetchCompletions[1](YES);
+  XCTAssertEqualObjects(first, @NO);
+  XCTAssertEqualObjects(second, @YES, @"the first call's failure is not the second's");
 }
 
 #pragma mark contentPosition and own-size modes

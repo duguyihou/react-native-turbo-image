@@ -25,7 +25,7 @@ Goals:
 
 1. Identical request semantics on both platforms: cache keys, cache tiers and validation.
 2. Nuke and Coil can be upgraded without touching JS or Fabric code. (Apps cannot swap them: ADR 0014.)
-3. Apps use CocoaPods; SwiftPM builds the same layers for the adapter tests and tvOS (ADR 0015).
+3. Apps use CocoaPods; SwiftPM builds the same layers for the adapter tests (ADR 0015).
 4. Every production dependency is pinned. Pre-releases are evaluated in separate CI jobs.
 
 Eight rules hold the goals up. The source comments cite them by number
@@ -48,7 +48,7 @@ Android `User-Agent` (§4.5b), `allowDownscaling` (§4.5c) and placement
 | React Native | **0.88.1** (stable) | New Architecture only; Fabric component via Codegen. |
 | Next RN | 0.89.0-rc.1 tracked | Not a production dependency (§7). The smoke test passes on both platforms with no TurboImage changes. |
 | iOS language | Swift 6.2 tools, Swift 6 language mode | Nuke 14's manifest requires tools 6.4, so building needs Xcode 27. |
-| iOS loader | **Nuke 14.0.0** | Sets the iOS and tvOS floor at 16.0 (ADR 0006). NukeUI's player plays GIF, APNG and WebP (§4.5b, ADR 0012). |
+| iOS loader | **Nuke 14.0.0** | Sets the iOS floor at 16.0 (ADR 0006). NukeUI's player plays GIF, APNG and WebP (§4.5b, ADR 0012). |
 | Android loader | **Coil 3.6.3** (`coil-core`, `coil-network-okhttp`) | Compiled with Kotlin 2.4.10. |
 | Kotlin | **2.4.21** in the example | RN 0.88 ships 2.2.0, which cannot read Coil's metadata (§6.2). |
 | Android build | AGP 9.2.1 (from RN), Gradle 9.4.1, NDK 27.1.12297006, compileSdk 37 | Taken from RN 0.88.1's `libs.versions.toml`. |
@@ -336,8 +336,8 @@ New in 2.0, expo-image's props. `contentPosition` says where an image that does 
 | `TurboImageLiveText` | Swift 6 | `ios/LiveText` | LoaderAPI, VisionKit | Live Text |
 | Fabric view (podspec only) | ObjC++ | `ios/Fabric` | Core, LoaderAPI, TurboImageNuke, React | RN integration |
 
-`Package.swift` declares the first four as targets, for the adapter tests and
-tvOS. The Fabric view needs React Native, so only the podspec builds it
+`Package.swift` declares the first four as targets, for the adapter tests.
+The Fabric view needs React Native, so only the podspec builds it
 (ADR 0015).
 
 - **Public API**: the public headers are `ios/LoaderAPI/include/*.h`, plain ObjC. No Nuke type and no C++ type appears in them or in the JS API. The Fabric headers in `ios/Fabric` are private to the pod.
@@ -415,7 +415,7 @@ RN 0.88's `npx react-native spm` is marked preview, and the manifest has to
 point at React Native through paths relative to the app's build directory.
 So **CocoaPods is the only way apps integrate** in 2.0.0 (ADR 0015).
 `Package.swift` builds the native layers without an app, for the adapter
-tests and tvOS.
+tests.
 
 ## 7. Dependency policy (rules 7 and 8)
 
