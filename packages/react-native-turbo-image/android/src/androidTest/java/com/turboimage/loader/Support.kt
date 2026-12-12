@@ -12,6 +12,7 @@ import com.turboimage.core.CachePolicy
 import com.turboimage.core.ImageRequest
 import com.turboimage.core.LoadErrorCode
 import com.turboimage.core.Processing
+import com.turboimage.core.ProgressThrottle
 import com.turboimage.core.ResizeMode
 import com.turboimage.core.ResolvedRequest
 import com.turboimage.core.TurboImageCore
@@ -68,6 +69,8 @@ internal data class Outcome(
   val progressAfterCompletion: Boolean = false,
   /** False for a load that was cancelled, or timed out. */
   val completed: Boolean = false,
+  /** How many times `onSuccess` or `onError` fired; the contract allows one. */
+  val completions: Int = 0,
 ) {
   val succeeded: Boolean
     get() = completed && error == null
@@ -183,6 +186,7 @@ internal abstract class AdapterTest {
           cacheType = cacheType,
           decodedFor = decodedFor?.let { it.width to it.height },
           completed = true,
+          completions = result.completions + 1,
         )
       done.countDown()
     }
@@ -193,6 +197,7 @@ internal abstract class AdapterTest {
           error = LoadErrorCode.entries.first { it.nativeValue == code },
           message = message,
           completed = true,
+          completions = result.completions + 1,
         )
       done.countDown()
     }
@@ -223,6 +228,11 @@ internal abstract class AdapterTest {
   /** Adds [view] to the window at exactly this size; it lays out on the next frame. */
   protected fun attach(view: ImageView, width: Int, height: Int) {
     scenario.onActivity { activity -> activity.root.addView(view, FrameLayout.LayoutParams(width, height)) }
+  }
+
+  /** Takes [view] out of the window, as a list does with a cell scrolled away. */
+  protected fun detach(view: ImageView) {
+    scenario.onActivity { activity -> activity.root.removeView(view) }
   }
 
   /** A new image view in the window, laid out at exactly this size. */
@@ -365,4 +375,21 @@ internal abstract class AdapterTest {
     /** No cross-fade, so `view.drawable` is the loaded image, not a `CrossfadeDrawable`. */
     val NO_FADE = ImageLoaderAdapter.DisplayOptions(fadeMillis = 0)
   }
+}
+
+/**
+ * The progress events JS would see for [outcome]. Like `TurboImageView`, it
+ * passes the adapter's callbacks through the core's throttle and, on
+ * success, adds a 100% event if the throttle has not reported one.
+ */
+internal fun jsProgress(outcome: Outcome): List<Pair<Long, Long>> {
+  val throttle = ProgressThrottle()
+  var lastTotal = -1L
+  val shown =
+    outcome.progress.filterTo(mutableListOf()) { (completed, total) ->
+      lastTotal = total
+      throttle.shouldReport(completed, total)
+    }
+  if (outcome.succeeded && throttle.finish(lastTotal)) shown += lastTotal to lastTotal
+  return shown
 }

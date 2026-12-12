@@ -93,6 +93,11 @@ struct DiskCacheTests {
     #expect(await adapter.load(cached).image != nil)
   }
 
+  /// `clearDiskCache` promises that an entry cached before the clear is not
+  /// served after it, at once or later. `cachedFilePath` flushes
+  /// `DataCache`, so the entry is on disk first, as one cached in an
+  /// earlier session would be. A load running during the clear may cache
+  /// its result afterwards. The promise allows that, so no test checks it.
   @Test func clearDiskCacheEmptiesTheKeyedTier() async throws {
     let cached = request(httpCache: false)
     try storeData(for: cached)
@@ -100,8 +105,10 @@ struct DiskCacheTests {
 
     adapter.loader.clearDiskCache()
 
-    #expect(await cachedFilePath(cached) == nil)
     #expect(await adapter.load(cached).image == nil)
+    #expect(await cachedFilePath(cached) == nil)
+    try await Task.sleep(for: .milliseconds(300))
+    #expect(await adapter.load(cached).image == nil, "written back")
   }
 
   /// The race: a load the moment the clear returns, then the same load later.
