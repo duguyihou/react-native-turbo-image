@@ -328,18 +328,22 @@ New in 2.0, expo-image's props. `contentPosition` says where an image that does 
 
 ### 4.7 iOS module layout (rules 5 and 6)
 
-| SwiftPM target | Language | Path | Depends on | Owner |
+| Module | Language | Path | Depends on | Owner |
 |---|---|---|---|---|
 | `TurboImageCore` | C++20 | `cpp/` | — | core |
 | `TurboImageLoaderAPI` | ObjC | `ios/LoaderAPI` | UIKit | core (seam) |
-| `TurboImageNuke` | Swift 6 | `ios/Nuke` | LoaderAPI, Nuke | iOS adapter |
+| `TurboImageNuke` | Swift 6 | `ios/Nuke` | LoaderAPI, TINuke, TINukeUI | iOS adapter |
 | `TurboImageLiveText` | Swift 6 | `ios/LiveText` | LoaderAPI, VisionKit | Live Text |
-| `TurboImage` | ObjC++ | `ios/Fabric` | Core, LoaderAPI, TurboImageNuke, React products | RN integration |
+| Fabric view (podspec only) | ObjC++ | `ios/Fabric` | Core, LoaderAPI, TurboImageNuke, React | RN integration |
+
+`Package.swift` declares the first four as targets, for the adapter tests and
+tvOS. The Fabric view needs React Native, so only the podspec builds it
+(ADR 0015).
 
 - **Public API**: the public headers are `ios/LoaderAPI/include/*.h`, plain ObjC. No Nuke type and no C++ type appears in them or in the JS API. The Fabric headers in `ios/Fabric` are private to the pod.
 - **No Swift/C++ interop**: the ObjC++ view converts core results into `TIImageRequest`. This avoids `-cxx-interoperability-mode`, which would spread to every target that imports the Swift module.
 - **Adapter lookup by name** ([ADR 0003](../adr/0003-plain-objc-seam-on-ios.md)): `TIImageLoaderRegistry` finds the adapter with `NSClassFromString(@"TurboImageNukeLoader")`. A name typo fails at runtime, not at link time; the example app exercises the lookup in CI. Tests replace the adapter through `TIImageLoaderRegistry+Testing.h` (ADR 0014).
-- **CocoaPods equivalence**: `TurboImage.podspec` compiles the same five trees into one pod, with the same Swift 6 mode, C++20 and Nuke tag.
+- **CocoaPods equivalence**: `TurboImage.podspec` compiles those four trees and `ios/Fabric` into one pod, with the same Swift 6 mode, C++20 and Nuke tag.
 
 ### 4.8 Android layout
 
