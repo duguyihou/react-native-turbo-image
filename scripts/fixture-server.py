@@ -56,6 +56,7 @@ import argparse
 import json
 import pathlib
 import re
+import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -242,6 +243,17 @@ class Handler(BaseHTTPRequestHandler):
             log_file.flush()
 
 
+class Server(ThreadingHTTPServer):
+    def handle_error(self, request, client_address):
+        # An app that is ended, or drops an idle keep-alive connection, resets
+        # it while the handler waits for the next request line. That is the
+        # client's choice, not a server fault, so it prints nothing; anything
+        # else still gets socketserver's traceback.
+        if isinstance(sys.exc_info()[1], (BrokenPipeError, ConnectionResetError)):
+            return
+        super().handle_error(request, client_address)
+
+
 def main():
     global log_file
     parser = argparse.ArgumentParser()
@@ -252,7 +264,7 @@ def main():
     if args.log:
         args.log.parent.mkdir(parents=True, exist_ok=True)
         log_file = args.log.open("w")
-    ThreadingHTTPServer((args.host, args.port), Handler).serve_forever()
+    Server((args.host, args.port), Handler).serve_forever()
 
 
 if __name__ == "__main__":
