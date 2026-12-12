@@ -32,6 +32,10 @@ Routes (<name> is free, so each scenario gets its own URL and cache entry):
   /cache/revalidate/<name>.jpg Cache-Control: no-cache + ETag (304 when matched)
   /slow/cache/<kind>/<name>.jpg  the same headers on the 3000x2000 JPEG, sent
                                slowly (~2 s: a load to act on mid-body)
+  /slow/drop-once/<name>.jpg   the slow 3000x2000 JPEG, but the server closes
+                               the first request for the path 40% into the
+                               body, like a dropped connection; later
+                               requests get the whole body
   /__hits?path=<path>          JSON {"count", "conditional", "aborted"} for that path,
                                plus "inFlight": slow bodies being sent right now
                                (server-wide, whatever the path)
@@ -142,6 +146,7 @@ class Handler(BaseHTTPRequestHandler):
             entry = hits.setdefault(path, dict(EMPTY_HITS))
             entry["count"] += 1
             entry["conditional"] += validator is not None
+            seen = entry["count"]
 
         if path in EXACT:
             return self.reply(200, *EXACT[path])
@@ -170,6 +175,9 @@ class Handler(BaseHTTPRequestHandler):
             if COOKIE in sent:
                 return self.reply(200, *PHOTO)
             return self.reply(403, b"", "text/plain")
+        if path.startswith("/slow/drop-once/"):
+            cut_at = int(len(LARGE[0]) * 0.4) if seen == 1 else None
+            return self.reply(200, *LARGE, slow=True, cut_at=cut_at)
         slow = path.startswith("/slow/")
         kind = path[len("/slow") :] if slow else path
         for prefix, headers in CACHE_HEADERS.items():
@@ -190,7 +198,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, *LARGE, slow=slow)
         return self.reply(404, b"", "text/plain")
 
-    def reply(self, status, body, content_type, headers=None, slow=False):
+    def reply(self, status, body, content_type, headers=None, slow=False, cut_at=None):
+        # With cut_at, a slow body stops after that many bytes and the
+        # connection closes, though Content-Length promised the whole body.
         self.send_response(status)
         for name, value in (headers or {}).items():
             self.send_header(name, value)
@@ -209,6 +219,9 @@ class Handler(BaseHTTPRequestHandler):
             slow_in_flight += 1
         try:
             for start in range(0, len(body), SLOW_CHUNK):
+                if cut_at is not None and start >= cut_at:
+                    self.close_connection = True
+                    break
                 self.wfile.write(body[start : start + SLOW_CHUNK])
                 self.wfile.flush()
                 time.sleep(SLOW_PAUSE_S)

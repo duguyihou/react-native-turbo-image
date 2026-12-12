@@ -18,6 +18,11 @@ import com.turboimage.core.ResolvedRequest
  *    thread, unless cancelled first. [Listener.onProgress] fires only before
  *    that, unthrottled.
  *  * [LoadHandle.cancel] is idempotent and safe after completion.
+ *  * The target can leave the window and come back, as when a list moves
+ *    its cell. That does not end a load. The adapter may restart the
+ *    download, so progress can pause or count again from zero. The load
+ *    still ends with one of the callbacks above, and [LoadHandle.cancel]
+ *    still stops it.
  */
 internal interface ImageLoaderAdapter {
   /**

@@ -274,7 +274,10 @@ Left out:
 
 - The `memoryCacheKey` placeholder (a synchronous memory lookup).
 - Coil cancelling a request on detach and restarting it on reattach, and
-  `CoilImageLoaderAdapter`'s `completed` / `dispose` handling of that.
+  `CoilImageLoaderAdapter`'s `completed` / `dispose` handling of that. Coil
+  reports that cancel when the first download's body ends, not at the
+  detach. The adapter ignores it, so the load keeps going under the same
+  token until it completes or the view cancels it.
 - Progress events, cross-fades, Live Text, event payloads.
 - Whether a load ever finishes (liveness): only "nothing bad happens" rules.
 - Several views sharing one loader, and anything inside Coil or Nuke.
