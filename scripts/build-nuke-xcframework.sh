@@ -28,6 +28,17 @@ mkdir -p "${work_dir}" "${out_dir}"
 git clone --quiet --depth 1 --branch "${nuke_tag}" \
   https://github.com/kean/Nuke.git "${work_dir}/src"
 
+# The vendored binaries ship inside the npm package, so the pinned tag must
+# still be the commit that was reviewed. A tag passed on the command line
+# (trying another Nuke) has no recorded commit and is not checked.
+if [ "${nuke_tag}" = "${NUKE_VERSION}" ]; then
+  nuke_commit="$(git -C "${work_dir}/src" rev-parse HEAD)"
+  if [ "${nuke_commit}" != "${NUKE_COMMIT}" ]; then
+    echo "Nuke ${nuke_tag} is ${nuke_commit}, expected ${NUKE_COMMIT} (native-versions.env)." >&2
+    exit 1
+  fi
+fi
+
 # Rename the modules to TINuke and TINukeUI. An app may link Nuke itself
 # (SwiftPM), statically into the executable that TurboImage's pod is also
 # linked into; under the public name, TurboImage then bound to both copies
