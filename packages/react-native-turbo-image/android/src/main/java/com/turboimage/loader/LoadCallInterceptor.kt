@@ -112,6 +112,9 @@ internal class LoadCallInterceptor : Interceptor {
       loads.remove(token)
     }
 
+    /** The tokens of every load still registered. Tests check that a finished load leaves none. */
+    internal fun registeredTokens(): Set<Long> = loads.keys.toSet()
+
     /** The load was cancelled: closes its connection, if it has one. */
     fun cancel(token: Long) {
       loads.remove(token)?.cancel()

@@ -63,11 +63,8 @@ internal class CoilImageLoaderAdapter(context: Context, cacheSizes: CacheSizes =
         }
       }
     // Every load has a token, so that cancelling it can close its download.
+    // It stays registered until the load completes or the handle cancels it.
     val token = LoadCallInterceptor.register(progress)
-    fun finish() {
-      finished = true
-      LoadCallInterceptor.unregister(token)
-    }
 
     // Coil re-enqueues a view's last request on every reattach. Fine while in
     // flight, wrong once done (silent retries, stale images, re-downloads),
@@ -75,7 +72,8 @@ internal class CoilImageLoaderAdapter(context: Context, cacheSizes: CacheSizes =
     var completed = false
     var disposable: Disposable? = null
     fun complete() {
-      finish()
+      finished = true
+      LoadCallInterceptor.unregister(token)
       completed = true
       // Null on a memory hit inside `enqueue`; disposed right after it.
       disposable?.dispose()
@@ -108,8 +106,25 @@ internal class CoilImageLoaderAdapter(context: Context, cacheSizes: CacheSizes =
             complete()
             listener.onError(classify(result.throwable, request), result.throwable.message ?: "Unknown error")
           },
-          // Not `complete()`: a detach cancel must restart on attach.
-          onCancel = { finish() },
+          // Nothing to do here. The handle sets `finished` and unregisters
+          // before it disposes, so a cancel that finds `finished` false comes
+          // from Coil. The view left the window, and Coil enqueues this
+          // request again when the view comes back. The load is not over, so
+          // it keeps its token. The restarted request reports to the same
+          // listener, and the handle can still close its download. Calling
+          // `complete()` here would dispose the restart. A view dropped while
+          // out of the window cancels through the handle, which unregisters
+          // the token.
+          //
+          // The detach leaves the download running instead of closing it.
+          // On the fixture server's slow 376 KB body, Coil reports this
+          // cancel when the first body ends, about 2.1 s in, not at the
+          // detach. It sends the reattached request only after that. Under
+          // the default policy the body is on disk by then, so the reattach
+          // is a disk hit with one request to the server. Closing at the
+          // detach would need a listener on the view, and every reattach
+          // would download again.
+          onCancel = {},
         )
         .build()
 
