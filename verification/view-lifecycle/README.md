@@ -160,16 +160,18 @@ processing, progress throttling, Live Text, or event payloads.
    dispatch or a coroutine suspension, split the action too. Write the model
    change from the code, before you look at the result.
 3. Run `check-view-lifecycle.sh`.
-4. Read every result with the pstack `/statechart` skill, pointed at
-   `verification/view-lifecycle/ViewLifecycle.tla` and the config in question. For a rule that
-   breaks, it gives the shortest path to it in plain words; when everything
-   passes, it draws how the view moves between states. Give it
-   `verification/view-lifecycle/view.ts` as its view module, which labels states and steps in plain
-   words ("the source changes", "a placeholder finishes decoding"). If it
-   cannot install TLC itself, the jar `check-view-lifecycle.sh` downloaded is
-   `tmp/tlc/tla2tools-v1.7.4.jar`. (The raw TLC trace in
-   `tmp/tlc/<config>.out` has the same path as a list of full states; each
-   `State N: <Action ...>` line names the action that led there.)
+4. Read every result that is not `ok`. The script names the rule that broke
+   and the file holding TLC's output, `tmp/tlc/<config>.out`. Its
+   counterexample is the shortest path to the broken rule, as a list of full
+   states; each `State N: <Action ...>` line names the action that led there,
+   so the action names alone give the path step by step. The action names are
+   the operators of `verification/view-lifecycle/ViewLifecycle.tla`;
+   `verification/view-lifecycle/view.ts` labels the same states and steps in
+   plain words ("the source changes", "a placeholder finishes decoding").
+   With Claude Code and the pstack plugin, `/pstack:statechart` pointed at the
+   spec, the config and `view.ts` writes that path out in plain words, and on
+   a pass draws how the view moves between states; the jar it needs is
+   `tmp/tlc/tla2tools-v1.7.4.jar`.
 
 ### `FAILED`: real bug or wrong model?
 
