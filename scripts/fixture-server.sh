@@ -22,6 +22,11 @@ start_fixture_server() {
   script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   v2_root="$(cd "${script_dir}/.." && pwd)"
   url="http://127.0.0.1:${fixture_server_port}/__ping"
+  # A call that reuses a running server must not keep the pid of a server an
+  # earlier call started and the caller has since stopped (bench `offline`):
+  # the caller would think it may stop the reused one, and kill a dead pid.
+  fixture_server_pid=""
+  fixture_server_log=""
 
   # Only the fixture server answers /__ping with "ok"; fail on anything else.
   local reply
