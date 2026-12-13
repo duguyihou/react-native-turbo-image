@@ -247,7 +247,10 @@ function route(path: string, query: URLSearchParams, req: IncomingMessage): Repl
   }
   if (path.startsWith('/scene/')) {
     // BigInt, so a long digit run picks the same scene as Python's exact ints.
-    const number = /(\d+)\.jpg$/.exec(path)?.[1];
+    // The lookbehind starts a match only at the first digit of a run; without
+    // it a long run of digits not followed by `.jpg` is retried from every
+    // digit, quadratic in the path's length.
+    const number = /(?<!\d)(\d+)\.jpg$/.exec(path)?.[1];
     if (number !== undefined && SCENES.length > 0) {
       return asset(200, SCENES[Number(BigInt(number) % BigInt(SCENES.length))]!);
     }
