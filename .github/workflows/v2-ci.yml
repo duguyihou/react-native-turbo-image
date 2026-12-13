@@ -48,7 +48,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with: { bun-version: '${{ env.BUN_VERSION }}' }
       - run: bash scripts/check-native-versions.sh
+      - run: bun scripts/check-jni-abi.ts
       - run: shellcheck -x scripts/*.sh
 
   # macOS for `swift format`, which comes with Xcode; the Xcode pin above
