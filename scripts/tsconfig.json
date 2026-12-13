@@ -1,0 +1,14 @@
+{
+  // The repository's TypeScript scripts, run by Bun. They use `node:` APIs
+  // only, so `@types/node` describes them and `bun-types` is not needed.
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "target": "es2023",
+    "lib": ["es2023"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "types": ["node"]
+  },
+  "include": ["*.ts"]
+}
