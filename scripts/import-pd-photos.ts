@@ -93,12 +93,19 @@ function unescapeHtml(text: string): string {
 }
 
 // Artist fields are HTML (links, spans); LICENSES.md wants the plain text.
-// Stripping tags and then decoding entities can leave a `<` (from `&lt;`
-// or a tag split around another, `<scr<b>ipt>`), and Markdown renders
-// HTML, so the decoded text escapes `<` and `>` again: a name can never
-// become a tag in LICENSES.md.
+// Tags are stripped until none is left, since one pass over a tag split
+// around another (`<scr<b>ipt>`) can leave a new one. Decoding entities can
+// still produce a `<` (from `&lt;`), and Markdown renders HTML, so the
+// decoded text escapes `<` and `>` again: a name can never become a tag in
+// LICENSES.md.
 function plain(markup: string): string {
-  return unescapeHtml(markup.replace(/<[^>]+>/g, ''))
+  let text = markup;
+  let previous;
+  do {
+    previous = text;
+    text = text.replace(/<[^>]+>/g, '');
+  } while (text !== previous);
+  return unescapeHtml(text)
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;')
     .replace(/\s+/g, ' ')
