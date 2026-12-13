@@ -1,5 +1,5 @@
 // Imports the example's public-domain demo photos into
-// apps/example/fixtures/pd/, which fixture-server.py serves as /pd/<slug>.jpg.
+// apps/example/fixtures/pd/, which fixture-server.ts serves as /pd/<slug>.jpg.
 //
 // For each Wikimedia Commons file in PHOTOS it asks the Commons API for the
 // licence and refuses anything but public domain or CC0, so the repo still

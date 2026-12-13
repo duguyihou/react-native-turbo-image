@@ -1,4 +1,4 @@
-// Every remote image in the example comes from scripts/fixture-server.py,
+// Every remote image in the example comes from scripts/fixture-server.ts,
 // started on the host with `bun run fixtures` (repository root). A local server instead
 // of a public CDN, because:
 //   - runs are reproducible, offline, and never rate-limited;

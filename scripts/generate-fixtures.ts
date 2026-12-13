@@ -287,7 +287,7 @@ function roundHalfEven(value: number): number {
   return floor % 2 === 0 ? floor : floor + 1;
 }
 
-// Demo scenes for the example's lists (`/scene/` in fixture-server.py): one
+// Demo scenes for the example's lists (`/scene/` in fixture-server.ts): one
 // landscape per index, so neighbouring rows look different and a recycled row
 // showing another row's image is visible. Each scene is drawn from its own
 // seed: a time of day picks the sky, then a sun or moon, three ridges that
