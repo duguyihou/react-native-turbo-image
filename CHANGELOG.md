@@ -4,6 +4,16 @@ The changes in each version of `react-native-turbo-image` that an app can notice
 
 Each `## <version>` section becomes the top of that version's GitHub release, so add one before you tag a version. [Releasing](docs/releasing.md) has the steps.
 
+## 2.0.0-rc.1
+
+### Fixed
+
+- Android: a load whose view leaves the window and comes back, such as a row a list scrolls away and back, keeps reporting progress and can still be cancelled (#512). Before this fix, a download that restarted after the view came back reported no progress, and cancelling it did not stop it.
+
+### Changed
+
+- Android: the view no longer exports its event names to the legacy bridge (#516). Under the New Architecture, which TurboImage requires, events are unaffected.
+
 ## 2.0.0-beta.4
 
 ### Breaking
