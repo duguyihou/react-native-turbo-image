@@ -25,7 +25,7 @@ namespace {
 
 // Enums cross as plain ints; these catch a C++ value renumbered. The Kotlin
 // mirrors (ImageRequest.kt, ViewLifecycle.kt) are checked against these same
-// literals by scripts/check-jni-abi.py.
+// literals by scripts/check-jni-abi.ts.
 #define TI_ASSERT_ABI(value, expected) \
   static_assert(static_cast<jint>(value) == (expected), "Kotlin mirrors " #value)
 TI_ASSERT_ABI(turboimage::CachePolicy::Default, 0);

@@ -18,7 +18,7 @@
     "test:android": "bun run --filter react-native-turbo-image test:android",
     "test:core": "bun run --filter react-native-turbo-image test:core",
     "check:versions": "bash scripts/check-native-versions.sh",
-    "check:jni-abi": "python3 scripts/check-jni-abi.py",
+    "check:jni-abi": "bun scripts/check-jni-abi.ts",
     "vendor:nuke": "bash scripts/build-nuke-xcframework.sh",
     "example:android": "bun run --filter turbo-image-example build:android",
     "example:ios": "bun run --filter turbo-image-example build:ios",
