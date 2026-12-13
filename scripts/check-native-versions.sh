@@ -2,7 +2,8 @@
 # shellcheck source-path=SCRIPTDIR
 #
 # Checks every manifest pins the versions in native-versions.env
-# (RFC rules 6 and 7). Runs first in CI so a partial bump fails fast.
+# (RFC rules 6 and 7), and that the apps and tests use the fixture server's
+# port. Runs first in CI so a partial bump fails fast.
 #
 # Usage: scripts/check-native-versions.sh
 # Exit: 1 on any mismatch.
@@ -51,6 +52,21 @@ expect "${pkg}/cpp/src/ImageRequest.cpp" "coreVersion() { return \"${package_ver
 vendored="${pkg}/ios/vendor/Nuke.version"
 if [[ -f "${vendored}" ]]; then
   expect "${vendored}" "${NUKE_VERSION}" "vendored TINuke.xcframework ${NUKE_VERSION}"
+fi
+
+# The fixture server's port: the apps and the Android adapter tests load
+# from it by a fixed address, and a server on another port is not reused
+# but simply never reached. fixture-server.sh's default is the reference.
+# shellcheck disable=SC2016 # sed matches the literal `${FIXTURE_SERVER_PORT:-...}`.
+fixture_port="$(sed -n 's/^fixture_server_port="\${FIXTURE_SERVER_PORT:-\([0-9]*\)}"$/\1/p' "${script_dir}/fixture-server.sh")"
+if [[ -z "${fixture_port}" ]]; then
+  echo "FAIL fixture-server.sh: no default port found"
+  failures=$((failures + 1))
+else
+  expect "${script_dir}/fixture-server.ts" "port: { type: 'string', default: '${fixture_port}' }" "fixture-server.ts port ${fixture_port}"
+  expect "${v2_root}/apps/example/src/fixtures.ts" "export const BASE = 'http://localhost:${fixture_port}';" "example BASE port ${fixture_port}"
+  expect "${v2_root}/apps/bench/App.tsx" "const DEFAULT_BASE = 'http://localhost:${fixture_port}';" "bench DEFAULT_BASE port ${fixture_port}"
+  expect "${pkg}/android/src/androidTest/java/com/turboimage/loader/Support.kt" "const val BASE = \"http://localhost:${fixture_port}\"" "Android adapter tests BASE port ${fixture_port}"
 fi
 
 if (( failures > 0 )); then
