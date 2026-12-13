@@ -26,7 +26,7 @@ import { cacheConfigured } from './src/startup';
 
 import { Fragment, useCallback, useEffect, useState } from 'react';
 import { BackHandler, Linking, Platform, Settings, StatusBar } from 'react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { initialWindowMetrics, SafeAreaProvider } from 'react-native-safe-area-context';
 import { DetailScreen } from './src/screens/Detail';
 import { GalleryScreen } from './src/screens/Gallery';
 import { HomeScreen } from './src/screens/Home';
@@ -127,7 +127,8 @@ export default function App() {
   }, [canGoBack, back]);
 
   return (
-    <SafeAreaProvider>
+    // The insets up front, so `Screen` pads for them on its first layout.
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} />
       {route && (
         <Fragment key={`${linkGeneration}:${stack!.length}`}>

@@ -17,6 +17,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { initialWindowMetrics } from 'react-native-safe-area-context';
 import { TurboImage } from 'react-native-turbo-image';
 import type { Source, TurboImageProps } from 'react-native-turbo-image';
 import { BASE } from '../fixtures';
@@ -45,7 +46,11 @@ const URI_OVERSIZED = `${BASE}/large/oversized.jpg`;
 
 // Cards are 3:2 like the fixtures, so a downscaled decode is the card's pixel size.
 const CONTENT_PADDING = 16;
-const CARD_WIDTH = Dimensions.get('window').width - 2 * CONTENT_PADDING;
+// `Screen` pads for the left and right safe-area insets too (84 points in
+// all on the iPhone Duo simulator).
+const SIDE_INSETS =
+  (initialWindowMetrics?.insets.left ?? 0) + (initialWindowMetrics?.insets.right ?? 0);
+const CARD_WIDTH = Dimensions.get('window').width - SIDE_INSETS - 2 * CONTENT_PADDING;
 const CARD_WIDTH_PX = CARD_WIDTH * PixelRatio.get();
 
 // A 600×400 photo decodes at its own size, or at the card's on screens
