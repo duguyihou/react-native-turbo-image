@@ -1,4 +1,4 @@
-// Expo SDK 58 bare-template wiring (the bench uses expo-image), with plugin
+// Expo SDK 59 bare-template wiring (the bench uses expo-image), with plugin
 // paths resolved by Node because Bun hoists to the root node_modules.
 pluginManagement {
   def reactNativeGradlePlugin = new File(
