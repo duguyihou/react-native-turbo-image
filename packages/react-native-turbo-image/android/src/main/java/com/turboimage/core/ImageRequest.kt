@@ -1,7 +1,8 @@
 package com.turboimage.core
 
 // Kotlin mirrors of cpp/include/turboimage/ImageRequest.h. The integers are
-// a pinned ABI, static_asserted in `TurboImageJni.cpp`.
+// a pinned ABI, static_asserted in `TurboImageJni.cpp`, and
+// `scripts/check-jni-abi.py` checks these enums against the same values.
 
 /** Mirrors `turboimage::CachePolicy`. */
 enum class CachePolicy(val nativeValue: Int) {

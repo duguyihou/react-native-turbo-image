@@ -23,9 +23,11 @@
 
 namespace {
 
-// Enums cross as plain ints; these catch a value renumbered on one side only.
+// Enums cross as plain ints; these catch a C++ value renumbered. The Kotlin
+// mirrors (ImageRequest.kt, ViewLifecycle.kt) are checked against these same
+// literals by scripts/check-jni-abi.py.
 #define TI_ASSERT_ABI(value, expected) \
-  static_assert(static_cast<jint>(value) == (expected), "TurboImageCore.kt mirrors " #value)
+  static_assert(static_cast<jint>(value) == (expected), "Kotlin mirrors " #value)
 TI_ASSERT_ABI(turboimage::CachePolicy::Default, 0);
 TI_ASSERT_ABI(turboimage::CachePolicy::MemoryOnly, 1);
 TI_ASSERT_ABI(turboimage::CachePolicy::NoCache, 2);

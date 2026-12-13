@@ -49,6 +49,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: bash scripts/check-native-versions.sh
+      - run: python3 scripts/check-jni-abi.py
       - run: shellcheck -x scripts/*.sh
 
   # macOS for `swift format`, which comes with Xcode; the Xcode pin above
