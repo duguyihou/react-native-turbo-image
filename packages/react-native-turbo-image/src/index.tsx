@@ -549,7 +549,8 @@ export const TurboImage = Object.assign(TurboImageComponent, {
     );
   },
   // `dispose` and `clearDiskCache` reject with 'disk' on a disk write error
-  // (Android only).
+  // (Android only). Neither stops a load already running, which caches its
+  // image when it finishes.
   dispose: (sources: CacheSource[]): Promise<void> =>
     nativeModule().dispose(sources.map(toNativeSource)),
   /**
