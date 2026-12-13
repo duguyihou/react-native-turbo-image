@@ -44,7 +44,7 @@ engine, so the summary compares TurboImage with each.
 
 ## Datasets
 
-`scripts/fixture-server.py` on the host serves every image over HTTP/1.1
+`scripts/fixture-server.ts` on the host serves every image over HTTP/1.1
 with keep-alive, to Android through `adb reverse` and to the simulator
 through the Mac's loopback. Both libraries get the same URLs and bytes,
 with no rate limits and no third-party variance. It is not a real network
@@ -151,7 +151,7 @@ start-based latency is secondary.
 
 ## Statistics
 
-`scripts/bench-summary.py` groups runs by platform, device, preset, cache
+`scripts/bench-summary.ts` groups runs by platform, device, preset, cache
 state and library, and reports each metric's median and P95 across
 iterations (nearest rank, so with 5 runs the P95 is the maximum).
 TurboImage is **better / worse** than expo-image only if a two-sided

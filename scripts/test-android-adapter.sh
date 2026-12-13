@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the Coil adapter's instrumented tests (android/src/androidTest) on the
-# connected device, against fixture-server.py. Built through the example
+# connected device, against fixture-server.ts. Built through the example
 # app's Gradle project, since the library only builds inside an app.
 #
 # Usage: scripts/test-android-adapter.sh

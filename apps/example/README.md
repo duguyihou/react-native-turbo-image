@@ -42,7 +42,7 @@ bun run fixtures                    # terminal 1: the image server (Ctrl-C stops
 You can also launch from Xcode (`apps/example/ios/TurboImageExample.xcworkspace`)
 or Android Studio (`apps/example/android`).
 
-Every remote image comes from `scripts/fixture-server.py`, so runs repeat and
+Every remote image comes from `scripts/fixture-server.ts`, so runs repeat and
 work offline. The server can refuse a header, revalidate with an ETag, send a
 body slowly, return HTML and count requests. `bun run fixtures` also runs
 `adb reverse tcp:8765 tcp:8765` for each attached Android device, so run it

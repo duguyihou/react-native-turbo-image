@@ -18,7 +18,7 @@
 #            as a Play Store install does; "speed" compiles everything;
 #            "none" leaves the app as `adb install` does, interpreted
 # Output: tmp/bench/android-<timestamp>.jsonl (one line per run), then
-# bench-summary.py's tables.
+# bench-summary.ts's tables.
 
 set -euo pipefail
 
@@ -250,4 +250,4 @@ done
 "${adb}" shell am force-stop "${package}"
 rm -f "${samples}"
 
-python3 "${script_dir}/bench-summary.py" "${out}"
+bun "${script_dir}/bench-summary.ts" "${out}"

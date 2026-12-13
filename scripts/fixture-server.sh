@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Starts fixture-server.py. Sourced by the smoke, bench and test scripts.
+# Starts fixture-server.ts. Sourced by the smoke, bench and test scripts.
 #
 # Usage: start_fixture_server
 # Env:   FIXTURE_SERVER_HOST  address to bind (default 127.0.0.1). A physical
@@ -34,7 +34,7 @@ start_fixture_server() {
   fi
 
   fixture_server_log="${v2_root}/tmp/fixture-server.log"
-  python3 "${script_dir}/fixture-server.py" \
+  bun "${script_dir}/fixture-server.ts" \
     --host "${FIXTURE_SERVER_HOST:-127.0.0.1}" \
     --port "${fixture_server_port}" --log "${fixture_server_log}" &
   fixture_server_pid=$!
