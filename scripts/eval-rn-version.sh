@@ -108,11 +108,28 @@ let gradle = read(gradlePath).replace(/ndkVersion = "[^"]+"/, `ndkVersion = "${n
 if (kotlin) gradle = gradle.replace(/kotlinVersion = "[^"]+"/, `kotlinVersion = "${kotlin}"`);
 fs.writeFileSync(gradlePath, gradle);
 
-// MainActivity: templates change delegate wiring between versions.
-const activity = 'android/app/src/main/java/com/helloworld/MainActivity.kt';
-const src = read(path.join(template, activity))
-  .replace(/package com\.helloworld/, 'package com.turboimageexample')
-  .replace(/"HelloWorld"/, '"TurboImageExample"');
+// MainActivity: templates change delegate wiring between versions. Found by
+// name rather than at `com/helloworld/`, and renamed from the package it
+// declares and the app name in app.json, so a template that moves or
+// renames its app fails here instead of copying the wrong file.
+const javaRoot = path.join(template, 'android/app/src/main/java');
+const activities = fs
+  .readdirSync(javaRoot, { recursive: true })
+  .filter(file => path.basename(file) === 'MainActivity.kt');
+if (activities.length !== 1) {
+  console.error(`expected one MainActivity.kt under ${javaRoot}, found ${activities.length}`);
+  process.exit(1);
+}
+const tplActivity = read(path.join(javaRoot, activities[0]));
+const tplPackage = /^package (\S+)$/m.exec(tplActivity)?.[1];
+const tplName = JSON.parse(read(path.join(template, 'app.json'))).name;
+if (!tplPackage || !tplActivity.includes(`"${tplName}"`)) {
+  console.error(`MainActivity.kt has no package line or does not name "${tplName}"`);
+  process.exit(1);
+}
+const src = tplActivity
+  .replace(`package ${tplPackage}`, 'package com.turboimageexample')
+  .replace(`"${tplName}"`, '"TurboImageExample"');
 fs.writeFileSync(
   path.join(out, 'apps/example/android/app/src/main/java/com/turboimageexample/MainActivity.kt'),
   src,
