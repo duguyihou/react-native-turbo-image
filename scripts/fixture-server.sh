@@ -11,7 +11,8 @@
 #        fixture_server_log  its request log (empty with the pid)
 # The caller kills ${fixture_server_pid} in its EXIT trap.
 
-# Must match BASE in apps/example/src/fixtures.ts.
+# The apps and adapter tests assume this port; check-native-versions.sh
+# checks they agree.
 fixture_server_port="${FIXTURE_SERVER_PORT:-8765}"
 fixture_server_pid=""
 fixture_server_log=""
