@@ -118,7 +118,8 @@ so `'cacheOnly'` does not see what `'urlCache'` stored.
 
 For images that must not stay on disk, such as authenticated images an app
 removes at logout, use `'memoryOnly'` and call `clearMemoryCache()`. Do not
-rely on `clearDiskCache()` to stop downloads that are still running.
+rely on `clearDiskCache()` or `dispose()` to stop downloads that are still
+running.
 
 ### Events
 
@@ -150,7 +151,7 @@ the foreground, as a new load with its own events.
 | `TurboImage.prefetch(sources, { cachePolicy }?)` | `Promise<boolean>` | Downloads to the disk cache without decoding. `true` only if every source loaded |
 | `TurboImage.getSize(source, cachePolicy?)` | `Promise<{ width, height }>` | The image's own size in pixels, read from the file header. Caches the image |
 | `TurboImage.getCachePath(source)` | `Promise<string \| null>` | The cached file's path, or `null`. Never downloads |
-| `TurboImage.dispose(sources)` | `Promise<void>` | Evicts the sources from memory and disk |
+| `TurboImage.dispose(sources)` | `Promise<void>` | Evicts the sources from memory and disk. A load of the same source still running may cache it again afterwards, so unmount its views first |
 | `TurboImage.clearMemoryCache()` | `Promise<void>` | |
 | `TurboImage.clearDiskCache()` | `Promise<void>` | Everything on disk when it is called is gone once the promise resolves. A load still running may cache its image afterwards, so unmount image views first to be sure nothing stays on disk |
 | `TurboImage.configureCache({ maxDiskSize?, maxMemoryCost? })` | `boolean` | Sizes in bytes. Call once at startup, before any image; returns `false` if the caches already exist |
