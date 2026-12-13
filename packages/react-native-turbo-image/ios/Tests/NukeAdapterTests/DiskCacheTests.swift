@@ -77,10 +77,25 @@ struct DiskCacheTests {
   /// `request` from the HTTP cache. `URLCache` writes to disk after
   /// `storeCachedResponse` returns, and no call waits for the write, so this
   /// asks again until `diskWorkDeadline` instead of sleeping.
+  ///
+  /// It asks a bare `URLCache` on the folder in use, then a relaunched loader
+  /// once. Not a loader per poll: a dropped loader keeps its cache's database
+  /// open (about 6 descriptors each), and a minute of polls on a slow runner
+  /// can run the process out of descriptors (2000 loaders did on an M4 Pro
+  /// simulator), after which no loader can open the cache at all.
   func reachesDisk(_ request: TIImageRequest) async throws -> Bool {
     let deadline = ContinuousClock.now + Self.diskWorkDeadline
     while ContinuousClock.now < deadline {
-      if await relaunch().load(request).image != nil { return true }
+      if let folder = try FileManager.default.contentsOfDirectory(atPath: root.path)
+        .compactMap({ Int($0) }).max()
+      {
+        let onDisk = URLCache(
+          memoryCapacity: 0, diskCapacity: NukeImageLoader.diskCacheBytes,
+          directory: root.appendingPathComponent(String(folder), isDirectory: true))
+        if onDisk.cachedResponse(for: URLRequest(url: request.url)) != nil {
+          return await relaunch().load(request).image != nil
+        }
+      }
       try await Task.sleep(for: .milliseconds(50))
     }
     return false
