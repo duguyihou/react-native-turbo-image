@@ -92,12 +92,10 @@ function unescapeHtml(text: string): string {
   );
 }
 
-// Artist fields are HTML (links, spans); LICENSES.md wants the plain text.
-// Tags are stripped until none is left, since one pass over a tag split
-// around another (`<scr<b>ipt>`) can leave a new one. Decoding entities can
-// still produce a `<` (from `&lt;`), and Markdown renders HTML, so the
-// decoded text escapes `<` and `>` again: a name can never become a tag in
-// LICENSES.md.
+// Artist fields are HTML (links, spans); this returns their plain text, not
+// yet safe to write anywhere (`cell` escapes it for LICENSES.md). Tags are
+// stripped until none is left, since one pass over a tag split around
+// another (`<scr<b>ipt>`) can leave a new one.
 function plain(markup: string): string {
   let text = markup;
   let previous;
@@ -105,11 +103,28 @@ function plain(markup: string): string {
     previous = text;
     text = text.replace(/<[^>]+>/g, '');
   } while (text !== previous);
-  return unescapeHtml(text)
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return unescapeHtml(text).replace(/\s+/g, ' ').trim();
+}
+
+// Escapes plain text for a cell of LICENSES.md's Markdown table. A
+// backslash makes any ASCII punctuation literal (CommonMark), so text from
+// Commons cannot end the cell (`|`), start HTML or an entity (`<`, `>`,
+// `&`), or form a link or emphasis (`[`, `]`, `*`, `_`, backtick). The
+// backslash itself is escaped too, or a trailing one would cancel the
+// escape after it. Other punctuation, such as `-` and `(`, is left as is so
+// the file stays readable.
+function cell(text: string): string {
+  return text.replace(/[\\`*_[\]<>|&]/g, '\\$&');
+}
+
+// A URL as a link target in that table. Percent-encoding leaves the address
+// the same, and keeps the characters that would end the link (`(`, `)`,
+// `<`, `>`, whitespace) or the cell (`|`) out of the Markdown.
+function linkTarget(url: string): string {
+  return url.replace(
+    /[()<>|\s]/g,
+    (char) => `%${char.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`
+  );
 }
 
 async function fileInfo(name: string): Promise<FileInfo> {
@@ -209,7 +224,8 @@ for (const [slug, name] of Object.entries(PHOTOS)) {
   // oxlint-disable-next-line no-await-in-loop
   cropToJpeg(await fetchBytes(info.url), destination);
   rows.push(
-    `| \`${slug}.jpg\` | [${name}](${info.page}) | ${info.artist || 'unknown'} | ${info.licence} |`
+    // The licence is one of ALLOWED_LICENCES, so it needs no escaping.
+    `| \`${slug}.jpg\` | [${cell(name)}](${linkTarget(info.page)}) | ${cell(info.artist || 'unknown')} | ${info.licence} |`
   );
   console.log(`${String(statSync(destination).size).padStart(8)}  ${slug}.jpg  (${info.licence})`);
   // oxlint-disable-next-line no-await-in-loop
