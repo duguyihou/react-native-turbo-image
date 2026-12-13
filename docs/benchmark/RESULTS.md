@@ -282,8 +282,9 @@ were clean.
 - **Other devices, and real networks.** One phone per platform, a local
   server, one host. Per-host connection limits shape every cold number here
   for every library.
-- **Why.** These are measurements. None of the differences has been
-  profiled.
+- **Why, beyond the Android remount.** Only the remount frames were
+  traced ([What the remount numbers mean](#what-the-remount-numbers-mean)).
+  None of the other differences has been profiled.
 
 ## Raw data
 
