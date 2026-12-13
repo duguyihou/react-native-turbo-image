@@ -15,29 +15,20 @@
 // "derived" (computed from direct ones). See
 // docs/benchmark/BENCHMARK_METHODOLOGY.md.
 //
-// This is a port of the former bench-summary.py. Its tables and JSON match
-// the Python's byte for byte, so summaries from before and after the port
-// still compare; the one exception is the last digits of some p-values in
-// the JSON (see `erfc`). That is why the code below keeps Python's number
-// semantics where a fresh design would not (`PyNumber`, `fixed`, `dumps`).
+// This is a port of the former bench-summary.py. Its printed tables match
+// the Python's byte for byte, so tables from before and after the port still
+// compare; that is why `fixed`, `compare`, `summaryPath` and the timed-out
+// line keep Python's formatting. The JSON holds the same structure and
+// values, but is plain `JSON.stringify`: nothing reads it back, so `5.0` may
+// now be `5`, and p-values from the normal approximation may differ in their
+// last digits (see `erfc`).
 //
 // Usage: bun scripts/bench-summary.ts <run.jsonl> [more.jsonl ...]
 // Writes <first run>.summary.json next to the first input.
 
 import { readFileSync, writeFileSync } from 'node:fs';
 
-// Python's json module keeps `3` and `3.0` apart (int and float) and writes
-// each back as it came, while a JavaScript number cannot tell them apart.
-// The summary JSON shows the difference (a median of [4, 6] is `5.0`, one of
-// [4, 5, 6] is `5`), so every metric value carries Python's type with it.
-class PyNumber {
-  constructor(
-    readonly value: number,
-    readonly float: boolean
-  ) {}
-}
-
-type Field = PyNumber | null | undefined;
+type Field = number | null | undefined;
 type ServerCounts = { count?: Field; aborted?: Field };
 type AppMetric =
   | 'firstMs'
@@ -72,7 +63,7 @@ const ALPHA = 0.05;
 
 interface Metric {
   name: string;
-  read: (run: Run) => PyNumber | null;
+  read: (run: Run) => number | null;
   unit: string;
   // Which way is better. Every metric so far is better lower, or has no
   // better side at all (`null`, reported as "turbo lower/higher").
@@ -82,7 +73,7 @@ interface Metric {
 
 const app =
   (key: AppMetric) =>
-  (run: Run): PyNumber | null =>
+  (run: Run): number | null =>
     run.app[key] ?? null;
 
 const METRICS: Metric[] = [
@@ -152,54 +143,52 @@ const METRICS: Metric[] = [
   },
 ];
 
-// Requests (or aborts) the fixture server saw during the run. An int stays an
-// int, as Python's subtraction keeps it.
-function delta(run: Run, key: keyof ServerCounts): PyNumber | null {
+// Requests (or aborts) the fixture server saw during the run.
+function delta(run: Run, key: keyof ServerCounts): number | null {
   const before = run.serverBefore?.[key];
   const after = run.serverAfter?.[key];
   if (before == null || after == null) {
     return null;
   }
-  return new PyNumber(after.value - before.value, before.float || after.float);
+  return after - before;
 }
 
 // Share of loaded images that caused no request: memory and disk cache hits
 // and coalesced loads together. Derived; meaningless for `cancel`.
-function servedWithoutRequest(run: Run): PyNumber | null {
+function servedWithoutRequest(run: Run): number | null {
   const loaded = run.app.loaded;
   const requests = delta(run, 'count');
-  if (!loaded?.value || requests === null) {
+  if (!loaded || requests === null) {
     return null;
   }
-  return new PyNumber(Math.max(0, 100 * (1 - requests.value / loaded.value)), true);
+  return Math.max(0, 100 * (1 - requests / loaded));
 }
 
-function jankyPct(run: Run): PyNumber | null {
+function jankyPct(run: Run): number | null {
   const gfx = run.gfx;
-  if (!gfx?.frames?.value) {
+  if (!gfx?.frames) {
     return null;
   }
-  return new PyNumber((100 * (gfx.janky?.value ?? Number.NaN)) / gfx.frames.value, true);
+  return (100 * (gfx.janky ?? Number.NaN)) / gfx.frames;
 }
 
-function kbToMb(kb: Field): PyNumber | null {
-  return kb == null ? null : new PyNumber(kb.value / 1024, true);
+function kbToMb(kb: Field): number | null {
+  return kb == null ? null : kb / 1024;
 }
 
-const byValue = (a: PyNumber, b: PyNumber) => a.value - b.value;
+const byValue = (a: number, b: number) => a - b;
 
-// `statistics.median`: the middle value as it is, or the mean of the two
-// middle ones, which Python's `/` always makes a float.
-function median(values: PyNumber[]): PyNumber {
+// `statistics.median`: the middle value, or the mean of the two middle ones.
+function median(values: number[]): number {
   const sorted = values.toSorted(byValue);
   const half = Math.floor(sorted.length / 2);
   if (sorted.length % 2 === 1) {
     return sorted[half];
   }
-  return new PyNumber((sorted[half - 1].value + sorted[half].value) / 2, true);
+  return (sorted[half - 1] + sorted[half]) / 2;
 }
 
-function nearestRank(values: PyNumber[], q: number): PyNumber {
+function nearestRank(values: number[], q: number): number {
   const sorted = values.toSorted(byValue);
   return sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(q * sorted.length) - 1))];
 }
@@ -342,16 +331,13 @@ function erfc(x: number): number {
 type Verdict = { verdict: string; p: number | null };
 
 // TurboImage compared with another library on one metric.
-function verdict(turbo: PyNumber[], other: PyNumber[], better: 'lower' | null): Verdict {
+function verdict(turbo: number[], other: number[], better: 'lower' | null): Verdict {
   if (turbo.length < 2 || other.length < 2) {
     return { verdict: 'too few runs', p: null };
   }
-  const p = mannWhitneyP(
-    turbo.map((v) => v.value),
-    other.map((v) => v.value)
-  );
-  const mt = median(turbo).value;
-  const me = median(other).value;
+  const p = mannWhitneyP(turbo, other);
+  const mt = median(turbo);
+  const me = median(other);
   const scale = Math.max(Math.abs(mt), Math.abs(me));
   const effect = scale ? Math.abs(mt - me) / scale : 0;
   if (p === null || p >= ALPHA || effect <= MIN_EFFECT) {
@@ -364,10 +350,11 @@ function verdict(turbo: PyNumber[], other: PyNumber[], better: 'lower' | null): 
   return { verdict: turboLower ? 'turbo better' : 'turbo worse', p };
 }
 
-// Python's `f"{x:.Nf}"`. Both it and `toFixed` round the exact binary value,
-// but on an exact tie (100.25 MB is one: kilobytes / 1024 is exact) Python
-// rounds half to even and `toFixed` away from zero. `toFixed(100)` prints
-// every digit of a double this script meets, which exposes the tie.
+// Python's `f"{x:.Nf}"`, kept for the tables (`.1f` values, `.3f` p-values).
+// Both it and `toFixed` round the exact binary value, but on an exact tie
+// (100.25 MB is one: kilobytes / 1024 is exact) Python rounds half to even
+// and `toFixed` away from zero. `toFixed(100)` prints every digit of a
+// double this script meets, which exposes the tie.
 function fixed(x: number, digits: number): string {
   // oxlint-disable-next-line number-arg-out-of-range -- ES2018 raised the limit from 20 to 100.
   const tie = new RegExp(`^(-?\\d+\\.\\d{${digits}})50*$`).exec(x.toFixed(100));
@@ -377,68 +364,14 @@ function fixed(x: number, digits: number): string {
   return x.toFixed(digits);
 }
 
-function fmt(value: PyNumber | null, unit = ''): string {
+// Python's `fmt`: one decimal unless the value is whole.
+// TODO: whole numbers from 1e21 on print in exponent form, where Python's
+// `int(value)` prints every digit; no metric comes near that.
+function fmt(value: number | null, unit = ''): string {
   if (value === null) {
     return '–';
   }
-  if (!Number.isInteger(value.value)) {
-    return `${fixed(value.value, 1)}${unit}`;
-  }
-  // `BigInt` prints every digit, as Python's `int(value)` does from 1e21 on.
-  return `${BigInt(value.value)}${unit}`;
-}
-
-// Python's `repr(float)`: the same shortest round-trip digits as JavaScript,
-// but in exponent form below 1e-4 and from 1e16, with a two-digit exponent,
-// and with `.0` on whole numbers.
-function floatRepr(x: number): string {
-  if (Number.isNaN(x)) {
-    return 'NaN';
-  }
-  if (!Number.isFinite(x)) {
-    return x > 0 ? 'Infinity' : '-Infinity';
-  }
-  if (x === 0) {
-    return Object.is(x, -0) ? '-0.0' : '0.0';
-  }
-  const [mantissa, exponentText] = x.toExponential().split('e');
-  const exponent = Number(exponentText);
-  if (exponent < -4 || exponent >= 16) {
-    const sign = exponent < 0 ? '-' : '+';
-    return `${mantissa}e${sign}${String(Math.abs(exponent)).padStart(2, '0')}`;
-  }
-  return Number.isInteger(x) ? `${x}.0` : String(x);
-}
-
-type PyJson = null | boolean | string | number | PyNumber | PyJson[] | { [key: string]: PyJson };
-
-// `json.dumps(value, indent=2)`: plain numbers are counts (ints), and strings
-// are ASCII-only, as Python escapes everything past `~` by default.
-function dumps(value: PyJson, indent = ''): string {
-  const inner = `${indent}  `;
-  if (value === null || typeof value === 'boolean') {
-    return String(value);
-  }
-  if (typeof value === 'number') {
-    return String(value);
-  }
-  if (typeof value === 'string') {
-    return JSON.stringify(value).replace(
-      /[\u007f-￿]/g,
-      (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`
-    );
-  }
-  if (value instanceof PyNumber) {
-    return value.float ? floatRepr(value.value) : String(value.value);
-  }
-  const entries = Array.isArray(value)
-    ? value.map((item) => dumps(item, inner))
-    : Object.entries(value).map(([key, item]) => `${dumps(key)}: ${dumps(item, inner)}`);
-  const [open, close] = Array.isArray(value) ? ['[', ']'] : ['{', '}'];
-  if (entries.length === 0) {
-    return `${open}${close}`;
-  }
-  return `${open}\n${inner}${entries.join(`,\n${inner}`)}\n${indent}${close}`;
+  return Number.isInteger(value) ? `${value}${unit}` : `${fixed(value, 1)}${unit}`;
 }
 
 // `pathlib.Path(path).with_suffix(".summary.json")`, printed as pathlib
@@ -455,22 +388,13 @@ function summaryPath(path: string): string {
 // only for characters past U+FFFF, and unlike `localeCompare` ignores locale.
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
-// Numbers become `PyNumber`s as they are parsed, while their source text
-// still says whether Python would read an int or a float.
 // TODO: Python also reads `NaN` and `Infinity`; no producer writes them, so
 // a line holding one fails here instead.
 function readRuns(path: string): Run[] {
   return readFileSync(path, 'utf8')
     .split(/\r\n?|\n/)
     .filter((line) => line.trim())
-    .map(
-      (line) =>
-        JSON.parse(line, (_key, value: unknown, context?: { source?: string }) =>
-          typeof value === 'number'
-            ? new PyNumber(value, /[.eE]/.test(context?.source ?? ''))
-            : value
-        ) as Run
-    );
+    .map((line) => JSON.parse(line) as Run);
 }
 
 function main(paths: string[]): void {
@@ -493,7 +417,7 @@ function main(paths: string[]): void {
     (a, b) => a.key.map((part, i) => compare(part, b.key[i])).find((order) => order !== 0) ?? 0
   );
 
-  const summary: PyJson[] = [];
+  const summary: unknown[] = [];
   for (const { key, byLib } of sortedGroups) {
     const [platform, model, preset, cache] = key;
     console.log(`\n### ${platform} · ${model} · ${preset} · ${cache}\n`);
@@ -514,16 +438,16 @@ function main(paths: string[]): void {
     const timedOut = Object.fromEntries(
       [...byLib].map(([lib, libRuns]) => [lib, libRuns.filter((r) => r.app.timedOut).length])
     );
-    const metrics: { [name: string]: PyJson } = {};
+    const metrics: { [name: string]: unknown } = {};
     for (const { name, read, unit, better, origin } of present) {
       const values = new Map(
         [...byLib].map(([lib, libRuns]) => [
           lib,
-          libRuns.map(read).filter((v): v is PyNumber => v !== null),
+          libRuns.map(read).filter((v): v is number => v !== null),
         ])
       );
       const cells: string[] = [];
-      const stats: { [lib: string]: PyJson } = {};
+      const stats: { [lib: string]: unknown } = {};
       for (const lib of libs) {
         const vs = values.get(lib) ?? [];
         if (vs.length > 0) {
@@ -535,7 +459,7 @@ function main(paths: string[]): void {
           cells.push('–');
         }
       }
-      const verdicts: { [lib: string]: PyJson } = {};
+      const verdicts: { [lib: string]: unknown } = {};
       for (const lib of rivals) {
         const turbo = values.get('turbo') ?? [];
         const other = values.get(lib) ?? [];
@@ -543,7 +467,7 @@ function main(paths: string[]): void {
           turbo.length > 0 && other.length > 0
             ? verdict(turbo, other, better)
             : { verdict: '–', p: null };
-        verdicts[lib] = { verdict: result, p: p === null ? null : new PyNumber(p, true) };
+        verdicts[lib] = { verdict: result, p };
         cells.push(`${result} (${p === null ? '–' : fixed(p, 3)})`);
       }
       metrics[name] = { unit, origin, better, stats, vsTurbo: verdicts };
@@ -572,7 +496,7 @@ function main(paths: string[]): void {
   }
 
   const out = summaryPath(paths[0]);
-  writeFileSync(out, dumps(summary) + '\n');
+  writeFileSync(out, JSON.stringify(summary, null, 2) + '\n');
   console.log(`\nsummary written to ${out}`);
 }
 
