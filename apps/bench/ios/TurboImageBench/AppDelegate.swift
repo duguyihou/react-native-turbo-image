@@ -1,4 +1,4 @@
-// Expo SDK 58's bare template (expo/template.tgz), as apps/bench/android
+// Expo SDK 59's bare template (expo/template.tgz), as apps/bench/android
 // follows it: expo-image is an Expo module and needs Expo's app delegate
 // and React Native factory. Only the Metro entry differs: the bench bundles
 // index.js with React Native's CLI on both platforms, not with Expo's CLI.
@@ -32,11 +32,6 @@ class AppDelegate: ExpoAppDelegate, ExpoReactNativeFactoryProvider {
 
 class ReactNativeDelegate: ExpoReactNativeFactoryDelegate {
   // Extension point for config-plugins
-
-  override func sourceURL(for bridge: RCTBridge) -> URL? {
-    // needed to return the correct URL for expo-dev-client.
-    bridge.bundleURL ?? bundleURL()
-  }
 
   override func bundleURL() -> URL? {
     #if DEBUG

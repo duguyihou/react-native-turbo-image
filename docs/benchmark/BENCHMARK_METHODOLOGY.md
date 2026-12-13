@@ -8,10 +8,10 @@ cannot support. The results are in [RESULTS.md](RESULTS.md).
 
 | | TurboImage | expo-image |
 |---|---|---|
-| Package | `react-native-turbo-image` 2.0.0-alpha.0 (this workspace) | `expo-image` 58.0.18, with `expo` 58.0.26, `expo-modules-core` 58.1.0 |
+| Package | `react-native-turbo-image` 2.0.0-alpha.0 (this workspace) | `expo-image` 59.0.0, with `expo` 59.0.1, `expo-modules-core` 59.0.1 |
 | iOS engine | Nuke 14.0.0, vendored `Nuke.xcframework`, built from source | SDWebImage 5.21.6, with SDWebImageAVIFCoder 0.12.0, SDWebImageSVGCoder 1.8.0, SDWebImageWebPCoder and libavif, **precompiled** (see [Known asymmetries](#known-asymmetries)) |
 | Android engine | Coil 3.6.3 (`coil-core`, `coil-network-okhttp`, `coil-network-cache-control`, `coil-gif`, `coil-svg`) | Glide 5.0.5 with its OkHttp 3 integration, androidsvg 1.4, APNG/WebP via penfeizhou glide-plugin 3.0.5, AVIF integration |
-| Shared | React Native 0.88.1, New Architecture, Hermes, React 19.3.0, FlashList 2.3.2 | same |
+| Shared | React Native 0.89.0, New Architecture, Hermes, React 19.3.0, FlashList 2.3.2 | same |
 
 Versions are read from the installed packages (`node_modules/*/package.json`,
 `expo-image/android/build.gradle`, `expo-image/spm.config.json`,
@@ -275,7 +275,7 @@ default:
   update and every change of the view's size, with no check that the
   source changed (`ImageModule.swift`, `ImageView.swift`).
 - **Precompiled vs source builds** (iOS). ExpoImage and SDWebImage arrive
-  as Expo's prebuilt release xcframeworks (Expo SDK 58's default,
+  as Expo's prebuilt release xcframeworks (Expo SDK 59's default,
   `EXPO_USE_PRECOMPILED_MODULES=1`). TurboImage and Nuke are compiled in the
   app's Release build. Both are optimised builds.
 - **Glide module.** expo-image registers Glide's `AppGlideModule`, which is
