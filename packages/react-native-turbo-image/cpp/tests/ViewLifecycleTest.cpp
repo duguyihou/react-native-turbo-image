@@ -428,6 +428,9 @@ struct SimulatedView {
   std::set<std::int64_t> awaitingCallback;
   std::set<std::int64_t> awaitingUpgrade;
   std::set<std::int64_t> decodes;
+  // Android `onDropViewInstance` ran: the view is gone for good and JS no
+  // longer listens, but a loader or decode may still call back.
+  bool dropped = false;
 
   void perform(const LifecycleEffects& list, std::int64_t callbackToken, bool completeInsideLoad) {
     for (const auto& effect : list) {
@@ -512,6 +515,7 @@ struct SimulatedView {
     put(static_cast<int>(props.placeholder));
     put(props.showPlaceholderOnFailure ? 1 : 0);
     put(static_cast<int>(screen));
+    put(dropped ? 1 : 0);
     put(request);
     put(imageOf);
     put(openEvents);
@@ -553,7 +557,9 @@ struct SimulatedView {
         showing != Showing::PreviousImage) {
       return "NoWrongImage";
     }
-    if (showing == Showing::PreviousImage &&
+    // A dropped view is exempt: drop() stops its load and leaves the
+    // previous image up, on a view nobody will see again.
+    if (showing == Showing::PreviousImage && !dropped &&
         !(lifecycle.inFlight != 0 && screen == Screen::Image)) {
       return "PreviousImageOnlyWhileLoading";
     }
@@ -604,18 +610,8 @@ void explore(const SimulatedView& view, int depth, std::string& path, std::strin
     path.resize(length);
   };
 
-  for (const bool recyclingKeyChanged : {false, true}) {
-    for (const bool requestValid : {false, true}) {
-      for (const bool inside : {false, true}) {
-        if (inside && !requestValid) {
-          continue;
-        }
-        step(std::string("reload(") + (recyclingKeyChanged ? "newKey" : "sameKey") +
-                 (requestValid ? "" : ",invalid") + (inside ? ",completesInside" : "") + ")",
-             [&](SimulatedView& v) { v.reload(recyclingKeyChanged, requestValid, inside); });
-      }
-    }
-  }
+  // The loader and the placeholder decoder may call back at any time, even
+  // after a drop.
   for (const auto token : view.awaitingCallback) {
     step("succeeds#" + std::to_string(token), [&](SimulatedView& v) {
       v.awaitingCallback.erase(token);
@@ -628,15 +624,6 @@ void explore(const SimulatedView& view, int depth, std::string& path, std::strin
              v.perform(v.lifecycle.loadFailed(token, v.props, code, kRemote), token, false);
            });
     }
-  }
-  // Foregrounding, or a failure that spanned a trip to the background.
-  for (const bool inside : {false, true}) {
-    step(std::string("retry") + (inside ? "(completesInside)" : ""),
-         [&](SimulatedView& v) { v.perform(v.lifecycle.retry(v.props), 0, inside); });
-  }
-  for (const bool inside : {false, true}) {
-    step(std::string("upgrade") + (inside ? "(completesInside)" : ""),
-         [&](SimulatedView& v) { v.upgrade(inside); });
   }
   for (const auto token : view.awaitingUpgrade) {
     step("upgradeSucceeds#" + std::to_string(token), [&](SimulatedView& v) {
@@ -656,6 +643,33 @@ void explore(const SimulatedView& view, int depth, std::string& path, std::strin
       }
     });
   }
+
+  // Every step below comes from the view itself, which a dropped view no
+  // longer has.
+  if (view.dropped) {
+    return;
+  }
+  for (const bool recyclingKeyChanged : {false, true}) {
+    for (const bool requestValid : {false, true}) {
+      for (const bool inside : {false, true}) {
+        if (inside && !requestValid) {
+          continue;
+        }
+        step(std::string("reload(") + (recyclingKeyChanged ? "newKey" : "sameKey") +
+                 (requestValid ? "" : ",invalid") + (inside ? ",completesInside" : "") + ")",
+             [&](SimulatedView& v) { v.reload(recyclingKeyChanged, requestValid, inside); });
+      }
+    }
+  }
+  // Foregrounding, or a failure that spanned a trip to the background.
+  for (const bool inside : {false, true}) {
+    step(std::string("retry") + (inside ? "(completesInside)" : ""),
+         [&](SimulatedView& v) { v.perform(v.lifecycle.retry(v.props), 0, inside); });
+  }
+  for (const bool inside : {false, true}) {
+    step(std::string("upgrade") + (inside ? "(completesInside)" : ""),
+         [&](SimulatedView& v) { v.upgrade(inside); });
+  }
   for (const auto kind :
        {PlaceholderKind::None, PlaceholderKind::Hash, PlaceholderKind::MemoryCacheKey}) {
     if (kind == view.props.placeholder) {
@@ -666,11 +680,24 @@ void explore(const SimulatedView& view, int depth, std::string& path, std::strin
       v.perform(v.lifecycle.applyPlaceholder(v.props), 0, false);
     });
   }
+  // A transaction that changes `showPlaceholderOnFailure` and nothing else.
+  step(std::string("showPlaceholderOnFailure=") +
+           (view.props.showPlaceholderOnFailure ? "false" : "true"),
+       [&](SimulatedView& v) {
+         v.props.showPlaceholderOnFailure = !v.props.showPlaceholderOnFailure;
+         v.perform(v.lifecycle.showPlaceholderOnFailureChanged(v.props), 0, false);
+       });
   step("recycle", [&](SimulatedView& v) {
     v.perform(v.lifecycle.recycle(), 0, false);
     // The component that was listening is gone, with its open events.
     v.openEvents = 0;
     v.props.placeholder = PlaceholderKind::None;
+  });
+  step("drop", [&](SimulatedView& v) {
+    v.perform(v.lifecycle.drop(), 0, false);
+    // JS no longer listens to a dropped view.
+    v.openEvents = 0;
+    v.dropped = true;
   });
 }
 
