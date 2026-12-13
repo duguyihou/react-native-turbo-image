@@ -2,7 +2,7 @@
 // components; nothing here is needed to use TurboImage.
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MONOSPACE, SPACING, useTheme } from './theme';
 
 // A titled screen. `onBack` adds the back button (Android's hardware back
@@ -20,10 +20,21 @@ export function Screen({
   children: ReactNode;
 }) {
   const theme = useTheme();
+  // Padding from the provider's insets, not `SafeAreaView`: that measures
+  // its insets after mounting and lays the screen out again, so an image
+  // that started loading in the first, wider layout was decoded for it.
+  const insets = useSafeAreaInsets();
   return (
-    <SafeAreaView
-      edges={['top', 'left', 'right']}
-      style={[styles.screen, { backgroundColor: theme.background }]}
+    <View
+      style={[
+        styles.screen,
+        {
+          backgroundColor: theme.background,
+          paddingTop: insets.top,
+          paddingLeft: insets.left,
+          paddingRight: insets.right,
+        },
+      ]}
     >
       <View style={[styles.header, { borderBottomColor: theme.separator }]}>
         {onBack && (
@@ -46,7 +57,7 @@ export function Screen({
       ) : (
         <View style={styles.fill}>{children}</View>
       )}
-    </SafeAreaView>
+    </View>
   );
 }
 
