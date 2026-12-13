@@ -21,4 +21,8 @@ emulator reaches it through `adb reverse`.
 - The suite makes no HTTPS request, so a regression in how the adapters configure TLS would go unseen.
 - The Android example must allow cleartext to `localhost`.
 
+Update (2026-12-13): the server is now `scripts/fixture-server.ts`, run by
+Bun on `node:http`, with the same routes; the repository no longer needs
+Python.
+
 More: RFC §8.

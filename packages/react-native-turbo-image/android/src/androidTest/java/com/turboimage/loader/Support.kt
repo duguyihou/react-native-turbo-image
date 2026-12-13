@@ -27,7 +27,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 // Shared setup for the loader tests: the real Coil adapter driven through the
-// seam, the real core, a real window, and images from scripts/fixture-server.py.
+// seam, the real core, a real window, and images from scripts/fixture-server.ts.
 // A server (not files) because local files skip the cache tiers, and its
 // request counts tell a cache hit from a fetch. Run via
 // scripts/test-android-adapter.sh.

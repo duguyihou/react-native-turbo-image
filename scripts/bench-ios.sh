@@ -23,7 +23,7 @@
 # Env: LIBS, PRESETS, RUNS, CACHES as in bench-android.sh.
 #      BENCH_HOST  the Mac's address as the phone sees it (device only;
 #                  default: the address of the default route's interface).
-# Output: tmp/bench/ios-<timestamp>.jsonl, then bench-summary.py's tables.
+# Output: tmp/bench/ios-<timestamp>.jsonl, then bench-summary.ts's tables.
 
 set -euo pipefail
 
@@ -84,18 +84,21 @@ start_fixture_server
 if [[ "${on_device}" == true ]]; then
   devices_file="$(mktemp)"
   xcrun devicectl list devices --json-output "${devices_file}" > /dev/null
-  device_json="$(python3 -I -c '
-import json, sys
-udid = sys.argv[2]
-for d in json.load(open(sys.argv[1]))["result"]["devices"]:
-    hardware = d.get("hardwareProperties", {})
-    if udid in (hardware.get("udid"), d.get("identifier")):
-        print(json.dumps({
-            "model": hardware.get("marketingName") or hardware.get("productType"),
-            "ios": d.get("deviceProperties", {}).get("osVersionNumber"),
-            "simulator": False,
-        }))
-        break
+  # Both lookups print compact JSON, as bench-android.sh writes its device.
+  device_json="$(bun -e '
+import { readFileSync } from "node:fs";
+const [devicesFile, udid] = process.argv.slice(1);
+const { devices } = JSON.parse(readFileSync(devicesFile, "utf8")).result;
+const device = devices.find((d) =>
+  [d.hardwareProperties?.udid, d.identifier].includes(udid));
+if (device) {
+  const hardware = device.hardwareProperties ?? {};
+  console.log(JSON.stringify({
+    model: hardware.marketingName || (hardware.productType ?? null),
+    ios: device.deviceProperties?.osVersionNumber ?? null,
+    simulator: false,
+  }));
+}
 ' "${devices_file}" "${udid}")"
   rm -f "${devices_file}"
   if [[ -z "${device_json}" ]]; then
@@ -103,14 +106,17 @@ for d in json.load(open(sys.argv[1]))["result"]["devices"]:
     exit 1
   fi
 else
-  device_json="$(xcrun simctl list devices -j | python3 -I -c '
-import json, sys
-udid = sys.argv[1]
-for runtime, devices in json.load(sys.stdin)["devices"].items():
-    for d in devices:
-        if d["udid"] == udid:
-            os = runtime.rsplit(".", 1)[-1].replace("iOS-", "").replace("-", ".")
-            print(json.dumps({"model": d["name"], "ios": os, "simulator": True}))
+  # Runtimes are keyed like `com.apple.CoreSimulator.SimRuntime.iOS-26-2`.
+  device_json="$(xcrun simctl list devices -j | bun -e '
+import { readFileSync } from "node:fs";
+const udid = process.argv[1];
+const runtimes = JSON.parse(readFileSync(0, "utf8")).devices;
+for (const [runtime, devices] of Object.entries(runtimes)) {
+  for (const d of devices.filter((d) => d.udid === udid)) {
+    const ios = runtime.split(".").at(-1).replaceAll("iOS-", "").replaceAll("-", ".");
+    console.log(JSON.stringify({ model: d.name, ios, simulator: true }));
+  }
+}
 ' "${udid}")"
 fi
 
@@ -327,4 +333,4 @@ done
 terminate_app
 rm -f "${samples}" "${log_file}"
 
-python3 "${script_dir}/bench-summary.py" "${out}"
+bun "${script_dir}/bench-summary.ts" "${out}"

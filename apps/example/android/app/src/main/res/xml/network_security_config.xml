@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Cleartext HTTP to the development host only. The smoke test's fixtures come
-  from scripts/fixture-server.py on the host (http://localhost:8765 through
+  from scripts/fixture-server.ts on the host (http://localhost:8765 through
   `adb reverse`), and release builds otherwise forbid cleartext. 10.0.2.2 is
   the emulator's name for the host, which Metro uses in debug builds.
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # On-device smoke test for the Android example (release / R8 build).
-# Reinstalls the APK (cold caches), serves fixtures via fixture-server.py and
+# Reinstalls the APK (cold caches), serves fixtures via fixture-server.ts and
 # `adb reverse`, and waits for the `TURBOIMAGE_SMOKE {...}` line from App.tsx.
 #
 # Usage: scripts/smoke-android.sh [path/to/app.apk]

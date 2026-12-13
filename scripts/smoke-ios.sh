@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # On-device smoke test for the iOS example (Release, simulator).
-# Reinstalls the app (cold caches), serves fixtures via fixture-server.py,
+# Reinstalls the app (cold caches), serves fixtures via fixture-server.ts,
 # and reads the `TURBOIMAGE_SMOKE {...}` line from os_log.
 #
 # Usage: scripts/smoke-ios.sh [path/to/App.app] [simulator-udid]
