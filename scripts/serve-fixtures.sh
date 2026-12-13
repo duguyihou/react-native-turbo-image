@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Serves the example app's images (fixture-server.py) in the foreground, for
+# Serves the example app's images (fixture-server.ts) in the foreground, for
 # running the example by hand. The smoke and bench scripts start their own.
 # Also forwards the port to every attached Android device or emulator, so
 # the app's http://localhost:8765 reaches this machine.
@@ -29,4 +29,4 @@ if [[ -n "${adb}" ]]; then
 fi
 
 echo "serving fixtures on port ${fixture_server_port} (Ctrl-C to stop)"
-exec python3 "${script_dir}/fixture-server.py" --port "${fixture_server_port}" "$@"
+exec bun "${script_dir}/fixture-server.ts" --port "${fixture_server_port}" "$@"
