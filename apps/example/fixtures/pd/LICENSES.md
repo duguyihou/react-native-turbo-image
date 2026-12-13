@@ -2,7 +2,7 @@
 
 Public-domain and CC0 photos from Wikimedia Commons, for the example app's
 Gallery and Detail screens. Cropped to 1200×800 with their metadata removed
-by `scripts/import-pd-photos.py`, which also checked each licence below.
+by `scripts/import-pd-photos.ts`, which also checked each licence below.
 
 | File | Source | Author | Licence |
 |---|---|---|---|
