@@ -143,6 +143,15 @@ const SCENARIOS: Scenario[] = [
     expectCode: 'invalidRequest',
   },
   {
+    id: 'emptyUri',
+    title: 'an empty uri fails on mount',
+    // A missing source reaches native as this same empty uri (`toNativeSource`).
+    source: { uri: '' },
+    cachePolicy: 'default',
+    expect: 'error',
+    expectCode: 'invalidRequest',
+  },
+  {
     id: 'cacheMiss',
     title: 'cacheOnly never touches the network',
     source: { uri: URI_NEVER_LOADED },
