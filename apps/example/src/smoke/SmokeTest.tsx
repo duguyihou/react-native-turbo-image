@@ -617,6 +617,16 @@ const SCENARIOS: Scenario[] = [
     expectSizeNear: SVG_OWN_SIZE,
   },
   {
+    id: 'svgCenter',
+    title: 'center draws an SVG at its own size',
+    // Never scaled, so drawn at 120×80 points/dp, as under scale-down.
+    source: { uri: svg('center') },
+    cachePolicy: 'default',
+    resizeMode: 'center',
+    expect: 'load',
+    expectSizeNear: SVG_OWN_SIZE,
+  },
+  {
     id: 'svgBlurred',
     title: 'blur without resize acts on an SVG at its own size in points/dp',
     // `blur` is in image pixels: the view size must not matter, the screen scale must.

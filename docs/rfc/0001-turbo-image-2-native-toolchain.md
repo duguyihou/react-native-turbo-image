@@ -309,7 +309,7 @@ decoded in full for a thumbnail costs ~48 MB. The core picks the target
   - *`allowDownscaling={false}`* does not apply: the SVG is still drawn for the view, since scaling its own-size bitmap up is what the opt-out exists to prevent. On Android `VectorSizeDecoderFactory` swaps in the vector target.
   - *iOS only needs this with a processor.* A vector `UIImage` is sharp at any size while the view draws it. For a processor the Nuke adapter draws it at `TIImageRequest.vectorDecodeSize` first, capped at 4096 px a side.
   - *Trade-off.* With `allowDownscaling={false}` and a processor, Nuke's memory key carries no size, so a processed SVG shown in two views of different sizes shares the entry the first one drew. On Android, Coil draws a vector again from the disk bytes for an original-size request. Neither is handled.
-  - *Tests.* Core: `ResolveVectorDecodeSize.*`. Smoke: `svgFullSize`, `svgTinted`, `svgFullSizeTinted`, `svgScaleDown`, `svgScaleDownTinted`, `svgBlurred`. `center` has no scenario.
+  - *Tests.* Core: `ResolveVectorDecodeSize.*`. Smoke: `svgFullSize`, `svgTinted`, `svgFullSizeTinted`, `svgScaleDown`, `svgScaleDownTinted`, `svgCenter`, `svgBlurred`.
 
 ### 4.5d Placement (`contentPosition`, `resizeMode="scale-down"`)
 
