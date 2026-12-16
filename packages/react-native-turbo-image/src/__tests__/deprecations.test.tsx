@@ -1,8 +1,10 @@
-// Development warnings for deprecated props. A file of its own: each warning
-// fires once per module instance, and Jest gives each file a fresh one.
+// Development warnings for deprecated and dropped props. A file of its own:
+// each warning fires once per module instance, and Jest gives each file a
+// fresh one.
 
 import { describe, expect, it, jest } from '@jest/globals';
 import { act } from 'react';
+import type { ReactNode } from 'react';
 import { create } from 'react-test-renderer';
 
 import { TurboImage } from '../index';
@@ -23,7 +25,7 @@ jest.mock('../NativeTurboImageModule', () => ({ __esModule: true, default: {} })
 const AVATAR = { uri: 'https://cdn.example.com/avatars/ada.jpg' };
 
 // The warnings logged while rendering `props` twice.
-function warningsFor(props: Partial<TurboImageProps>): string[] {
+function warningsFor(props: Partial<TurboImageProps> & { children?: ReactNode }): string[] {
   const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
   for (let i = 0; i < 2; i++) {
     act(() => {
@@ -60,5 +62,13 @@ describe('deprecated props', () => {
     expect(
       warningsFor({ placeholder: { uri: AVATAR.uri }, style: { borderRadius: 9999 } })
     ).toEqual([]);
+  });
+});
+
+describe('children', () => {
+  it('warns once in development, pointing at TurboImageBackground', () => {
+    const warnings = warningsFor({ children: 'Caption' });
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatch(/`children` are not drawn; use TurboImageBackground/);
   });
 });
