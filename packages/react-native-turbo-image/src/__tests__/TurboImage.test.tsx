@@ -723,6 +723,12 @@ describe('cache statics', () => {
     expect(<TurboImage source={AVATAR}>{null}</TurboImage>).toBeDefined();
   });
 
+  it('drops children that untyped JS passes, so native never receives them', () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const props = nativeProps(render({ children: <View testID="caption" /> } as never));
+    expect(props).not.toHaveProperty('children');
+  });
+
   it('prefetch resolves with what native reports', async () => {
     module.prefetch.mockResolvedValueOnce(false);
     await expect(TurboImage.prefetch([AVATAR])).resolves.toBe(false);
