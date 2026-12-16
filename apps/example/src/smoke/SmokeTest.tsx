@@ -617,6 +617,29 @@ const SCENARIOS: Scenario[] = [
     expectSizeNear: SVG_OWN_SIZE,
   },
   {
+    id: 'svgCenter',
+    title: 'center draws an SVG at its own size',
+    // Never scaled, so drawn at 120×80 points/dp, as under scale-down. Checks
+    // Android only in effect: iOS keeps an unprocessed vector and reports its
+    // canvas whatever the mode (see svgFullSize).
+    source: { uri: svg('center') },
+    cachePolicy: 'default',
+    resizeMode: 'center',
+    expect: 'load',
+    expectSizeNear: SVG_OWN_SIZE,
+  },
+  {
+    id: 'svgCenterTinted',
+    title: 'center draws a processed SVG at its own size too',
+    // Processing needs pixels, so iOS rasterizes here: the check for both.
+    source: { uri: svg('center-tinted') },
+    processing: { tint: '#2060c0' },
+    cachePolicy: 'default',
+    resizeMode: 'center',
+    expect: 'load',
+    expectSizeNear: SVG_OWN_SIZE,
+  },
+  {
     id: 'svgBlurred',
     title: 'blur without resize acts on an SVG at its own size in points/dp',
     // `blur` is in image pixels: the view size must not matter, the screen scale must.
