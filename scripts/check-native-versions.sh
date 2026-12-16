@@ -40,6 +40,7 @@ expect "${pkg}/android/build.gradle" "ndkVersion       : \"${ANDROID_NDK_VERSION
 expect "${pkg}/cpp/CMakeLists.txt" "googletest/archive/refs/tags/v${GOOGLETEST_VERSION}.tar.gz" "CMake GoogleTest ${GOOGLETEST_VERSION}"
 expect "${v2_root}/apps/example/package.json" "\"react-native\": \"${REACT_NATIVE_VERSION}\"" "example react-native ${REACT_NATIVE_VERSION}"
 expect "${v2_root}/apps/example/android/build.gradle" "kotlinVersion = \"${KOTLIN_VERSION}\"" "example Kotlin ${KOTLIN_VERSION}"
+expect "${v2_root}/apps/bench/android/build.gradle" "kotlinVersion = \"${KOTLIN_VERSION}\"" "bench Kotlin ${KOTLIN_VERSION}"
 
 # The core reports its own version (in the Android loader's User-Agent),
 # so it must move with the package's on every release.
