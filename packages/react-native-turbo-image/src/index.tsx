@@ -277,12 +277,16 @@ export type Indicator = {
 // Faster loads (cache hits) never show the spinner, which would just flicker.
 const INDICATOR_DELAY_MS = 150;
 
-// Each deprecation warns once per app run, in development only.
+// Each warning is logged once per app run, in development only.
 const warned = new Set<string>();
 function warnDeprecated(name: string, advice: string) {
+  warnOnce(name, `TurboImage: ${name} is deprecated and will be removed in 3.0; ${advice}.`);
+}
+
+function warnOnce(name: string, message: string) {
   if (__DEV__ && !warned.has(name)) {
     warned.add(name);
-    console.warn(`TurboImage: ${name} is deprecated and will be removed in 3.0; ${advice}.`);
+    console.warn(message);
   }
 }
 
@@ -380,8 +384,15 @@ function TurboImageComponent({
   recyclingKey,
   onStart,
   onCompletion,
-  ...props
+  ...rest
 }: TurboImageProps) {
+  // Not in the type, but untyped JS (and 1.x code, whose props allowed it)
+  // can still pass children. Forwarded, they would reach a native view that
+  // cannot hold any (the Android view is an `ImageView`), so they are dropped.
+  const { children, ...props } = rest as typeof rest & { children?: ReactNode };
+  if (__DEV__ && children != null) {
+    warnOnce('`children`', 'TurboImage: `children` are not drawn; use TurboImageBackground.');
+  }
   if (__DEV__) {
     warnDeprecatedProps({
       rounded,
