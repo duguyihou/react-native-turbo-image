@@ -50,8 +50,13 @@ again after an emulator restarts. Every screen shows a banner while the server
 is unreachable.
 
 A physical iPhone cannot reach the Mac's `localhost`. Run
-`bun run fixtures --host 0.0.0.0` and set `BASE` in `src/fixtures.ts` to the
-Mac's LAN address.
+`bun run fixtures --host 0.0.0.0` and launch the app with the Mac's LAN address
+in the deep link's `base` parameter, for example
+`turboimageexample://gallery?base=http://192.168.1.20:8765` (Xcode: the scheme's
+`-launchURL` argument). Without `base` the app uses `http://localhost:8765`.
+The smoke scripts pass the port they serve on, so
+`FIXTURE_SERVER_PORT=8771 scripts/smoke-android.sh` runs alongside a run on
+8765.
 
 Measure performance in a release build. A debug build runs the JS unoptimised
 and adds the developer tools' overhead.
@@ -78,7 +83,9 @@ The app follows the system's light or dark appearance.
 
 ```
 apps/example/
+  index.js                 reads the launch link, then loads App
   App.tsx                  the navigation stack and deep links
+  src/launch.ts            the launch link: first screen and `base`
   src/startup.ts           TurboImage.configureCache, before any image
   src/fixtures.ts          the server's address, URL helpers, the demo sources
   src/screens/*.tsx        Home, Gallery, Detail, Performance, Playground
@@ -118,6 +125,7 @@ answer.
 | `turboimageexample://gallery`, `…://playground` | that screen |
 | `turboimageexample://detail?source=gif` | Image detail on a source (ids in `src/fixtures.ts`) |
 | `turboimageexample://performance?count=…&dataset=…&autorun=…` | Performance: `count` 100, 500 or 1000; `dataset` `unique`, `repeated`, `large` or `slow`; `autorun` `scroll` or `remount` |
+| `…&base=http://<host>:<port>` on any of them | that screen, with the fixture server at that address (read at launch only) |
 
 ## Smoke test
 
@@ -238,4 +246,3 @@ These are differences in TurboImage itself:
 - Every dataset serves one photo under many names, so a recycled row showing
   the previous row's image looks right. Only the index label tells rows apart.
 - On iOS there is no swipe-back gesture. Use the Back button.
-- `BASE` is fixed in source code, so a physical iPhone needs an edit.
