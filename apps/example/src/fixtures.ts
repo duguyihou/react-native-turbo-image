@@ -6,13 +6,22 @@
 //     ETag, trickle a body slowly, return a non-image, and count requests
 //     (`/__hits`), which is how the Performance screen measures reuse.
 // Android reaches it through `adb reverse tcp:8765 tcp:8765` (the script sets
-// that up). A physical iPhone cannot reach the host's localhost: point BASE
-// at the Mac's LAN address and start the server with `--host 0.0.0.0`.
-// TODO: read BASE from the launch URL, so a device run needs no code edit.
+// that up).
+//
+// The launch link's `base` parameter overrides the address, e.g.
+// `turboimageexample://smoke?base=http://localhost:8771`: the smoke scripts
+// pass the port they started the server on, so two runs can use different
+// ports at once, and a physical iPhone, which cannot reach the Mac's
+// localhost, is given the Mac's LAN address (serve with `--host 0.0.0.0`).
+// The address is fixed for the app's lifetime: every URL below, and the
+// smoke test's, is built at module scope, which index.js loads only after
+// reading the link.
 import type { CachePolicy, Source } from 'react-native-turbo-image';
+import { launchLink } from './launch';
 
-// Must match fixture_server_port in scripts/fixture-server.sh.
-export const BASE = 'http://localhost:8765';
+// fixture_server_port's default in scripts/fixture-server.sh.
+const DEFAULT_BASE = 'http://localhost:8765';
+export const BASE = launchLink()?.params.base ?? DEFAULT_BASE;
 
 // The server returns one 600×400 (or 3000×2000) JPEG under any name. Distinct
 // names are distinct URLs and so distinct cache entries. Demo names start
