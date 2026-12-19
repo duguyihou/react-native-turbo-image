@@ -279,7 +279,7 @@ jobs:
             bash scripts/test-core-android.sh
             bash scripts/test-android-adapter.sh
             bash scripts/smoke-android.sh
-      - name: Keep the smoke test's failure log
+      - name: Keep the smoke and view tests' failure logs
         if: failure()
         uses: actions/upload-artifact@v7
         with:
@@ -339,16 +339,44 @@ jobs:
         run: bun run build:ios:release
       - name: On-simulator smoke test (Release)
         run: bash scripts/smoke-ios.sh
-      # Fabric view tests, hosted by the Release app built above.
+      # Fabric view tests, hosted by the Release app built above. They take
+      # about a minute, but on runner image 20261216 they mostly hang until
+      # the job times out, and the hung step uploads no log. So a watchdog
+      # records what is running after 10 minutes, then fails the step.
+      # TODO: drop the watchdog once the hang is understood and fixed.
       - name: View tests (simulator)
         env: { CONFIGURATION: Release }
-        run: bash scripts/test-ios-view.sh
-      - name: Keep the smoke test's failure log
+        run: |
+          mkdir -p tmp
+          bash scripts/test-ios-view.sh > tmp/view-tests.log 2>&1 &
+          tests=$!
+          for _ in $(seq 60); do
+            sleep 10
+            if ! kill -0 "${tests}" 2> /dev/null; then
+              status=0
+              wait "${tests}" || status=$?
+              tail -n 60 tmp/view-tests.log
+              exit "${status}"
+            fi
+          done
+          echo "::error::View tests still running after 10 minutes"
+          tail -n 60 tmp/view-tests.log
+          {
+            xcrun simctl list devices
+            ps -o pid,ppid,etime,%cpu,command -p "$(pgrep -d, -f 'xcodebuild|xctest|XCTRunner|TurboImageExample|testmanagerd|launchd_sim|simdiskimaged')"
+          } > tmp/view-tests-state.log 2>&1 || true
+          cat tmp/view-tests-state.log
+          xcrun simctl spawn booted log show --last 15m --style compact > tmp/view-tests-simulator.log 2>&1 || true
+          kill "${tests}" 2> /dev/null || true
+          exit 1
+      - name: Keep the smoke and view tests' failure logs
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: smoke-failure-ios
-          path: tmp/smoke-*-failure-*.log
+          path: |
+            tmp/smoke-*-failure-*.log
+            tmp/view-tests*.log
           if-no-files-found: ignore
 
   ios-spm-standalone:
