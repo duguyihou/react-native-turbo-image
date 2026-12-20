@@ -72,6 +72,13 @@ jobs:
       - if: matrix.language == 'java-kotlin'
         uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: '${{ env.JAVA_VERSION }}' }
+      # Caches Gradle's downloads (plugins and Maven artifacts), which this
+      # job fetched afresh every run and which have flaked. `basic` as in
+      # v2-ci.yml: the default provider needs Gradle's own terms of use.
+      # Task outputs stay uncached (`--no-build-cache` below).
+      - if: matrix.language == 'java-kotlin'
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with: { cache-provider: basic }
       - if: matrix.language == 'java-kotlin'
         run: bun install --frozen-lockfile
       - if: matrix.language == 'java-kotlin'
