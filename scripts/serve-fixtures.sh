@@ -29,4 +29,5 @@ if [[ -n "${adb}" ]]; then
 fi
 
 echo "serving fixtures on port ${fixture_server_port} (Ctrl-C to stop)"
-exec bun "${script_dir}/fixture-server.ts" --port "${fixture_server_port}" "$@"
+exec bun "${script_dir}/fixture-server.ts" --port "${fixture_server_port}" \
+  --fingerprint "$(fixture_server_fingerprint)" "$@"
