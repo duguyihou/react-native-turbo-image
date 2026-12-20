@@ -41,6 +41,8 @@
 //                                (server-wide, whatever the path)
 //   /__hits?prefix=<prefix>      the same, summed over every path under prefix
 //   /__ping                      200, for the smoke scripts' readiness check
+//   /__fingerprint               the --fingerprint this server started with
+//                                (fixture-server.sh refuses a stale server)
 //
 // `aborted` counts responses the client closed mid-body (a cancelled load).
 // Only slow bodies are still being written when that happens, so it is
@@ -50,6 +52,7 @@
 // 0.0.0.0` serves the LAN too, for a physical iPhone.
 //
 // Usage: bun scripts/fixture-server.ts [--port 8765] [--host 127.0.0.1] [--log <file>]
+//                                      [--fingerprint <text>]
 
 import { mkdirSync, openSync, readdirSync, readFileSync, writeSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
@@ -176,6 +179,9 @@ function hitsReply(query: URLSearchParams): Reply {
 function route(path: string, query: URLSearchParams, req: IncomingMessage): Reply {
   if (path === '/__ping') {
     return { status: 200, body: Buffer.from('ok'), contentType: 'text/plain' };
+  }
+  if (path === '/__fingerprint') {
+    return { status: 200, body: Buffer.from(args.fingerprint ?? ''), contentType: 'text/plain' };
   }
   if (path === '/__hits') {
     return hitsReply(query);
@@ -379,6 +385,7 @@ const { values: args } = parseArgs({
     port: { type: 'string', default: '8765' },
     host: { type: 'string', default: '127.0.0.1' },
     log: { type: 'string' },
+    fingerprint: { type: 'string' },
   },
 });
 if (args.log !== undefined) {
