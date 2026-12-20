@@ -65,7 +65,7 @@ if [[ -z "${fixture_port}" ]]; then
   failures=$((failures + 1))
 else
   expect "${script_dir}/fixture-server.ts" "port: { type: 'string', default: '${fixture_port}' }" "fixture-server.ts port ${fixture_port}"
-  expect "${v2_root}/apps/example/src/fixtures.ts" "export const BASE = 'http://localhost:${fixture_port}';" "example BASE port ${fixture_port}"
+  expect "${v2_root}/apps/example/src/fixtures.ts" "const DEFAULT_BASE = 'http://localhost:${fixture_port}';" "example DEFAULT_BASE port ${fixture_port}"
   expect "${v2_root}/apps/bench/App.tsx" "const DEFAULT_BASE = 'http://localhost:${fixture_port}';" "bench DEFAULT_BASE port ${fixture_port}"
   expect "${pkg}/android/src/androidTest/java/com/turboimage/loader/Support.kt" "const val BASE = \"http://localhost:${fixture_port}\"" "Android adapter tests BASE port ${fixture_port}"
 fi

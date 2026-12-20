@@ -5,6 +5,8 @@
 #
 # Usage: scripts/smoke-android.sh [path/to/app.apk]
 # Env: SMOKE_SCREENSHOT=<png path> saves a screenshot after the run.
+#      FIXTURE_SERVER_PORT=<port> serves the fixtures there (default 8765) and
+#      points the app at it, so runs on different ports can overlap.
 # Exit: 0 when the app reports pass=true, 1 otherwise (including timeout).
 
 set -euo pipefail
@@ -55,9 +57,12 @@ done
 "${adb}" install "${apk}" > /dev/null
 "${adb}" logcat -c
 # The app opens on its Home screen; this link opens the smoke test instead
-# (the intent filter in AndroidManifest.xml, read by App.tsx).
+# (the intent filter in AndroidManifest.xml, read by App.tsx), against the
+# server started above (`base`, read by src/fixtures.ts). Quoted again for
+# the device's shell, which would glob the `?`.
 "${adb}" shell am start -a android.intent.action.VIEW \
-  -d "turboimageexample://smoke" -n "${package}/.MainActivity" > /dev/null
+  -d "'turboimageexample://smoke?base=http://localhost:${fixture_server_port}'" \
+  -n "${package}/.MainActivity" > /dev/null
 
 # Saves the device log and free space on failure, since the next run's
 # `logcat -c` erases it (low /data makes Android evict app caches).
