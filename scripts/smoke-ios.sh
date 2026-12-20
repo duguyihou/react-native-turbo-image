@@ -5,6 +5,8 @@
 #
 # Usage: scripts/smoke-ios.sh [path/to/App.app] [simulator-udid]
 # Env: SMOKE_SCREENSHOT=<png path> saves a screenshot after the run.
+#      FIXTURE_SERVER_PORT=<port> serves the fixtures there (default 8765) and
+#      points the app at it, so runs on different ports can overlap.
 # Exit: 0 when the app reports pass=true, 1 otherwise (including timeout).
 
 set -euo pipefail
@@ -51,9 +53,11 @@ xcrun simctl install "${udid}" "${app}"
 launched_at="$(date '+%Y-%m-%d %H:%M:%S')"
 
 # The app opens on its Home screen; this launch argument opens the smoke test
-# instead (App.tsx reads it through RN's Settings, i.e. NSUserDefaults).
+# instead (App.tsx reads it through RN's Settings, i.e. NSUserDefaults),
+# against the server started above (`base`, read by src/fixtures.ts).
 # Not `simctl openurl`: iOS asks "Open in …?" first, which no one answers.
-xcrun simctl launch "${udid}" "${bundle_id}" -launchURL "turboimageexample://smoke" > /dev/null
+xcrun simctl launch "${udid}" "${bundle_id}" \
+  -launchURL "turboimageexample://smoke?base=http://localhost:${fixture_server_port}" > /dev/null
 
 line=""
 for ((elapsed = 0; elapsed < timeout_s; elapsed += 2)); do

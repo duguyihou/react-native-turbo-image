@@ -13,6 +13,8 @@
 //   turboimageexample://smoke                  the smoke test (smoke-*.sh)
 //   turboimageexample://performance?count=1000&dataset=repeated
 //   turboimageexample://gallery | detail | playground
+// Any of them also takes `base=<origin>`, the fixture server's address (see
+// src/fixtures.ts): turboimageexample://smoke?base=http://localhost:8771
 // iOS: xcrun simctl launch booted org.reactjs.native.example.TurboImageExample \
 //        -launchURL '<link>'
 //      (`simctl openurl` works too, but iOS first asks "Open in …?", which a
@@ -25,8 +27,10 @@
 import { cacheConfigured } from './src/startup';
 
 import { Fragment, useCallback, useEffect, useState } from 'react';
-import { BackHandler, Linking, Platform, Settings, StatusBar } from 'react-native';
+import { BackHandler, Linking, StatusBar } from 'react-native';
 import { initialWindowMetrics, SafeAreaProvider } from 'react-native-safe-area-context';
+import { launchLink, parseLink } from './src/launch';
+import type { Link } from './src/launch';
 import { DetailScreen } from './src/screens/Detail';
 import { GalleryScreen } from './src/screens/Gallery';
 import { HomeScreen } from './src/screens/Home';
@@ -49,21 +53,14 @@ export type Navigate = (route: Route) => void;
 
 const HOME: Route = { name: 'home' };
 
-// `turboimageexample://<screen>?<query>` → the stack to show. Anything else
-// (no link, an unknown screen) → Home.
-function routeFromUrl(url: string | null): Route[] {
-  const match = url?.match(/^turboimageexample:\/\/([a-z]+)\/?(?:\?(.*))?$/i);
-  if (!match) {
+// A link → the stack to show. Anything else (no link, an unknown screen) →
+// Home.
+function routeFromLink(link: Link | null): Route[] {
+  if (!link) {
     return [HOME];
   }
-  const [, screen, query = ''] = match;
-  const params = Object.fromEntries(
-    query
-      .split('&')
-      .filter(Boolean)
-      .map((pair) => pair.split('=').map(decodeURIComponent) as [string, string])
-  );
-  switch (screen!.toLowerCase()) {
+  const { screen, params } = link;
+  switch (screen) {
     case 'smoke':
       return [HOME, { name: 'smoke' }];
     case 'gallery':
@@ -81,37 +78,28 @@ function routeFromUrl(url: string | null): Route[] {
 
 export default function App() {
   const theme = useTheme();
-  // `null` until the launch link is read, so a deep-linked launch never
-  // mounts Home's content first.
-  const [stack, setStack] = useState<Route[] | null>(null);
+  // index.js read the launch link before loading this module, so a
+  // deep-linked launch never mounts Home's content first.
+  const [stack, setStack] = useState<Route[]>(() => routeFromLink(launchLink()));
   // Bumped by every link, so a link to the screen already shown remounts it
   // with the link's parameters.
   const [linkGeneration, setLinkGeneration] = useState(0);
 
   useEffect(() => {
-    // The `-launchURL` launch argument (iOS), else the link that opened the app.
-    const launchArgument = Platform.OS === 'ios' ? Settings.get('launchURL') : undefined;
-    Linking.getInitialURL().then(
-      (url) =>
-        setStack(routeFromUrl(url ?? (typeof launchArgument === 'string' ? launchArgument : null))),
-      () => setStack([HOME])
-    );
-    // A link while running (`simctl openurl` again) replaces the stack.
+    // A link while running (`simctl openurl` again) replaces the stack. Its
+    // `base` is ignored: the fixture address is fixed at launch.
     const subscription = Linking.addEventListener('url', ({ url }) => {
-      setStack(routeFromUrl(url));
+      setStack(routeFromLink(parseLink(url)));
       setLinkGeneration((generation) => generation + 1);
     });
     return () => subscription.remove();
   }, []);
 
-  const route = stack?.[stack.length - 1];
-  const canGoBack = (stack?.length ?? 0) > 1;
-  const navigate = useCallback<Navigate>(
-    (next) => setStack((current) => [...(current ?? [HOME]), next]),
-    []
-  );
+  const route = stack[stack.length - 1]!;
+  const canGoBack = stack.length > 1;
+  const navigate = useCallback<Navigate>((next) => setStack((current) => [...current, next]), []);
   const back = useCallback(
-    () => setStack((current) => (current && current.length > 1 ? current.slice(0, -1) : current)),
+    () => setStack((current) => (current.length > 1 ? current.slice(0, -1) : current)),
     []
   );
 
@@ -130,11 +118,9 @@ export default function App() {
     // The insets up front, so `Screen` pads for them on its first layout.
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} />
-      {route && (
-        <Fragment key={`${linkGeneration}:${stack!.length}`}>
-          {renderRoute(route, navigate, back)}
-        </Fragment>
-      )}
+      <Fragment key={`${linkGeneration}:${stack.length}`}>
+        {renderRoute(route, navigate, back)}
+      </Fragment>
     </SafeAreaProvider>
   );
 }
