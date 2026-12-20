@@ -335,11 +335,12 @@ jobs:
             sleep 15
           done
           exit 1
-      # xcodebuild's output goes to a file, not the job log: on runner image
-      # 20261216 a job log that passes about 2 MB (the build alone wrote 2.7)
-      # mostly stops uploading there, and the job then hangs in the next step
-      # that writes much, until it times out. The tail is printed on failure
-      # and the whole file kept as an artifact.
+      # On runner image 20261216 this job sometimes hangs: a step stops, then
+      # the runner uploads nothing more (artifacts hang, the job log is lost).
+      # Hung runs' logs end near 2 MB, so xcodebuild's output (2.7 MB for the
+      # build) goes to a file, not the job log; hangs may be rarer since (2 of 3
+      # runs passed, against 1 of 7) but have not stopped. The tail is printed
+      # on failure and the whole file kept as an artifact.
       - name: Build the example (Release)
         working-directory: apps/example
         run: |
@@ -361,8 +362,10 @@ jobs:
             exit 1
           }
           grep -E 'Executed [0-9]+ tests|TEST SUCCEEDED' tmp/ios-view-tests.log
+      # The limit fails a hung runner here fast instead of at the job's.
       - name: Keep the failure logs
         if: failure()
+        timeout-minutes: 5
         uses: actions/upload-artifact@v7
         with:
           name: smoke-failure-ios
