@@ -39,7 +39,7 @@ import org.junit.runner.RunWith
  * what it asks for, and which events JS hears. Runs on the main thread with
  * no window; `layout()` stands in for Fabric setting the frame.
  *
- * TODO: `recyclingKey` and progress.
+ * TODO: `recyclingKey`.
  */
 @RunWith(AndroidJUnit4::class)
 class TurboImageViewTest {
@@ -439,6 +439,49 @@ class TurboImageViewTest {
     loader.loads.single().succeed(300, 200)
 
     assertEquals(emptyList<String>(), eventNames())
+  }
+
+  // MARK: Progress
+
+  /** An adapter may report progress anyway; JS without `onProgress` never hears it. */
+  @Test
+  fun aViewWithoutProgressEnabledSendsNoProgress() = onMain {
+    resize(300, 200)
+    setSource(URL)
+    val load = loader.loads.single()
+    assertFalse(load.options.reportProgress)
+
+    load.listener.onProgress(64_000, 128_000)
+    load.succeed(300, 200)
+
+    assertEquals(listOf("topStart", "topSuccess", "topCompletion"), eventNames())
+  }
+
+  @Test
+  fun aViewWithProgressEnabledSendsProgressEndingAtTheTotal() = onMain {
+    view.progressEnabled = true
+    resize(300, 200)
+    setSource(URL)
+    val load = loader.loads.single()
+    assertTrue(load.options.reportProgress)
+
+    load.listener.onProgress(64_000, 128_000)
+    load.succeed(300, 200)
+
+    val progress = events.filter { it.first == "topProgress" }.map { it.second.getDouble("completed") }
+    assertEquals(listOf(64_000.0, 128_000.0), progress)
+  }
+
+  /** Like the adapter's `reportProgress`, the choice is made when the load starts. */
+  @Test
+  fun enablingProgressMidLoadDoesNotReportThatLoad() = onMain {
+    resize(300, 200)
+    setSource(URL)
+
+    view.progressEnabled = true
+    loader.loads.single().listener.onProgress(64_000, 128_000)
+
+    assertFalse("topProgress" in eventNames())
   }
 
   // MARK: `paused`
