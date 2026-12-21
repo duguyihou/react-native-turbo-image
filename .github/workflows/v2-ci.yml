@@ -335,12 +335,11 @@ jobs:
             sleep 15
           done
           exit 1
-      # On runner image 20261216 this job sometimes hangs: a step stops, then
-      # the runner uploads nothing more (artifacts hang, the job log is lost).
-      # Hung runs' logs end near 2 MB, so xcodebuild's output (2.7 MB for the
-      # build) goes to a file, not the job log; hangs may be rarer since (2 of 3
-      # runs passed, against 1 of 7) but have not stopped. The tail is printed
-      # on failure and the whole file kept as an artifact.
+      # A fully booted simulator starves this runner until steps, uploads and
+      # the job log stall, so the scripts boot it slimmed (scripts/simulator.sh).
+      # xcodebuild's output (2.7 MB for the build) goes to a file to keep the
+      # job log short; the tail is printed on failure and the whole file kept
+      # as an artifact.
       - name: Build the example (Release)
         working-directory: apps/example
         run: |
