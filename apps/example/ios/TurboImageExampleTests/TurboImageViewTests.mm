@@ -1,7 +1,7 @@
 // `TurboImageComponentView` with a fake loader and the real core: when it
 // loads and what it asks for. iOS twin of TurboImageViewTest.kt. Driven in
-// Fabric's order (props, layout, finalizeUpdates); no event emitter, so
-// events are covered elsewhere.
+// Fabric's order (props, layout, finalizeUpdates). There is no React
+// instance, so the view sends its events to the tests' sink instead.
 // TODO: hash placeholders, `recyclingKey` and Live Text.
 
 #import <XCTest/XCTest.h>
@@ -22,6 +22,13 @@ using namespace facebook::react;
           reject:(RCTPromiseRejectBlock)reject;
 @end
 
+/// The view's sink for tests (TurboImageComponentView.mm): with one set,
+/// each event goes there as JS would see it instead of to Fabric.
+@interface UIView (TIEventSinkForTesting)
+- (void)setEventSinkForTesting:(nullable void (^)(NSString *name,
+                                                  NSDictionary<NSString *, id> *payload))sink;
+@end
+
 #pragma mark - Fake loader
 
 /// One load the view started. Finishes when the test says so.
@@ -31,16 +38,32 @@ using namespace facebook::react;
 @end
 
 @implementation TIFakeLoad {
+  TIImageLoadProgress _progress;
   TIImageLoadCompletion _completion;
 }
 
 - (instancetype)initWithRequest:(TIImageRequest *)request
                      completion:(TIImageLoadCompletion)completion {
+  return [self initWithRequest:request progress:nil completion:completion];
+}
+
+- (instancetype)initWithRequest:(TIImageRequest *)request
+                       progress:(nullable TIImageLoadProgress)progress
+                     completion:(TIImageLoadCompletion)completion {
   if ((self = [super init])) {
     _request = request;
+    _progress = [progress copy];
     _completion = [completion copy];
   }
   return self;
+}
+
+/// Reports bytes through the view's progress block. Without one (the view
+/// asked for no progress) there is nothing to report to, as with Nuke.
+- (void)reportProgress:(int64_t)completed total:(int64_t)total {
+  if (_progress != nil) {
+    _progress(completed, total);
+  }
 }
 
 - (void)cancel {
@@ -117,7 +140,9 @@ static NSString *const kTestHost = @"images.example.com";
 - (id<TIImageLoadTask>)loadImageWithRequest:(TIImageRequest *)request
                                    progress:(TIImageLoadProgress)progress
                                  completion:(TIImageLoadCompletion)completion {
-  TIFakeLoad *load = [[TIFakeLoad alloc] initWithRequest:request completion:completion];
+  TIFakeLoad *load = [[TIFakeLoad alloc] initWithRequest:request
+                                                progress:progress
+                                              completion:completion];
   if ([request.url.host isEqualToString:kTestHost]) {
     [_loads addObject:load];
   }
@@ -179,6 +204,8 @@ static NSString *const kURL = @"https://images.example.com/photos/harbour.jpg";
   std::shared_ptr<const TurboImageViewProps> _props;
   LayoutMetrics _layout;
   CGFloat _scale;
+  /// What JS heard from `_view`, in order: (handler name, `nativeEvent`).
+  NSMutableArray<NSArray *> *_events;
 }
 
 - (void)setUp {
@@ -188,6 +215,12 @@ static NSString *const kURL = @"https://images.example.com/photos/harbour.jpg";
   [TIImageLoaderRegistry setSharedLoaderForTesting:_loader];
   _view = [[NSClassFromString(@"TurboImageComponentView") alloc] initWithFrame:CGRectZero];
   XCTAssertNotNil(_view);
+  // Captures the array, not `self`, so the view holds no cycle through the
+  // test case.
+  NSMutableArray<NSArray *> *events = _events = [NSMutableArray new];
+  [_view setEventSinkForTesting:^(NSString *name, NSDictionary<NSString *, id> *payload) {
+    [events addObject:@[ name, payload ]];
+  }];
   _layout = EmptyLayoutMetrics;
   _scale = RCTScreenScale();
 }
@@ -234,6 +267,132 @@ static NSString *const kURL = @"https://images.example.com/photos/harbour.jpg";
   [_view prepareForRecycle];
 
   XCTAssertEqualObjects([self playbackOfThisView].lastObject, @YES);
+}
+
+#pragma mark Load events
+
+- (NSArray<NSString *> *)eventNames {
+  NSMutableArray<NSString *> *names = [NSMutableArray new];
+  for (NSArray *event in _events) {
+    [names addObject:event[0]];
+  }
+  return names;
+}
+
+- (NSArray<NSDictionary *> *)payloadsOf:(NSString *)name {
+  NSMutableArray<NSDictionary *> *payloads = [NSMutableArray new];
+  for (NSArray *event in _events) {
+    if ([event[0] isEqualToString:name]) {
+      [payloads addObject:event[1]];
+    }
+  }
+  return payloads;
+}
+
+/// `loadEventMask` bits, as `index.tsx` sets them from the handlers passed.
+static const int kOnStart = 1, kOnSuccess = 2, kOnFailure = 4, kOnCompletion = 8;
+
+/// A 100×100 pt view's first props: the source, plus what `change` sets in
+/// the same transaction, as JS sends them. Returns the load it started.
+- (TIFakeLoad *)startLoadWith:(void (^)(TurboImageViewProps &props))change {
+  [self resize:CGSizeMake(100, 100)];
+  [self setProps:^(TurboImageViewProps &props) {
+    props.source.uri = std::string(kURL.UTF8String);
+    change(props);
+  }];
+  XCTAssertEqual(_loader.loads.count, 1u);
+  return _loader.loads.lastObject;
+}
+
+- (void)succeed:(TIFakeLoad *)load {
+  [load succeedWithPixels:[self pixels:CGSizeMake(100, 100)]];
+}
+
+- (void)testAViewWithNoHandlersSendsNoLoadEvents {
+  [self succeed:[self startLoadWith:^(TurboImageViewProps &props) {
+          props.loadEventMask = 0;
+        }]];
+
+  XCTAssertEqualObjects([self eventNames], @[]);
+}
+
+- (void)testAViewWithEveryHandlerHearsTheWholeLoad {
+  [self succeed:[self startLoadWith:^(TurboImageViewProps &props) {
+          props.loadEventMask = kOnStart | kOnSuccess | kOnFailure | kOnCompletion;
+        }]];
+
+  XCTAssertEqualObjects([self eventNames], (@[ @"onStart", @"onSuccess", @"onCompletion" ]));
+  XCTAssertEqualObjects([self payloadsOf:@"onCompletion"].firstObject[@"state"], @"completed");
+}
+
+- (void)testOnlyTheHandledEventsAreSent {
+  [[self startLoadWith:^(TurboImageViewProps &props) {
+    props.loadEventMask = kOnFailure | kOnCompletion;
+  }] fail];
+
+  XCTAssertEqualObjects([self eventNames], (@[ @"onFailure", @"onCompletion" ]));
+  XCTAssertEqualObjects([self payloadsOf:@"onFailure"].firstObject[@"code"], @"network");
+}
+
+/// The mask is read per event, not once per load.
+- (void)testAHandlerAddedMidLoadHearsTheRestOfIt {
+  TIFakeLoad *load = [self startLoadWith:^(TurboImageViewProps &props) {
+    props.loadEventMask = 0;
+  }];
+
+  [self setProps:^(TurboImageViewProps &props) {
+    props.loadEventMask = kOnCompletion;
+  }];
+  [self succeed:load];
+
+  XCTAssertEqualObjects([self eventNames], @[ @"onCompletion" ]);
+}
+
+#pragma mark Progress
+
+/// `progressEnabled` is false unless JS passes `onProgress`.
+- (void)testAViewWithoutProgressEnabledSendsNoProgress {
+  TIFakeLoad *load = [self startLoadWith:^(TurboImageViewProps &){
+  }];
+  [load reportProgress:64000 total:128000];
+  [self succeed:load];
+
+  XCTAssertEqualObjects([self eventNames], (@[ @"onStart", @"onSuccess", @"onCompletion" ]));
+}
+
+- (void)testAViewWithProgressEnabledSendsProgressEndingAtTheTotal {
+  TIFakeLoad *load = [self startLoadWith:^(TurboImageViewProps &props) {
+    props.progressEnabled = true;
+  }];
+  [load reportProgress:64000 total:128000];
+  [self succeed:load];
+
+  XCTAssertEqualObjects(
+      [self eventNames],
+      (@[ @"onStart", @"onProgress", @"onProgress", @"onSuccess", @"onCompletion" ]));
+  XCTAssertEqualObjects([self payloadsOf:@"onProgress"], (@[
+                          @{@"completed" : @64000, @"total" : @128000},
+                          @{@"completed" : @128000, @"total" : @128000},
+                        ]));
+}
+
+/// The view asks the loader for progress when a load starts, as Android
+/// does (`reportProgress`), so a handler added mid-load hears the next load.
+- (void)testEnablingProgressMidLoadTakesEffectAtTheNextLoad {
+  TIFakeLoad *first = [self startLoadWith:^(TurboImageViewProps &){
+  }];
+
+  [self setProps:^(TurboImageViewProps &props) {
+    props.progressEnabled = true;
+  }];
+  [first reportProgress:64000 total:128000];
+  XCTAssertEqualObjects([self payloadsOf:@"onProgress"], @[]);
+
+  [self setSource:@"https://images.example.com/photos/lighthouse.jpg"];
+  XCTAssertEqual(_loader.loads.count, 2u);
+  [_loader.loads[1] reportProgress:64000 total:128000];
+  XCTAssertEqualObjects([self payloadsOf:@"onProgress"],
+                        (@[ @{@"completed" : @64000, @"total" : @128000} ]));
 }
 
 #pragma mark Upgrades

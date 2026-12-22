@@ -209,6 +209,12 @@ struct TIStepEffects {
 @end
 
 @interface TurboImageComponentView () <RCTTurboImageViewViewProtocol>
+// For the view tests only, which have no React instance (ADR 0014): when
+// set, each event goes here instead of to Fabric, as JS would see it (the
+// handler's name and `nativeEvent`). Declared in no header; the tests
+// declare it themselves.
+@property(nonatomic, copy, nullable) void (^eventSinkForTesting)
+    (NSString *name, NSDictionary<NSString *, id> *payload);
 @end
 
 @implementation TurboImageComponentView {
@@ -1028,15 +1034,22 @@ typedef NS_OPTIONS(int, TILoadEvent) {
   if (![self handles:TILoadEventStart]) {
     return;
   }
-  if (auto emitter = [self emitter]) {
-    emitter->onStart({.state = "running"});
+  const TurboImageViewEventEmitter::OnStart event{.state = "running"};
+  if (_eventSinkForTesting != nil) {
+    _eventSinkForTesting(@"onStart", @{@"state" : TIStringFromStd(event.state)});
+  } else if (auto emitter = [self emitter]) {
+    emitter->onStart(event);
   }
 }
 
 - (void)emitProgress:(int64_t)completed total:(int64_t)total {
-  if (auto emitter = [self emitter]) {
-    emitter->onProgress(
-        {.completed = static_cast<double>(completed), .total = static_cast<double>(total)});
+  const TurboImageViewEventEmitter::OnProgress event{.completed = static_cast<double>(completed),
+                                                     .total = static_cast<double>(total)};
+  if (_eventSinkForTesting != nil) {
+    _eventSinkForTesting(@"onProgress",
+                         @{@"completed" : @(event.completed), @"total" : @(event.total)});
+  } else if (auto emitter = [self emitter]) {
+    emitter->onProgress(event);
   }
 }
 
@@ -1051,12 +1064,21 @@ typedef NS_OPTIONS(int, TILoadEvent) {
   const char *cacheTypeName = cacheType == TIImageCacheTypeMemory ? "memory"
                               : cacheType == TIImageCacheTypeDisk ? "disk"
                                                                   : "none";
-  if (auto emitter = [self emitter]) {
-    emitter->onSuccess({.width = size.width,
-                        .height = size.height,
-                        .source = std::string(source.UTF8String ?: ""),
-                        .cacheType = cacheTypeName,
-                        .animated = static_cast<bool>(animated)});
+  const TurboImageViewEventEmitter::OnSuccess event{.width = size.width,
+                                                    .height = size.height,
+                                                    .source = std::string(source.UTF8String ?: ""),
+                                                    .cacheType = cacheTypeName,
+                                                    .animated = static_cast<bool>(animated)};
+  if (_eventSinkForTesting != nil) {
+    _eventSinkForTesting(@"onSuccess", @{
+      @"width" : @(event.width),
+      @"height" : @(event.height),
+      @"source" : TIStringFromStd(event.source),
+      @"cacheType" : TIStringFromStd(event.cacheType),
+      @"animated" : @(event.animated),
+    });
+  } else if (auto emitter = [self emitter]) {
+    emitter->onSuccess(event);
   }
 }
 
@@ -1064,11 +1086,17 @@ typedef NS_OPTIONS(int, TILoadEvent) {
   if (![self handles:TILoadEventFailure]) {
     return;
   }
-  if (auto emitter = [self emitter]) {
-    emitter->onFailure({
-        .code = std::string(turboimage::loadErrorCodeName(code)),
-        .error = std::string(message.UTF8String ?: ""),
+  const TurboImageViewEventEmitter::OnFailure event{
+      .code = std::string(turboimage::loadErrorCodeName(code)),
+      .error = std::string(message.UTF8String ?: ""),
+  };
+  if (_eventSinkForTesting != nil) {
+    _eventSinkForTesting(@"onFailure", @{
+      @"code" : TIStringFromStd(event.code),
+      @"error" : TIStringFromStd(event.error),
     });
+  } else if (auto emitter = [self emitter]) {
+    emitter->onFailure(event);
   }
 }
 
@@ -1076,8 +1104,11 @@ typedef NS_OPTIONS(int, TILoadEvent) {
   if (![self handles:TILoadEventCompletion]) {
     return;
   }
-  if (auto emitter = [self emitter]) {
-    emitter->onCompletion({.state = std::string(state.UTF8String)});
+  const TurboImageViewEventEmitter::OnCompletion event{.state = std::string(state.UTF8String)};
+  if (_eventSinkForTesting != nil) {
+    _eventSinkForTesting(@"onCompletion", @{@"state" : TIStringFromStd(event.state)});
+  } else if (auto emitter = [self emitter]) {
+    emitter->onCompletion(event);
   }
 }
 
