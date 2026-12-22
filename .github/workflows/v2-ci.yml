@@ -279,7 +279,7 @@ jobs:
             bash scripts/test-core-android.sh
             bash scripts/test-android-adapter.sh
             bash scripts/smoke-android.sh
-      - name: Keep the smoke test's failure log
+      - name: Keep the smoke and view tests' failure logs
         if: failure()
         uses: actions/upload-artifact@v7
         with:
@@ -335,20 +335,43 @@ jobs:
             sleep 15
           done
           exit 1
-      - working-directory: apps/example
-        run: bun run build:ios:release
+      # A fully booted simulator starves this runner until steps, uploads and
+      # the job log stall, so the scripts boot it slimmed (scripts/simulator.sh).
+      # xcodebuild's output (2.7 MB for the build) goes to a file to keep the
+      # job log short; the tail is printed on failure and the whole file kept
+      # as an artifact.
+      - name: Build the example (Release)
+        working-directory: apps/example
+        run: |
+          mkdir -p ../../tmp
+          bun run build:ios:release > ../../tmp/ios-build.log 2>&1 || {
+            tail -n 40 ../../tmp/ios-build.log
+            exit 1
+          }
       - name: On-simulator smoke test (Release)
         run: bash scripts/smoke-ios.sh
-      # Fabric view tests, hosted by the Release app built above.
+      # Fabric view tests, hosted by the Release app built above. About a
+      # minute; the limit stops a hang well before the job's.
       - name: View tests (simulator)
+        timeout-minutes: 10
         env: { CONFIGURATION: Release }
-        run: bash scripts/test-ios-view.sh
-      - name: Keep the smoke test's failure log
+        run: |
+          bash scripts/test-ios-view.sh > tmp/ios-view-tests.log 2>&1 || {
+            tail -n 40 tmp/ios-view-tests.log
+            exit 1
+          }
+          grep -E 'Executed [0-9]+ tests|TEST SUCCEEDED' tmp/ios-view-tests.log
+      # The limit fails a hung runner here fast instead of at the job's.
+      - name: Keep the failure logs
         if: failure()
+        timeout-minutes: 5
         uses: actions/upload-artifact@v7
         with:
           name: smoke-failure-ios
-          path: tmp/smoke-*-failure-*.log
+          path: |
+            tmp/smoke-*-failure-*.log
+            tmp/ios-build.log
+            tmp/ios-view-tests.log
           if-no-files-found: ignore
 
   ios-spm-standalone:
