@@ -315,7 +315,7 @@ std::string_view loadErrorCodeName(LoadErrorCode code) {
   return "unknown";
 }
 
-std::string_view coreVersion() { return "2.0.0-rc.1"; }
+std::string_view coreVersion() { return "2.0.0-rc.2"; }
 
 bool needsLargerDecode(PixelSize decoded, PixelSize loadedFor, PixelSize now, bool fill) {
   // Also false for NaN.

@@ -4,6 +4,13 @@ The changes in each version of `react-native-turbo-image` that an app can notice
 
 Each `## <version>` section becomes the top of that version's GitHub release, so add one before you tag a version. [Releasing](docs/releasing.md) has the steps.
 
+## 2.0.0-rc.2
+
+### Fixed
+
+- `children` passed to `<TurboImage>` from untyped JavaScript are no longer forwarded to the native view (#535). In development, TurboImage warns once that they are not drawn and points to `TurboImageBackground`. The TypeScript types already refused them.
+- Android: a view with no `onProgress` handler gets no progress events, even from a custom image loader that reports progress it was not asked for (#538). The built-in Coil loader already sent none.
+
 ## 2.0.0-rc.1
 
 ### Fixed
