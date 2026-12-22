@@ -85,9 +85,12 @@ export function step(action: string, from: Vars, to: Vars): string {
       }
       return 'a replaced load fails late';
     case 'PlaceholderDecoded':
-      return 'a placeholder finishes decoding';
+      // A failed decode or load paints nothing over the older placeholder.
+      return a.screen.kind !== 'blank' && b.screen.kind === 'blank'
+        ? 'a placeholder fails, and the old one is cleared'
+        : 'a placeholder finishes decoding';
     case 'ViewDropped':
-      return 'the view is dropped';
+      return 'RN drops the view for good';
     case 'ViewRecycled':
       return 'the view is recycled for another component';
     case 'ViewGrows':

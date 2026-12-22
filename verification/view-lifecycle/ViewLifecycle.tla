@@ -21,10 +21,11 @@
 (* thread, so each of these runs to its end before the next starts, and is *)
 (* one action here:                                                        *)
 (*   - one Fabric transaction: all prop setters, then onTransactionEnd     *)
-(*     (android) / updateProps then finalizeUpdates (ios);                 *)
+(*     (android) / updateProps then finalizeUpdates (ios), and on ios a    *)
+(*     light/dark switch that rebuilds a dynamic tint's request;           *)
 (*   - one loader callback (success or failure);                           *)
 (*   - one placeholder decode posting its result back to the main thread;  *)
-(*   - the view being dropped (android) or recycled (ios);                 *)
+(*   - the view being dropped (both) or recycled (ios);                    *)
 (*   - the view growing past its image, which may start an upgrade;        *)
 (*   - the app returning to the foreground, which may retry a failed load. *)
 (* A callback the loader makes *inside* load() (a memory-cache hit) runs   *)
@@ -44,7 +45,8 @@ CONSTANTS
                     \*   for it. A hash decode never does (it is posted back);
                     \*   an image placeholder (`placeholder.uri`) is loaded
                     \*   through the adapter, and a memory hit may call back
-                    \*   inside loadPlaceholder / loadImageWithRequest.
+                    \*   inside loadPlaceholder / loadImageWithRequest. An
+                    \*   unusable `placeholder.uri` fails inside the step.
   MaxLoads,         \* bound: loads started in one run
   MaxTransactions   \* bound: prop transactions (and recycles) in one run
 
@@ -61,6 +63,12 @@ NoHash == "none"
 \* Placeholders that arrive later: a blurhash / thumbhash decode, or an image
 \* placeholder's load (the core's PlaceholderKind::Hash for both).
 Hashes == {"h1", "h2"}
+
+\* How a placeholder the step asks for arrives: "later" (a decode posted
+\* back, or an image placeholder's load calling back later: PlaceholderDecoded),
+\* or inside the step, "shown" (a memory hit) or "failed" (an unusable
+\* `placeholder.uri`, which shows no placeholder).
+PhArrivals == IF SyncPlaceholder THEN {"later", "shown", "failed"} ELSE {"later"}
 
 Blank          == [kind |-> "blank", of |-> "-"]
 Image(u)       == [kind |-> "image", of |-> u]
@@ -118,27 +126,33 @@ Allowed(t) ==
 \* DecodePlaceholder. `memoryCacheKey` (ShowCachedPlaceholder, a synchronous
 \* lookup) is left out.
 \*
-\* `phSync`: the placeholder arrives inside DecodePlaceholder (an image
-\* placeholder that is a memory hit). The view then runs placeholderDecoded's
-\* check there and then, against the state the effect list was computed
-\* for: placeholderDecoded is const, and DecodePlaceholder is the last
-\* effect in any list that touches the screen, so nothing after it undoes
-\* the paint.
-ApplyPlaceholder(t, phSync) ==
+\* `ph` other than "later": the placeholder arrives inside DecodePlaceholder
+\* (an image placeholder that is a memory hit, or an unusable URI). The view
+\* then runs placeholderDecoded's check there and then (`showPlaceholder` in
+\* both views), against the state the effect list was computed for:
+\* placeholderDecoded is const, and DecodePlaceholder is the last effect in
+\* any list that touches the screen, so nothing after it undoes the paint.
+\* A placeholder that fails still paints: nothing, over whatever older
+\* placeholder was there.
+ApplyPlaceholder(t, ph) ==
   LET t1 == [t EXCEPT !.gen = @ + 1] IN
   \* Over a failure the flag alone let a placeholder show; now off, clear it.
   IF ~Allowed(t1) THEN IF t1.showing = "failed" THEN [t1 EXCEPT !.screen = Blank] ELSE t1
   \* No hash: whatever is shown is a placeholder the props dropped; clear it.
   ELSE IF t1.hash = NoHash THEN [t1 EXCEPT !.screen = Blank]
-  ELSE IF phSync THEN [t1 EXCEPT !.screen = Placeholder(t1.hash)]
+  ELSE IF ph = "shown"  THEN [t1 EXCEPT !.screen = Placeholder(t1.hash)]
+  ELSE IF ph = "failed" THEN [t1 EXCEPT !.screen = Blank]
   ELSE [t1 EXCEPT !.decodes = @ \cup {[gen |-> t1.gen, hash |-> t1.hash]}]
 
-\* ViewLifecycle::fail
-Fail(t, phSync) ==
+\* ViewLifecycle::fail. `follows`: the caller applies the placeholder next
+\* (`placeholderFollows`, true from reload, whose transaction always
+\* applies it), so fail only clears the previous image.
+Fail(t, ph, follows) ==
   LET had == t.showing = "previous"
       t1  == [t EXCEPT !.showing = "failed"] IN
   IF ~t1.spof THEN [t1 EXCEPT !.gen = @ + 1, !.screen = Blank]
-  ELSE IF had THEN ApplyPlaceholder([t1 EXCEPT !.screen = Blank], phSync)
+  ELSE IF had /\ follows THEN [t1 EXCEPT !.screen = Blank]
+  ELSE IF had THEN ApplyPlaceholder([t1 EXCEPT !.screen = Blank], ph)
   ELSE t1
 
 \* The loader's side of LoadHandle.cancel() / [task cancel]: idempotent, and
@@ -178,12 +192,12 @@ LoadSucceeded(t, id) ==
 \* `net`: loadFailed marks the failure retryable: a `network` code for a
 \* remote source (`remoteSource`, from `isRemoteSource`). A local source's
 \* I/O failure is `network` with `net` false. Free here, so both cases run.
-LoadFailed(t, id, phSync, net) ==
+LoadFailed(t, id, ph, net) ==
   LET t1 == [t EXCEPT !.loads[id].st = "done"] IN
   \* ViewLifecycle::upgradeFailed: the image already shown stays, silently.
   IF t1.upToken = id THEN [t1 EXCEPT !.upToken = 0, !.handle = 0]
   ELSE IF t1.token # id THEN t1
-  ELSE [Fail([t1 EXCEPT !.token = 0, !.handle = 0, !.retryable = net], phSync)
+  ELSE [Fail([t1 EXCEPT !.token = 0, !.handle = 0, !.retryable = net], ph, FALSE)
           EXCEPT !.open = @ - 1]             \* onFailure, onCompletion
 
 NewLoad(t, st) ==
@@ -194,7 +208,7 @@ NewLoad(t, st) ==
 
 \* ViewLifecycle::reload with the view carrying out its effects, the last
 \* of which (StartLoad) is startLoad() / startLoad:token: in the views.
-Reload(t, rkChanged, sync, phSync) ==
+Reload(t, rkChanged, sync, ph) ==
   LET \* a load in flight is superseded: CancelLoad, EmitCancelled. An
       \* upgrade (never at the same time as a load) only CancelLoad.
       \* `retryable = 0`: a new request makes the old failure moot.
@@ -209,7 +223,7 @@ Reload(t, rkChanged, sync, phSync) ==
                        !.screen  = IF keep THEN @ ELSE Blank,
                        !.keepOK  = ~rkChanged] IN
   IF t2.uri = NoUri
-    THEN Fail(t2, phSync)   \* DeliverInvalidRequest: onFailure + onCompletion, no onStart
+    THEN Fail(t2, ph, TRUE)   \* DeliverInvalidRequest: onFailure + onCompletion, no onStart
     ELSE LET id == t2.nloads + 1
              t3 == [NewLoad(t2, "running") EXCEPT !.token = id]
              \* loader.load(...): a memory-cache hit calls back in here
@@ -217,8 +231,9 @@ Reload(t, rkChanged, sync, phSync) ==
          \* `if (lifecycle.isInFlight(token)) handle = thisHandle`
          IF t4.token = id THEN [t4 EXCEPT !.handle = id] ELSE t4
 
-\* ViewLifecycle::drop (android onDropViewInstance): CancelLoad if a load is
-\* in flight, and any decode is dropped. Nothing is cleared.
+\* ViewLifecycle::drop (android onDropViewInstance, ios invalidate):
+\* CancelLoad if a load is in flight, and any decode is dropped. Nothing is
+\* cleared.
 Drop(t) ==
   [(IF t.token = 0 /\ t.upToken = 0 THEN t ELSE PerformCancel(t))
      EXCEPT !.token = 0, !.upToken = 0, !.gen = @ + 1, !.retryable = FALSE]
@@ -236,8 +251,10 @@ Recycle(t) ==
 \* One Fabric transaction that changes at least one modelled prop.
 \* android: the setters, then onTransactionEnd(). ios: updateProps, then
 \* finalizeUpdates. Both: reload if a request prop changed, then
-\* applyPlaceholder.
-Transaction(u, k, h, f, sync, phSync) ==
+\* applyPlaceholder. ios traitCollectionDidChange: is this step with only
+\* the request changed: a light/dark switch re-resolves a dynamic `tint`
+\* or `monochrome` colour, then reloadIfRequestChanged and applyPlaceholder.
+Transaction(u, k, h, f, sync, ph) ==
   LET \* The views compare the whole request with the one the current load
       \* was started for, and always load for a view's first props.
       needsReload == u # s.uri \/ ~s.started
@@ -248,20 +265,19 @@ Transaction(u, k, h, f, sync, phSync) ==
       spofOnly    == f # s.spof /\ ~needsPh
       t0 == [s EXCEPT !.uri = u, !.rkey = k, !.hash = h, !.spof = f,
                       !.txns = @ + 1, !.started = TRUE]
-      t1 == IF ~needsReload THEN t0 ELSE Reload(t0, rkChanged, sync, phSync)
+      t1 == IF ~needsReload THEN t0 ELSE Reload(t0, rkChanged, sync, ph)
       t2 == IF needsPh \/ (spofOnly /\ t1.showing = "failed")
-              THEN ApplyPlaceholder(t1, phSync) ELSE t1 IN
+              THEN ApplyPlaceholder(t1, ph) ELSE t1 IN
   /\ s.mounted
   /\ s.txns < MaxTransactions
   /\ needsReload \/ rkChanged \/ h # s.hash \/ f # s.spof
   /\ (needsReload /\ u # NoUri) => s.nloads < MaxLoads
   /\ sync => (SyncComplete /\ needsReload /\ u # NoUri)
-  /\ phSync => SyncPlaceholder
   /\ s' = t2
 
 PropsChange ==
   \E u \in Uris \cup {NoUri}, k \in Keys, h \in Hashes \cup {NoHash},
-     f, sync, phSync \in BOOLEAN : Transaction(u, k, h, f, sync, phSync)
+     f, sync \in BOOLEAN, ph \in PhArrivals : Transaction(u, k, h, f, sync, ph)
 
 CanCallBack(id) ==
   \/ s.loads[id].st = "running"
@@ -273,20 +289,23 @@ LoadSucceeds ==
     /\ s' = LoadSucceeded(s, id)
 
 LoadFails ==
-  \E id \in 1..MaxLoads, phSync, net \in BOOLEAN :
+  \E id \in 1..MaxLoads, ph \in PhArrivals, net \in BOOLEAN :
     /\ CanCallBack(id)
-    /\ phSync => SyncPlaceholder
-    /\ s' = LoadFailed(s, id, phSync, net)
+    /\ s' = LoadFailed(s, id, ph, net)
 
-\* The `post { ... }` at the end of decodePlaceholder (android), or its
-\* dispatch back to the main queue (ios): ViewLifecycle::placeholderDecoded
-\* says whether the result may be painted.
+\* The `mainHandler.post { ... }` at the end of decodePlaceholder (android),
+\* its dispatch back to the main queue (ios), or an image placeholder's
+\* load calling back: `showPlaceholder`, where
+\* ViewLifecycle::placeholderDecoded says whether the result may be
+\* painted. `ok` false: the decode or load failed, and the view paints
+\* nothing over the older placeholder.
 PlaceholderDecoded ==
-  \E d \in s.decodes :
+  \E d \in s.decodes, ok \in BOOLEAN :
     LET t == [s EXCEPT !.decodes = @ \ {d}] IN
     s' = IF d.gen = t.gen /\ Allowed(t)
-           THEN [t EXCEPT !.screen = Placeholder(d.hash),
-                          !.stalePaint = @ \/ d.hash # t.hash]
+           THEN IF ok THEN [t EXCEPT !.screen = Placeholder(d.hash),
+                                     !.stalePaint = @ \/ d.hash # t.hash]
+                      ELSE [t EXCEPT !.screen = Blank]
            ELSE t
 
 \* The view's size changed (android onSizeChanged, ios updateLayoutMetrics:),
@@ -317,11 +336,11 @@ ViewGrows(sync) ==
 \* loaded), then ViewLifecycle::retry and its effects. The second case runs
 \* in the failure's own main-thread run; as a separate action here it is
 \* allowed at more moments than the code allows it, never fewer.
-Retry(sync, phSync) ==
+Retry(sync, ph) ==
   LET \* ViewLifecycle::retry: loading again, as after a reload of a view
       \* with no image; the placeholder the failure removed comes back.
       t0 == [s EXCEPT !.retryable = FALSE, !.showing = "none"]
-      t1 == IF ~t0.spof THEN ApplyPlaceholder(t0, phSync) ELSE t0
+      t1 == IF ~t0.spof THEN ApplyPlaceholder(t0, ph) ELSE t0
       \* StartLoad, last: startLoad() / startLoad:token: for the request
       \* that failed, which is the current `uri` (a changed uri reloads).
       id == t1.nloads + 1
@@ -333,14 +352,14 @@ Retry(sync, phSync) ==
   /\ s.retryable /\ s.showing = "failed" /\ s.token = 0 /\ s.upToken = 0
   /\ s.nloads < MaxLoads
   /\ sync => SyncComplete
-  /\ phSync => SyncPlaceholder
   \* `if (lifecycle.isInFlight(token)) handle = thisHandle`
   /\ s' = IF t3.token = id THEN [t3 EXCEPT !.handle = id] ELSE t3
 
-\* android: TurboImageViewManager.onDropViewInstance -> drop(). The view
-\* is gone for good, and JS no longer listens.
+\* android: TurboImageViewManager.onDropViewInstance -> drop(). ios:
+\* invalidate -> drop(), which RN calls instead of prepareForRecycle for a
+\* view it will not reuse. The view is gone for good, and JS no longer
+\* listens.
 ViewDropped ==
-  /\ Platform = "android"
   /\ s.mounted
   /\ s' = [Drop(s) EXCEPT !.mounted = FALSE, !.open = 0]
 
@@ -349,6 +368,7 @@ ViewDropped ==
 \* compare with the default props, which is what resetting them here does.
 ViewRecycled ==
   /\ Platform = "ios"
+  /\ s.mounted   \* never after invalidate
   /\ s.txns < MaxTransactions
   /\ s' = [Recycle(s) EXCEPT
              !.started = FALSE,
@@ -358,7 +378,7 @@ ViewRecycled ==
 Next ==
   \/ PropsChange
   \/ \E sync \in BOOLEAN : ViewGrows(sync)
-  \/ \E sync, phSync \in BOOLEAN : Retry(sync, phSync)
+  \/ \E sync \in BOOLEAN, ph \in PhArrivals : Retry(sync, ph)
   \/ LoadSucceeds
   \/ LoadFails
   \/ PlaceholderDecoded
@@ -420,6 +440,11 @@ UpgradeOnlyOverLoadedImage ==
 \* running, so a retry never starts beside a load or replaces an image.
 RetryOnlyAfterAFailure ==
   s.retryable => s.showing = "failed" /\ s.token = 0 /\ s.upToken = 0
+
+\* A dropped view has no load left running: drop() cancelled the load or
+\* upgrade in flight, and nothing starts on it again.
+DroppedViewLoadsNothing ==
+  ~s.mounted => \A i \in 1..MaxLoads : s.loads[i].st # "running"
 
 \* A placeholder decoded for props the view no longer has is never painted.
 NoStalePlaceholderPaint == ~s.stalePaint
