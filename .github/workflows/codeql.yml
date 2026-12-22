@@ -73,12 +73,22 @@ jobs:
         uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: '${{ env.JAVA_VERSION }}' }
       # Caches Gradle's downloads (plugins and Maven artifacts), which this
-      # job fetched afresh every run and which have flaked. `basic` as in
-      # v2-ci.yml: the default provider needs Gradle's own terms of use.
+      # job fetched afresh every run and which have flaked. Done with
+      # actions/cache for its restore keys, as in v2-ci.yml's Android job.
       # Task outputs stay uncached (`--no-build-cache` below).
       - if: matrix.language == 'java-kotlin'
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-        with: { cache-provider: basic }
+        with: { cache-provider: external }
+      - if: matrix.language == 'java-kotlin'
+        name: Restore Gradle's downloads
+        id: gradle-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-codeql-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/*.versions.toml', 'bun.lock') }}
+          restore-keys: gradle-codeql-${{ runner.os }}-${{ runner.arch }}-
       - if: matrix.language == 'java-kotlin'
         run: bun install --frozen-lockfile
       - if: matrix.language == 'java-kotlin'
@@ -126,6 +136,16 @@ jobs:
         run: >-
           ./gradlew :react-native-turbo-image:compileDebugKotlin
           --no-daemon --no-build-cache --console=plain
+      - if: >-
+          matrix.language == 'java-kotlin' && github.ref == 'refs/heads/main'
+          && steps.gradle-cache.outputs.cache-hit != 'true'
+        name: Save Gradle's downloads
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
       - if: matrix.language == 'swift'
         working-directory: packages/react-native-turbo-image
         run: >-
