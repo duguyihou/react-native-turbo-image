@@ -17,7 +17,7 @@ the rules after each one.
 bash scripts/check-view-lifecycle.sh
 ```
 
-From the repo root. About 2 minutes on an M-series Mac (2026-12-11). Needs `java` (11+) and, on the first run, the
+From the repo root. About 4 minutes on an M-series Mac (2026-12-22: TLC generates 1.8 times the states it did on 2026-12-11, when it took 2). Needs `java` (11+) and, on the first run, the
 network: it downloads TLC v1.7.4 into `tmp/tlc/` (gitignored) and checks
 its SHA-256. Exit status 0 and two `ok` lines mean nothing changed:
 
@@ -48,6 +48,7 @@ Each is an invariant of that name in the model.
 | `PlaceholderIsCurrent` | The placeholder on screen is the one the props name (or the old one while the new one decodes). | A placeholder the app removed stays up until the load ends. |
 | `UpgradeOnlyOverLoadedImage` | An upgrade (a silent reload at a larger size) runs only over the current source's loaded image. | A sharper copy of the previous source lands over the new one, or over a placeholder. |
 | `RetryOnlyAfterAFailure` | A failure is marked retryable only while the view shows it with nothing running. | A retry starts beside a load, over a loaded image, or for a source that has since changed. |
+| `DroppedViewLoadsNothing` | Once RN drops the view (Android `onDropViewInstance`, iOS `invalidate`), no load or upgrade of it is still running. | A view nobody will see again keeps downloading. |
 
 ## What the model covers
 
@@ -55,7 +56,7 @@ All paths are under `packages/react-native-turbo-image/`.
 
 | Code | Model operator |
 | --- | --- |
-| `cpp/src/ViewLifecycle.cpp`: `placeholderAllowed`, `applyPlaceholder`, `placeholderDecoded`, `fail` | `Allowed`, `ApplyPlaceholder`, `PlaceholderDecoded`, `Fail` |
+| `cpp/src/ViewLifecycle.cpp`: `placeholderAllowed`, `applyPlaceholder`, `placeholderDecoded`, `fail` (and its `placeholderFollows`) | `Allowed`, `ApplyPlaceholder`, `PlaceholderDecoded`, `Fail` (and its `follows`) |
 | same file: `reload` | `Reload` |
 | same file: `showPlaceholderOnFailureChanged` (`applyPlaceholder` only over a failure) | the `spofOnly` branch of `Transaction` |
 | same file: `loadSucceeded`, `loadFailed` (the token guard) | `LoadSucceeded`, `LoadFailed` |
@@ -63,19 +64,21 @@ All paths are under `packages/react-native-turbo-image/`.
 | same file: `startUpgrade`, `upgradeSucceeded`, `upgradeFailed`; reload/recycle/drop cancelling an upgrade | `ViewGrows`, the `upToken` branches of `LoadSucceeded`, `LoadFailed`, `Reload`, `Drop`, `Recycle` |
 | same file: `retry`, the `retryable` field (set by `loadFailed` for `Network`, cleared by `reload`, `recycle`, `drop` and `retry`) | `Retry`, the `net` argument of `LoadFailed`, the `retryable` clears in `Reload`, `Drop`, `Recycle` |
 | `TurboImageView.kt` `retryFailedLoad` (from `hostListener.onHostResume`, `networkListener` via `NetworkReturns`, and the end of `onError`); `TurboImageComponentView.mm` `retryFailedLoad` (from `appWillEnterForeground`, `networkDidReturn`, and the end of the load's failure block) | `Retry` (when the app comes back is left open: any moment; the after-failure call is one main-thread run with the failure in the code, a separate step in the model, which allows more orders, never fewer) |
-| `TurboImageView.kt` `onSizeChanged`, `remember`, `upgradeIfOutgrown`; `TurboImageComponentView.mm` `updateLayoutMetrics:`, `rememberImage:`, `upgradeIfOutgrown` | `ViewGrows` (whether `needsLargerDecode` says yes is left open: any size is possible) |
+| `TurboImageView.kt` `onSizeChanged`, `setPadding`, `remember`, `upgradeIfOutgrown`; `TurboImageComponentView.mm` `updateLayoutMetrics:`, `rememberImage:`, `upgradeIfOutgrown` | `ViewGrows` (whether `needsLargerDecode` says yes is left open: any size is possible) |
 | `android/src/main/java/com/turboimage/TurboImageView.kt`: prop setters, `onTransactionEnd`, `reload` | `Transaction` |
 | same file: `perform` (each effect), `startLoad` (including `if (lifecycle.isInFlight(token)) handle = thisHandle`) | the effects written into `Reload`, `LoadSucceeded`, `LoadFailed`, `PerformCancel` |
-| same file: `decodePlaceholder`'s `post { ... }` | `PlaceholderDecoded` |
-| same file: `loadPlaceholder` (an image placeholder, `placeholder.uri`): the adapter's `loadPlaceholder` callback, which a memory hit may run inside the call | `PlaceholderDecoded`, or the `phSync` branch of `ApplyPlaceholder` (constant `SyncPlaceholder`) |
+| same file: `decodePlaceholder`'s `mainHandler.post { ... }`, then `showPlaceholder` (a failed decode shows nothing) | `PlaceholderDecoded` (`ok` false for a failure) |
+| same file: `loadPlaceholder` (an image placeholder, `placeholder.uri`): the adapter's `loadPlaceholder` callback, which a memory hit may run inside the call; an unusable URI calls `showPlaceholder` with nothing inside the call | `PlaceholderDecoded`, or the `"shown"` / `"failed"` branches of `ApplyPlaceholder` (`PhArrivals`, constant `SyncPlaceholder`) |
 | `android/src/main/java/com/turboimage/TurboImageViewManager.kt`: `onAfterUpdateTransaction`, `onDropViewInstance` | `Transaction`, `ViewDropped` |
 | `android/.../loader/CoilRequests.kt`: `KeepCurrentImageTarget` (Coil paints on success, nothing on error) | the android paint in `LoadSucceeded`, none in `LoadFailed` |
-| `ios/Fabric/TurboImageComponentView.mm`: `updateProps:oldProps:`, `finalizeUpdates:`, `reload` | `Transaction` |
+| `ios/Fabric/TurboImageComponentView.mm`: `updateProps:oldProps:`, `finalizeUpdates:`, `reloadIfRequestChanged`, `reload` | `Transaction` |
+| same file: `traitCollectionDidChange:` (a light/dark switch rebuilds the request of a dynamic `tint` or `monochrome`, then applies the placeholder) | `Transaction` with only the request changed |
 | same file: `perform:step:` (each effect), `startLoad:token:` (including `if (_lifecycle.isInFlight(token)) _task = task`) | the effects written into `Reload`, `LoadSucceeded`, `LoadFailed`, `PerformCancel` |
-| same file: `decodePlaceholder:`'s hop back to the main queue | `PlaceholderDecoded` |
-| same file: `loadPlaceholder:generation:` (an image placeholder through the seam; the seam allows its completion inside the call) | `PlaceholderDecoded`, or the `phSync` branch of `ApplyPlaceholder` |
+| same file: `decodePlaceholder:`'s hop back to the main queue, then `showPlaceholder:generation:` (a failed decode shows nothing) | `PlaceholderDecoded` (`ok` false for a failure) |
+| same file: `loadPlaceholder:generation:` (an image placeholder through the seam; the seam allows its completion inside the call; an unusable URI shows nothing inside the call) | `PlaceholderDecoded`, or the `"shown"` / `"failed"` branches of `ApplyPlaceholder` |
 | same file: `prepareForRecycle` and the `_recycled` flag | `ViewRecycled` |
-| Seam contracts in `android/.../loader/ImageLoaderAdapter.kt` and `ios/LoaderAPI/include/TIImageLoading.h` (callback once, none after cancel) | `CanCallBack`, the `HonoursCancel` and `SyncComplete` constants |
+| same file: `invalidate` (RN's call for a view it will not reuse, instead of `prepareForRecycle`) | `ViewDropped` |
+| Seam contracts in `android/.../loader/ImageLoaderAdapter.kt` and `ios/LoaderAPI/include/TIImageLoading.h` (callback once, none after cancel; on Android a detach does not end a load) | `CanCallBack`, the `HonoursCancel` and `SyncComplete` constants |
 | When the adapters call back: `CoilImageLoaderAdapter.kt` `load` (inside `enqueue` for a memory hit), `ios/Nuke/NukeImageLoader.swift` `loadImage` (inside the call for a memory hit, otherwise from a `Task { @MainActor }`) | `SyncComplete` in `Android.cfg` / `Ios.cfg` |
 
 The core's own tests (`cpp/tests/ViewLifecycleTest.cpp`, run by `bun run
@@ -85,33 +88,45 @@ purpose: the tests run the code itself but with a simulated view; the model
 goes deeper and covers the two things the tests leave out, that Coil paints
 the Android view itself and what a transaction is.
 
-**Last confirmed to describe the code at commit `27fb3c4`** (2026-11-27:
-every covered commit since `70cfb39` read. `27fb3c4` adds the retry after a
-network failure: `ViewLifecycle::retry`, the `retryable` field, the error
-code `loadFailed` takes, and the views' `retryFailedLoad`; modelled as
-`Retry`, the `net` argument of `LoadFailed` and the `retryable` clears, with
-the new rule `RetryOnlyAfterAFailure`. Android 2,634,972 states, Ios
-1,387,716. `1f97c68` makes Android skip upgrades for animated images, which
-only narrows when an upgrade may start; `ViewGrows` already leaves that
-open. Before that, at `70cfb39` (2026-11-25): source sets were removed in
-`187bedf`, so Android's deferred start (`DeferredStart`, the `"pending"`
-load) is gone from the model. The Nuke adapter completes memory hits inside
-the call, which `Ios.cfg` already allowed. iOS's fix that re-applies a
-changed `placeholder.uri` brings the code in line with the model. The load
-event mask (`loadEventMask`) only skips sending events JS has no handler
-for; the lifecycle still emits every one, and that is what the model
-counts.)
+**Last confirmed to describe the code at commit `63d52ac`** (2026-12-22).
+Every commit since `27fb3c4` that touches a covered file was read, and then
+each operator was compared with the current code. `27fb3c4` is not on
+`main`, because the v2 branch was squashed into `4c5493b`. So the read
+covered the squash's diff after `27fb3c4`, then `4c5493b..63d52ac`. Three
+changes reached the model:
 
-**Not yet re-read since `27fb3c4`.** As of 2026-12-11, twelve commits
-through `500d2d4` touch the covered files. Both configs still pass at
-`500d2d4` (Android 6,859,296 states, Ios 3,500,696), but nobody has checked
-the diff operator by operator. Until someone does, a pass doesn't show the
-model describes the current code.
+- Both views now show nothing for a placeholder that fails, whether a
+  decode, a load or an unusable `placeholder.uri` (inside the call).
+  `PlaceholderDecoded` has `ok`, and `ApplyPlaceholder`'s inline arrival is
+  `PhArrivals`.
+- `fail` no longer applies the placeholder for an invalid reload, because
+  the transaction applies it next (`placeholderFollows`, `c3c3768`). This is
+  the `follows` argument of `Fail`.
+- iOS `invalidate` now calls `drop()`, so `ViewDropped` runs on both
+  platforms and `ViewRecycled` never follows it. The new rule
+  `DroppedViewLoadsNothing` checks that drop cancels what runs.
+
+The `showPlaceholderOnFailure` step and the remote-only retry were already
+in the model. Android's detach handling (`627290c`) keeps one callback per
+load, so the model is unchanged for it. iOS's `traitCollectionDidChange:`
+reload is a `Transaction` with only the request changed. Android 6,272,576
+states, Ios 7,010,124. The model before this sync gave 6,859,296 and
+3,500,696. Android has fewer because of `follows`: the double apply left a
+stale decode behind, and without `follows` Android has 7,537,808. The Ios
+count doubles: Ios views can now be dropped, and failed placeholders
+paint (the two were not measured apart).
+
+Earlier syncs: `27fb3c4` (2026-11-27) added the retry after a network
+failure (`Retry`, the `net` argument of `LoadFailed`, `RetryOnlyAfterAFailure`).
+`70cfb39` (2026-11-25) removed Android's deferred start along with source
+sets. The load event mask (`loadEventMask`) only skips sending events JS has
+no handler for. The lifecycle still emits every one, and the model counts
+those.
 
 To see whether anything covered has changed since:
 
 ```sh
-git diff 27fb3c4 -- \
+git diff 63d52ac -- \
   packages/react-native-turbo-image/cpp/include/turboimage/ViewLifecycle.h \
   packages/react-native-turbo-image/cpp/src/ViewLifecycle.cpp \
   packages/react-native-turbo-image/android/src/main/java/com/turboimage/TurboImageView.kt \
@@ -216,14 +231,16 @@ undo the break. These breaks have each been shown to trip their rule:
 | `Reload`: leave a running upgrade alone | `UpgradeOnlyOverLoadedImage` (Ios) |
 | `ViewGrows`: count the upgrade as an onStart | `EventsBalanced` (Ios) |
 | `ViewGrows`: start over any `showing`, not only `"loaded"` | `UpgradeOnlyOverLoadedImage` (Ios) |
-| `ApplyPlaceholder`, `phSync`: paint before the `Allowed` check | `FailedViewIsEmpty` (Ios; the shortest path is a failure, not a loaded image) |
+| `ApplyPlaceholder`, `"shown"`: paint before the `Allowed` check | `FailedViewIsEmpty` (Ios; the shortest path is a failure, not a loaded image) |
 | `Reload`: leave `retryable` set | `RetryOnlyAfterAFailure` (Ios) |
 | `Retry`: leave `retryable` set | `RetryOnlyAfterAFailure` (Ios) |
 | `Retry`: no onStart for the new load | `EventsBalanced` (Ios) |
 | `Transaction`: a `showPlaceholderOnFailure`-only change re-applies nothing, even over a failure | `FailedViewIsEmpty` (Ios, 2026-11-28) |
+| `PlaceholderDecoded`: a failed placeholder clears the screen without the checks | `LoadedImageStays` (Ios) |
+| `Drop`: do not cancel the load | `DroppedViewLoadsNothing` (both) |
 
-Every row was re-run on 2026-11-25 against the model at `70cfb39`, and the three retry rows on 2026-11-27 at `27fb3c4`
-(`tmp/tlc-mutations.py` scripts it). Two rows trip a different rule first
+`scripts/check-view-lifecycle-breaks.py` runs every row. Every row passed
+on 2026-12-22 against the model at `63d52ac`. Two rows trip a different rule first
 under the full config (`Fail`: `NoWrongImage`; `LoadFailed`: `EventsBalanced`)
 and their named rule when it is checked alone. One break no longer trips anything, by
 design: keeping the adapter's handle after a load that finished inside
@@ -250,7 +267,8 @@ A pass says the rules hold for the **model**, in every interleaving, within
 these bounds and assumptions. It is not a proof about the compiled apps.
 
 A synchronous image placeholder (`SyncPlaceholder`) adds no states the
-asynchronous one does not reach (the Ios count is the same with it), which is
+asynchronous one does not reach (the Ios count is the same with it, checked
+again on 2026-12-22), which is
 the point: painting inside the effect list is the same as painting right
 after it.
 
