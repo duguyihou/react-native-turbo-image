@@ -40,8 +40,9 @@ if [[ -z "${udid}" ]]; then
   exit 1
 fi
 
-xcrun simctl boot "${udid}" 2> /dev/null || true
-xcrun simctl bootstatus "${udid}" -b > /dev/null
+# shellcheck source=./simulator.sh source-path=SCRIPTDIR
+source "${script_dir}/simulator.sh"
+boot_simulator "${udid}"
 xcrun simctl uninstall "${udid}" "${bundle_id}" 2> /dev/null || true
 xcrun simctl install "${udid}" "${app}"
 

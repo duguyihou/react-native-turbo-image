@@ -20,6 +20,11 @@ if [[ -z "${udid}" ]]; then
   exit 1
 fi
 
+# Booted here, not by xcodebuild, so that on CI it boots slimmed.
+# shellcheck source=./simulator.sh source-path=SCRIPTDIR
+source "${script_dir}/simulator.sh"
+boot_simulator "${udid}"
+
 cd "${example}"
 # Xcode's "Generate Specs" phase misses library spec changes, so run Codegen.
 bun run codegen:ios
