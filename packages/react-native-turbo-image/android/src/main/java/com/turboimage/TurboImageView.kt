@@ -502,6 +502,9 @@ class TurboImageView internal constructor(
     val tripsAtStart = backgroundTrips - if (inForeground) 0 else 1
 
     // The lifecycle also guards by token, so a stale callback does nothing.
+    // Adapters may report progress the view did not ask for (the contract
+    // lets them), so the view drops it here, as iOS does by passing no block.
+    val reportsProgress = progressEnabled
     val thisHandle =
       loader.load(
         this as ImageView,
@@ -509,11 +512,11 @@ class TurboImageView internal constructor(
         ImageLoaderAdapter.DisplayOptions(
           fadeMillis = fadeDuration,
           allowHardware = allowHardware,
-          reportProgress = progressEnabled,
+          reportProgress = reportsProgress,
         ),
         object : ImageLoaderAdapter.Listener {
           override fun onProgress(completed: Long, total: Long) {
-            if (!lifecycle.isInFlight(token)) return
+            if (!reportsProgress || !lifecycle.isInFlight(token)) return
             lastProgressTotal = total
             if (!progressThrottle.shouldReport(completed, total)) return
             emitProgress(completed, total)
