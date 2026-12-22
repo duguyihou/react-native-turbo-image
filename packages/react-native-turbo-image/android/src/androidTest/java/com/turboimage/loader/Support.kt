@@ -103,7 +103,9 @@ internal abstract class AdapterTest {
 
   @After
   fun closeWindow() {
-    scenario.close()
+    // JUnit runs @After even when @Before failed; there is then no window,
+    // and throwing here would replace the setup failure in the report.
+    if (::scenario.isInitialized) scenario.close()
   }
 
   // MARK: Requests
