@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # On-device smoke test for the iOS example (Release, simulator).
 # Reinstalls the app (cold caches), serves fixtures via fixture-server.ts,
-# and reads the `TURBOIMAGE_SMOKE {...}` line from os_log.
+# and reads the `TURBOIMAGE_SMOKE {...}` line the app logs.
 #
 # Usage: scripts/smoke-ios.sh [path/to/App.app] [simulator-udid]
 # Env: SMOKE_SCREENSHOT=<png path> saves a screenshot after the run.
@@ -46,25 +46,29 @@ boot_simulator "${udid}"
 xcrun simctl uninstall "${udid}" "${bundle_id}" 2> /dev/null || true
 xcrun simctl install "${udid}" "${app}"
 
-# Read the log from the launch on with `log show`, not `log stream`: a
-# stream started in the background attaches some time later, and an app that
-# reports within a second (warm caches) finished before it, so the run failed
-# with the passing line sitting in the device log. Seconds resolution: the
-# reinstall above ends any earlier run's process first.
-launched_at="$(date '+%Y-%m-%d %H:%M:%S')"
+# Read the result from the app's stderr, not the device log. With
+# OS_ACTIVITY_DT_MODE set, os_log also writes each line to stderr, and
+# `--stderr` sends that to a host file opened before the app starts: no line
+# is missed and the wait is a grep on the host. Polling `log show` ran a full
+# log query in the simulator every 2 s (diagnosticd was the busiest process
+# on the 3-core CI runner), and a `log stream` attaches some time after it
+# starts, so a fast run could report before it. One file per simulator, as
+# runs on different ports can overlap; kept for a failed run to be read.
+mkdir -p "${v2_root}/tmp"
+app_stderr="${v2_root}/tmp/smoke-ios-app-stderr-${udid}.log"
+: > "${app_stderr}"
 
 # The app opens on its Home screen; this launch argument opens the smoke test
 # instead (App.tsx reads it through RN's Settings, i.e. NSUserDefaults),
 # against the server started above (`base`, read by src/fixtures.ts).
 # Not `simctl openurl`: iOS asks "Open in …?" first, which no one answers.
-xcrun simctl launch "${udid}" "${bundle_id}" \
+SIMCTL_CHILD_OS_ACTIVITY_DT_MODE=1 xcrun simctl launch --stderr="${app_stderr}" \
+  "${udid}" "${bundle_id}" \
   -launchURL "turboimageexample://smoke?base=http://localhost:${fixture_server_port}" > /dev/null
 
 line=""
 for ((elapsed = 0; elapsed < timeout_s; elapsed += 2)); do
-  line="$(xcrun simctl spawn "${udid}" log show --style compact --start "${launched_at}" \
-    --predicate 'eventMessage CONTAINS "TURBOIMAGE_SMOKE"' 2> /dev/null \
-    | grep -o -m1 'TURBOIMAGE_SMOKE .*' || true)"
+  line="$(grep -o -m1 'TURBOIMAGE_SMOKE .*' "${app_stderr}" || true)"
   if [[ -n "${line}" ]]; then
     break
   fi
@@ -92,7 +96,6 @@ else
   fi
   # Save the result line, as callers often filter this script's output.
   failure_log="${v2_root}/tmp/smoke-ios-failure-$(date +%Y%m%d-%H%M%S).log"
-  mkdir -p "${v2_root}/tmp"
   echo "${line}" > "${failure_log}"
   echo "result saved to ${failure_log}" >&2
   exit 1
